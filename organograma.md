@@ -43,10 +43,11 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       `layout.error_layer()`) ou não produzir geometria. Só cobre os valores padrão.
 - [x] Removidas as definições sobrescritas de `draw_comb_drive_v1` e `CantileverCEPaddlePCell`;
       parâmetros e geometria padrão das 166 PCells ficaram idênticos.
+- [x] `draw_text` avisa quando o rótulo não pode ser criado (`error_layer` + log) e mantém o
+      resto da geometria; antes a falha era ignorada.
 
 ## A fazer
 
-- [ ] `draw_text` (`cnst_extended.py:405`) tem `except: pass`: rótulos podem sumir sem aviso
 - [ ] Coordenadas usam `int(x/dbu)`, que trunca; avaliar `round` (erro de até 1 dbu)
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)

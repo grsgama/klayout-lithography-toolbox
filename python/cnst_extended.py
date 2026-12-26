@@ -403,13 +403,19 @@ def draw_beam_curved_ends(dbu, L, W, r, num_sides, centered):
 
 # 14. Draw Text PCell helper
 def draw_text(layout, cell, layer_info, text_str, x, y, size):
+    """Places a text label. A failure is reported on the layout's error layer and in
+    the log, so that the rest of the PCell geometry is still produced."""
     dbu = layout.dbu
     try:
+        # create_cell returns None if the library or the PCell does not exist
         text_cell = layout.create_cell("TEXT", "Basic", {"text": text_str, "layer": layer_info, "mag": size})
-        if text_cell:
-            cell.insert(pya.CellInstArray(text_cell.cell_index(), pya.Trans(int(x/dbu), int(y/dbu))))
-    except:
-        pass
+        if text_cell is None:
+            raise RuntimeError("PCell 'TEXT' not found in library 'Basic'")
+        cell.insert(pya.CellInstArray(text_cell.cell_index(), pya.Trans(int(x/dbu), int(y/dbu))))
+    except Exception as e:
+        msg = f"Could not create text label '{text_str}': {e}"
+        pya.Logger.error(msg)
+        cell.shapes(layout.error_layer()).insert(pya.Text(msg, pya.Trans(int(x/dbu), int(y/dbu))))
 
 # 15. Siemens Star
 def draw_siemens_star(layout, rad, width, is_pi, n_pi, num_sides):
