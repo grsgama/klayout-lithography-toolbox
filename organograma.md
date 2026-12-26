@@ -45,10 +45,16 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       parâmetros e geometria padrão das 166 PCells ficaram idênticos.
 - [x] `draw_text` avisa quando o rótulo não pode ser criado (`error_layer` + log) e mantém o
       resto da geometria; antes a falha era ignorada.
+- [x] Medição do efeito de `int` x arredondamento nas coordenadas (sem alterar o código)
 
 ## A fazer
 
-- [ ] Coordenadas usam `int(x/dbu)`, que trunca; avaliar `round` (erro de até 1 dbu)
+- [ ] Trocar `int(x/dbu)` (trunca) por uma função única com `floor(x/dbu + 0.5 + 1e-6)`. Medido, aguarda
+      decisão do usuário. Muda 89 das 166 PCells nos valores padrão. Não usar `round()` puro: erra a
+      largura de formas centradas e parte a `foldedSpring2E` com fendas de até 2 nm em algumas dimensões.
+- [ ] Conferir fendas de até 2 nm em `directionalCoupler4` (já nos valores padrão) e `Polar_Array`;
+      aparecem com qualquer arredondamento
+- [ ] Contagens como `int(L/período)` também truncam: `int(0.3/0.1)` dá 2 (ex.: `register_library.py:34`)
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`
