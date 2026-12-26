@@ -39,11 +39,11 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
 - [x] 19 PCells que faltavam (junções, acopladores, meandros, curvas)
 - [x] Leitura do repositório (2026-12-26, klayout 0.30.14 via pip): 166/166 instanciadas
       com os valores padrão, sem erro e nenhuma vazia. Não houve comparação com o original em Java.
+- [x] `test_all_pcells.py` agora falha se a PCell gerar erro em `produce_impl` (lido em
+      `layout.error_layer()`) ou não produzir geometria. Só cobre os valores padrão.
 
 ## A fazer
 
-- [ ] Teste: `test_all_pcells.py` não detecta erro em `produce_impl` (o KLayout registra o erro
-      sem lançar exceção). Verificar `layout.error_layer()` e geometria vazia.
 - [ ] Remover definições sobrescritas: `draw_comb_drive_v1` (`cnst_extended.py:639`, vale a da 1480)
       e `CantileverCEPaddlePCell` (`cnst_extended_pcells.py:2008`, vale a da 3408)
 - [ ] `draw_text` (`cnst_extended.py:405`) tem `except: pass`: rótulos podem sumir sem aviso

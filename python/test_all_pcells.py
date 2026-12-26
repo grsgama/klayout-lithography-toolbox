@@ -10,6 +10,28 @@ import register_library
 layout = pya.Layout()
 top = layout.create_cell("top")
 
+
+def check_cell(cell):
+    """Raises RuntimeError if the PCell reported an error or produced no geometry."""
+    if cell is None:
+        raise RuntimeError("create_cell returned None")
+
+    # KLayout does not propagate exceptions from produce_impl: it writes the
+    # message as a text on the layout's error layer instead.
+    errors = []
+    it = cell.begin_shapes_rec(layout.error_layer())
+    while not it.at_end():
+        shape = it.shape()
+        errors.append(shape.text_string if shape.is_text() else str(shape))
+        it.next()
+    if errors:
+        raise RuntimeError("PCell error: " + "; ".join(errors))
+
+    # layer_indexes() does not include the error and guiding shape layers
+    if all(pya.Region(cell.begin_shapes_rec(li)).area() == 0 for li in layout.layer_indexes()):
+        raise RuntimeError("PCell produced no geometry")
+
+
 libs = ["NIST_LithoToolbox", "NIST_MEMS_NEMS"]
 failed = 0
 passed = 0
@@ -36,18 +58,19 @@ for lib_name in libs:
             
             # Instantiate PCell using create_cell
             pcell_cell = layout.create_cell(name, lib_name, params_dict)
+            check_cell(pcell_cell)
             pcell_cell_index = pcell_cell.cell_index()
             
             # Insert instance into top cell
             trans = pya.Trans(0, 0)
             top.insert(pya.CellInstArray(pcell_cell_index, trans))
             
-            # Flatten to force geometry production (produce_impl)
+            # Check that the generated geometry can be flattened
             pcell_cell.flatten(True)
             
             print("PASSED")
             passed += 1
-        except Exception as e:
+        except Exception:
             print("FAILED")
             traceback.print_exc()
             failed += 1
