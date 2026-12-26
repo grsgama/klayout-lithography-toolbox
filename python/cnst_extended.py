@@ -635,30 +635,6 @@ def draw_bimorph_thermal(layout, width1, width2, width3, width4, length1, length
         
     return r_struct, r_anchors, r_dimples
 
-# 20. Comb Drive V1
-def draw_comb_drive_v1(layout, width1, width2, length1, length2, numElectrodes, pitch, baseHeight, anchorDistance):
-    dbu = layout.dbu
-    r_top = pya.Region()
-    r_bot = pya.Region()
-    r_anchors = pya.Region()
-    
-    total_w = (numElectrodes - 1) * pitch + width1
-    r_top.insert(pya.Box(0, int(-baseHeight/dbu), int(total_w/dbu), 0))
-    
-    for i in range(numElectrodes):
-        r_top.insert(pya.Box(int((i * pitch)/dbu), int((-baseHeight - length1)/dbu), int((i * pitch + width1)/dbu), int(-baseHeight/dbu)))
-        
-    startX = pitch / 2.0
-    startY = -baseHeight - 2.0 * length1 + length2
-    r_bot.insert(pya.Box(int(startX/dbu), int((startY - width2)/dbu), int((startX + (numElectrodes - 2) * pitch + width1)/dbu), int(startY/dbu)))
-    for i in range(numElectrodes - 1):
-        r_bot.insert(pya.Box(int((i * pitch + startX)/dbu), int(startY/dbu), int((i * pitch + startX + width1)/dbu), int((startY + length1)/dbu)))
-        
-    if anchorDistance < total_w / 2.0 and anchorDistance < baseHeight / 2.0:
-        r_anchors.insert(pya.Box(int(anchorDistance/dbu), int((-baseHeight + anchorDistance)/dbu), int((total_w - anchorDistance)/dbu), int(-anchorDistance/dbu)))
-        
-    return r_top, r_bot, r_anchors
-
 # 21. Linear Drive L1
 def draw_linear_drive_l1(layout, width1, length1, length2, length3, gap, numElectrodes, pitch, baseHeight, baseWidth, rotorPitch, anchorDistance):
     dbu = layout.dbu

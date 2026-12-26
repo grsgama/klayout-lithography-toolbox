@@ -41,11 +41,11 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       com os valores padrão, sem erro e nenhuma vazia. Não houve comparação com o original em Java.
 - [x] `test_all_pcells.py` agora falha se a PCell gerar erro em `produce_impl` (lido em
       `layout.error_layer()`) ou não produzir geometria. Só cobre os valores padrão.
+- [x] Removidas as definições sobrescritas de `draw_comb_drive_v1` e `CantileverCEPaddlePCell`;
+      parâmetros e geometria padrão das 166 PCells ficaram idênticos.
 
 ## A fazer
 
-- [ ] Remover definições sobrescritas: `draw_comb_drive_v1` (`cnst_extended.py:639`, vale a da 1480)
-      e `CantileverCEPaddlePCell` (`cnst_extended_pcells.py:2008`, vale a da 3408)
 - [ ] `draw_text` (`cnst_extended.py:405`) tem `except: pass`: rótulos podem sumir sem aviso
 - [ ] Coordenadas usam `int(x/dbu)`, que trunca; avaliar `round` (erro de até 1 dbu)
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
