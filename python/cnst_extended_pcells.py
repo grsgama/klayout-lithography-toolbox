@@ -179,6 +179,8 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
         num_radii = count((self.radius_end - self.radius_start) / self.radius_inc) + 1
         num_angles = count((self.angle_end - self.angle_start) / self.angle_inc) + 1
         
+        # Copies that coincide (e.g. at 0 and 360 degrees) are placed only once
+        placed = set()
         for ir in range(num_radii):
             r = self.radius_start + ir * self.radius_inc
             for ia in range(num_angles):
@@ -186,6 +188,12 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
                 ang_rad = math.radians(ang_deg)
                 x = r * math.cos(ang_rad)
                 y = r * math.sin(ang_rad)
+                
+                rotation = round(ang_deg % 360.0, 6) % 360.0 if target and self.rotate_instance else 0.0
+                key = (snap(x/dbu), snap(y/dbu), rotation)
+                if key in placed:
+                    continue
+                placed.add(key)
                 
                 if target:
                     if self.rotate_instance:

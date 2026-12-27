@@ -107,6 +107,16 @@ for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
             traceback.print_exc()
             failed += 1
 
+print("Polar_Array has no coincident copies ... ", end="")
+cell = layout.create_cell("Polar_Array", "NIST_LithoToolbox", {"cell_name": "Ring_Disk"})
+# Default: 4 radii, 0 to 360 degrees in steps of 30
+if cell.child_instances() == 4 * 12:
+    print("PASSED")
+    passed += 1
+else:
+    print(f"FAILED: {cell.child_instances()} copies instead of 48")
+    failed += 1
+
 print(f"\nVerification finished: {passed} passed, {failed} failed.")
 if failed > 0:
     sys.exit(1)

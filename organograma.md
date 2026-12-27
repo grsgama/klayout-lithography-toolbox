@@ -54,11 +54,11 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
 - [x] Os três arrays repetem uma PCell/célula de biblioteca (`lib_name` + `cell_name`, resolvidos por
       `find_array_target()`) e dão erro se ela não existir. Nome vazio ou `target_cell` (padrão antigo)
       desenha a forma simples. `test_all_pcells.py` cobre isso (as linhas `ERROR` de `missing` são esperadas).
+- [x] `Polar_Array` não repete cópias coincidentes (0° e 360°, voltas múltiplas, raio zero)
 
 ## A fazer
 
 - [ ] Arrays: permitir definir os parâmetros da PCell repetida (hoje usa os padrão dela + a camada do array)
-- [ ] `Polar_Array` padrão repete a cópia de 0° em 360° (52 instâncias, 48 posições)
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] Conferir fendas de até 2 nm em `directionalCoupler4` (já nos valores padrão) e `Polar_Array`;
       aparecem com qualquer arredondamento
