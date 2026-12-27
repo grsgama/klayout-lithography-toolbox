@@ -121,6 +121,18 @@ else:
     print(f"FAILED: {cell.child_instances()} copies instead of 48")
     failed += 1
 
+print("directionalCoupler4 trench between the waveguides is continuous ... ", end="")
+cell = layout.create_cell("directionalCoupler4", "NIST_LithoToolbox", {"layer": pya.LayerInfo(1, 0)})
+trench = pya.Region(cell.begin_shapes_rec(layout.layer(1, 0)))
+# Default: gap of 0.2 um, coupling length of 20 um; the joints are at x = +-10 um
+missing = pya.Region(pya.DBox(-10.1, -0.1, 10.1, 0.1).to_itype(layout.dbu)) - trench
+if missing.is_empty():
+    print("PASSED")
+    passed += 1
+else:
+    print(f"FAILED: {missing.count()} interruption(s)")
+    failed += 1
+
 print(f"\nVerification finished: {passed} passed, {failed} failed.")
 if failed > 0:
     sys.exit(1)
