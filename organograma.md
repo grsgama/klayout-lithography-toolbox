@@ -56,12 +56,18 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       desenha a forma simples. `test_all_pcells.py` cobre isso (as linhas `ERROR` de `missing` são esperadas).
 - [x] `Polar_Array` não repete cópias coincidentes (0° e 360°, voltas múltiplas, raio zero)
 - [x] Arrays aceitam `cell_params` (`nome=valor; nome=valor`), validado por `parse_pcell_params()`
+- [x] Fenda do `Polar_Array`: não é defeito, são duas formas distintas que ficaram a 1 nm naquela dimensão
 
 ## A fazer
 
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
-- [ ] Conferir fendas de até 2 nm em `directionalCoupler4` (já nos valores padrão) e `Polar_Array`;
-      aparecem com qualquer arredondamento
+- [ ] `directionalCoupler4`: defeito confirmado, aguarda decisão do usuário. A curva em S é um `pya.Path` cuja
+      ponta segue a 1ª corda da Bézier (1,3° nos valores padrão), não a tangente horizontal. Isso deixa uma ponte
+      de 2-4 nm que interrompe a trincheira entre os guias em x = ±L1/2 e inclina as pontas externas (~12 nm).
+      Correção testada em cópia: em `draw_directional_coupler_sbend`, montar o polígono com as normais
+      analíticas da Bézier; a ponte some e a trincheira fica com 3 peças em vez de 5.
+- [ ] `Grating_Coupler_With_Waveguide` também faz `pya.Path` sobre uma Bézier (`cnst_extended_pcells.py:1229`);
+      conferir se tem o mesmo defeito
 - [ ] `Grating_Coupler` e `Grating_Coupler_With_Waveguide`: `math domain error` quando
       `n_eff - lambda0/grating_period` sai de [-1, 1]; validar os parâmetros e dar mensagem clara
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
