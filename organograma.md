@@ -70,12 +70,12 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       sobreposições.
 - [x] Rótulos: `alignVernLb1` recorta o número da camada 2 na área cheia; `resoPatternLSA` (estilos LSA e RSA) reduz
       o rótulo que não cabe em 70% do espaço do padrão (`draw_text` com `cut_from` e `max_width`)
+- [x] `Grating_Coupler_With_Waveguide`: pontas da guia verticais e curva com 128 segmentos (desvio de 9 para 1 nm no
+      padrão). Curvas em S novas devem usar `sbend_edges()`/`draw_sbend()` (`cnst_extended.py`), não `pya.Path`.
 
 ## A fazer
 
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
-- [ ] `Grating_Coupler_With_Waveguide`: pontas da guia inclinadas (medido: 0,8° e ±3 nm no padrão; ±31 nm com
-      `wg_inv`) e curva com só 30 segmentos (desvio de até 9 nm). Mesma correção do `directionalCoupler4`.
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`

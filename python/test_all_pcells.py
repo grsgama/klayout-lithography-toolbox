@@ -214,6 +214,21 @@ else:
     print("FAILED: " + "; ".join(problems))
     failed += 1
 
+print("Grating_Coupler_With_Waveguide has vertical waveguide ends ... ", end="")
+problems = []
+for wg_inv in [False, True]:
+    cell = layout.create_cell("Grating_Coupler_With_Waveguide", "NIST_LithoToolbox", {"wg_inv": wg_inv, "wg_layer": pya.LayerInfo(2, 0)})
+    box = pya.Region(cell.begin_shapes_rec(layout.layer(2, 0))).bbox().to_dtype(layout.dbu)
+    # Default length of 50 um: a tilted end would exceed it
+    if abs(box.left + 50.0) > 1e-6 or abs(box.right) > 1e-6:
+        problems.append(f"from {box.left:.3f} to {box.right:.3f} um with wg_inv = {wg_inv}")
+if not problems:
+    print("PASSED")
+    passed += 1
+else:
+    print("FAILED: " + "; ".join(problems))
+    failed += 1
+
 print(f"\nVerification finished: {passed} passed, {failed} failed.")
 if failed > 0:
     sys.exit(1)

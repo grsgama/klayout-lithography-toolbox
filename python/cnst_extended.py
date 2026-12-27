@@ -2643,31 +2643,38 @@ def draw_directional_coupler_3(layout, w, wE, g, L1, L2, r, num_sides, theta, x_
     final_region.merge()
     return final_region
 
-def draw_directional_coupler_sbend(dbu, w, g, L1, LB, HB, shape_reso):
-    """Straight half waveguide (L1/2) followed by a Bezier S-bend, mirrored at x = 0.
+def sbend_edges(x1, y1, x2, y2, w, n_pts):
+    """Edges of a Bezier S-bend of width w, horizontal at both ends: two lists of points.
 
     The outline is offset along the exact normals of the curve. A pya.Path would cut
     its ends perpendicular to the first and last chords, which are slightly tilted, and
-    leave a wedge at the joint with the straight part.
+    leave a wedge at the joint with a straight waveguide.
     """
-    n_pts = int(shape_reso) if shape_reso > 8 else 32
-    x1, x2 = L1/2.0, L1/2.0 + LB
     xm = (x1 + x2)/2.0
-    
-    upper = [(0.0, w/2.0)]
-    lower = [(0.0, -w/2.0)]
-    for i, (x, y) in enumerate(compute_bezier_pts(x1, 0.0, xm, 0.0, xm, -HB, x2, -HB, n_pts)):
+    left = []
+    right = []
+    for i, (x, y) in enumerate(compute_bezier_pts(x1, y1, xm, y1, xm, y2, x2, y2, n_pts)):
         t = i / float(n_pts)
         u = 1.0 - t
-        # Tangent: derivative of the Bezier curve, horizontal at both ends
-        tx = 1.5 * LB * (u**2 + t**2)
-        ty = -6.0 * HB * u * t
+        # Tangent: derivative of the Bezier curve
+        tx = 1.5 * (x2 - x1) * (u**2 + t**2)
+        ty = 6.0 * (y2 - y1) * u * t
         norm = math.hypot(tx, ty)
         nx, ny = (-ty/norm, tx/norm) if norm > 0 else (0.0, 1.0)
-        upper.append((x + nx * w/2.0, y + ny * w/2.0))
-        lower.append((x - nx * w/2.0, y - ny * w/2.0))
-        
-    sShape = pya.Region(pya.Polygon([pya.Point(snap(x/dbu), snap(y/dbu)) for x, y in upper + lower[::-1]]))
+        left.append((x + nx * w/2.0, y + ny * w/2.0))
+        right.append((x - nx * w/2.0, y - ny * w/2.0))
+    return left, right
+
+def draw_sbend(dbu, x1, y1, x2, y2, w, n_pts=128):
+    left, right = sbend_edges(x1, y1, x2, y2, w, n_pts)
+    return pya.Region(pya.Polygon([pya.Point(snap(x/dbu), snap(y/dbu)) for x, y in left + right[::-1]])).merged()
+
+def draw_directional_coupler_sbend(dbu, w, g, L1, LB, HB, shape_reso):
+    """Straight half waveguide (L1/2) followed by a Bezier S-bend, mirrored at x = 0."""
+    n_pts = int(shape_reso) if shape_reso > 8 else 32
+    upper, lower = sbend_edges(L1/2.0, 0.0, L1/2.0 + LB, -HB, w, n_pts)
+    pts = [(0.0, w/2.0)] + upper + lower[::-1] + [(0.0, -w/2.0)]
+    sShape = pya.Region(pya.Polygon([pya.Point(snap(x/dbu), snap(y/dbu)) for x, y in pts]))
     sShape.merge()
     
     mirrored = sShape.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))

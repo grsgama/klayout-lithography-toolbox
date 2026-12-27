@@ -1222,19 +1222,10 @@ class GratingCouplerWithWaveguidePCell(ex.MergedPCell):
         
         # 2. S-Bend Waveguide starting at origin going left and shifting up
         # Bezier S-bend coordinates: (0,0) -> (-L/2, 0) -> (-L/2, H) -> (-L, H)
-        bez_pts = ex.compute_bezier_pts(0.0, 0.0, -self.length / 2.0, 0.0, 
-                                        -self.length / 2.0, self.height, -self.length, self.height, 30)
-        pts = [pya.Point(snap(x/dbu), snap(y/dbu)) for x, y in bez_pts]
-        
-        wg_region = pya.Region()
+        wg_region = ex.draw_sbend(dbu, 0.0, 0.0, -self.length, self.height, self.wg_width)
         if self.wg_inv:
-            sleeve_p = pya.Path(pts, snap((self.wg_width + 2.0 * self.sleeve)/dbu)).simple_polygon()
-            core_p = pya.Path(pts, snap(self.wg_width/dbu)).simple_polygon()
-            wg_region.insert(sleeve_p)
-            wg_region -= pya.Region(core_p)
-        else:
-            wg_p = pya.Path(pts, snap(self.wg_width/dbu)).simple_polygon()
-            wg_region.insert(wg_p)
+            sleeve = ex.draw_sbend(dbu, 0.0, 0.0, -self.length, self.height, self.wg_width + 2.0 * self.sleeve)
+            wg_region = sleeve - wg_region
             
         self.cell.shapes(wg_lyr_idx).insert(wg_region)
 
