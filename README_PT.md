@@ -5,7 +5,7 @@
 Este repositório contém a biblioteca de PCells **NIST Lithography & Nanophotonics** e **NIST MEMS & NEMS** baseada no *CNST Nanolithography Toolbox*, portada e otimizada para Python usando a API nativa do KLayout (`pya`).
 
 ## Funcionalidades
-*   **147 PCells verificadas** e implementadas (incluindo Arrays Retangulares/Hexagonais/Polares, Verniers, Fractais, Grades de Acoplamento, Guias de Onda, Mola Circular, Atuador Térmico, Bolômetro, Flexuras Ancoradas, etc.).
+*   **166 PCells registradas** (156 distintas e 10 nomes alternativos), incluindo Arrays Retangulares/Hexagonais/Polares, Verniers, Fractais, Grades de Acoplamento, Guias de Onda, Mola Circular, Atuador Térmico, Bolômetro, Flexuras Ancoradas, etc.
 *   Totalmente compatível com o KLayout (carregamento automático na inicialização).
 *   Portável e fácil de distribuir.
 

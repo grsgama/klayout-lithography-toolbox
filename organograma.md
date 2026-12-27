@@ -72,11 +72,12 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       o rótulo que não cabe em 70% do espaço do padrão (`draw_text` com `cut_from` e `max_width`)
 - [x] `Grating_Coupler_With_Waveguide`: pontas da guia verticais e curva com 128 segmentos (desvio de 9 para 1 nm no
       padrão). Curvas em S novas devem usar `sbend_edges()`/`draw_sbend()` (`cnst_extended.py`), não `pya.Path`.
+- [x] READMEs com a contagem certa: 166 nomes registrados, 156 PCells distintas
 
 ## A fazer
 
+- [ ] Revisar e juntar o pull request de `claude/wizardly-meitner-kn2bok` para a `main`
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
-- [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`
 - [ ] Comparar a geometria com o original em Java
