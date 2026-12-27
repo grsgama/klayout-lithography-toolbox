@@ -269,6 +269,24 @@ def create_dc_anchors(dbu, width, base_h, base_ext, anchor_dist, anchor_layer):
     return r_anc
 
 # 8. Grating Coupler Hyperbolic Teeth Helper
+def grating_coupling_angle(lambda0, n_eff, grating_period):
+    """Coupling angle in radians. Raises RuntimeError if the parameters allow none."""
+    if lambda0 <= 0 or grating_period <= 0:
+        raise RuntimeError("Design Wavelength and Grating Period must be greater than 0")
+    cos_theta = n_eff - lambda0 / grating_period
+    if abs(cos_theta) > 1.0 + 1e-9:
+        # Rounded inwards, so that the suggested limits are valid
+        limits = []
+        if n_eff > -1.0:
+            limits.append(f"at least {math.ceil(lambda0 / (n_eff + 1.0) * 1e4) / 1e4:g} um")
+        if n_eff > 1.0:
+            limits.append(f"at most {math.floor(lambda0 / (n_eff - 1.0) * 1e4) / 1e4:g} um")
+        hint = f" For this wavelength and index, use a period of {' and '.join(limits)}." if limits else ""
+        raise RuntimeError(
+            f"Incompatible Design Wavelength ({lambda0:g} um), Effective Index ({n_eff:g}) and Grating Period "
+            f"({grating_period:g} um): n_eff - wavelength/period = {cos_theta:.4g}, but it must be from -1 to 1.{hint}")
+    return math.acos(max(-1.0, min(1.0, cos_theta)))
+
 def draw_grating_teeth(layout, Q1, lambda0, nEff, nCladding, theta, thetaC, gratingPeriod, ratio, numElements, numSides, endcaps):
     dbu = layout.dbu
     region = pya.Region()

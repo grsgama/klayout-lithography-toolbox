@@ -133,6 +133,21 @@ else:
     print(f"FAILED: {missing.count()} interruption(s)")
     failed += 1
 
+for name in ["Grating_Coupler", "Grating_Coupler_With_Waveguide"]:
+    print(f"{name} explains incompatible parameters ... ", end="")
+    # n_eff = 2.85 and lambda0 = 1.55 um allow periods from 0.4026 to 0.8378 um
+    message = ""
+    try:
+        check_cell(layout.create_cell(name, "NIST_LithoToolbox", {"grating_period": 1.0}))
+    except RuntimeError as e:
+        message = str(e)
+    if "Incompatible" in message and "at most 0.8378 um" in message:
+        print("PASSED")
+        passed += 1
+    else:
+        print(f"FAILED: got '{message}'")
+        failed += 1
+
 print(f"\nVerification finished: {passed} passed, {failed} failed.")
 if failed > 0:
     sys.exit(1)
