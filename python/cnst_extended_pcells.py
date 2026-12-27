@@ -41,6 +41,7 @@ class RectangularArrayPCell(pya.PCellDeclarationHelper):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("cell_name", self.TypeString, "PCell or Cell to Array (empty = simple shape)", default = "")
         self.param("lib_name", self.TypeString, "Library of the Cell to Array", default = "NIST_LithoToolbox")
+        self.param("cell_params", self.TypeString, "Cell Parameters (name=value; name=value)", default = "")
         self.param("nx", self.TypeInt, "Columns (X)", default = 5)
         self.param("ny", self.TypeInt, "Rows (Y)", default = 5)
         self.param("dx", self.TypeDouble, "Pitch X (um)", default = 10.0)
@@ -63,7 +64,7 @@ class RectangularArrayPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
-        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer)
+        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
         if target:
             inst = pya.CellInstArray(target.cell_index(), pya.Trans(snap(self.x_offset/dbu), snap(self.y_offset/dbu)), 
                                       pya.Vector(snap(self.dx/dbu), 0), pya.Vector(0, snap(self.dy/dbu)), self.nx, self.ny)
@@ -96,6 +97,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("cell_name", self.TypeString, "PCell or Cell to Array (empty = simple shape)", default = "")
         self.param("lib_name", self.TypeString, "Library of the Cell to Array", default = "NIST_LithoToolbox")
+        self.param("cell_params", self.TypeString, "Cell Parameters (name=value; name=value)", default = "")
         self.param("nx", self.TypeInt, "Columns (X)", default = 5)
         self.param("ny", self.TypeInt, "Rows (Y)", default = 5)
         self.param("dx", self.TypeDouble, "Pitch X (um)", default = 10.0)
@@ -118,7 +120,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
-        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer)
+        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
         dy = 2.0 * self.dx * math.cos(math.radians(30.0))
         
         for iy in range(self.ny):
@@ -154,6 +156,7 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("cell_name", self.TypeString, "PCell or Cell to Array (empty = simple shape)", default = "")
         self.param("lib_name", self.TypeString, "Library of the Cell to Array", default = "NIST_LithoToolbox")
+        self.param("cell_params", self.TypeString, "Cell Parameters (name=value; name=value)", default = "")
         self.param("radius_start", self.TypeDouble, "Radius Start (um)", default = 20.0)
         self.param("radius_end", self.TypeDouble, "Radius End (um)", default = 50.0)
         self.param("radius_inc", self.TypeDouble, "Radius Increment (um)", default = 10.0)
@@ -174,7 +177,7 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
-        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer)
+        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
         
         num_radii = count((self.radius_end - self.radius_start) / self.radius_inc) + 1
         num_angles = count((self.angle_end - self.angle_start) / self.angle_inc) + 1

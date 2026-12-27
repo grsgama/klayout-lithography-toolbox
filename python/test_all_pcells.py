@@ -77,16 +77,20 @@ for lib_name in libs:
 
 print("\nTesting array targets")
 for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
-    # (library, cell, expected error)
-    for lib_name, cell_name, error in [
-        ("NIST_LithoToolbox", "Ring_Disk", None),
-        ("NIST_MEMS_NEMS", "Gear", None),
-        ("NIST_LithoToolbox", "missing", "not found"),
-        ("missing", "Ring_Disk", "not found"),
+    # (library, cell, cell parameters, expected error)
+    for lib_name, cell_name, cell_params, error in [
+        ("NIST_LithoToolbox", "Ring_Disk", "", None),
+        ("NIST_LithoToolbox", "Ring_Disk", "r_outer=3.5; r_inner=2", None),
+        ("NIST_MEMS_NEMS", "Gear", "", None),
+        ("NIST_LithoToolbox", "missing", "", "not found"),
+        ("missing", "Ring_Disk", "", "not found"),
+        ("NIST_LithoToolbox", "Ring_Disk", "radius=3", "Unknown parameter"),
+        ("NIST_LithoToolbox", "Ring_Disk", "r_outer=3,5", "Invalid value"),
+        ("NIST_LithoToolbox", "", "r_outer=3", "no cell to array"),
     ]:
-        print(f"{name} of {lib_name}.{cell_name} ... ", end="")
+        print(f"{name} of {lib_name}.{cell_name}({cell_params}) ... ", end="")
         try:
-            cell = layout.create_cell(name, "NIST_LithoToolbox", {"cell_name": cell_name, "lib_name": lib_name})
+            cell = layout.create_cell(name, "NIST_LithoToolbox", {"cell_name": cell_name, "lib_name": lib_name, "cell_params": cell_params})
             message = ""
             try:
                 check_cell(cell)

@@ -33,8 +33,9 @@ Você pode instalar facilmente usando o script de instalação incluído:
 `Rectangular_Array`, `Hexagonal_Array` e `Polar_Array` repetem uma PCell ou célula **de uma biblioteca**:
 *   **PCell or Cell to Array:** o nome dela, por exemplo `Ring_Disk`. Se vazio, desenha uma forma simples.
 *   **Library of the Cell to Array:** por exemplo `NIST_LithoToolbox` (padrão), `NIST_MEMS_NEMS` ou `Basic`.
+*   **Cell Parameters:** opcional, por exemplo `r_outer=3.5; r_inner=2`. Use ponto como separador decimal, `true`/`false` para opções e `5/0` para camadas. Os nomes são os do código da PCell; um nome desconhecido mostra um erro com a lista dos válidos.
 
-A PCell repetida usa os parâmetros padrão dela e a camada do array. Se não for encontrada, aparece um erro. Para repetir uma célula do seu próprio layout, use o array nativo de instâncias do KLayout: uma PCell de biblioteca não a enxerga.
+Os parâmetros não informados mantêm o valor padrão, e a camada é a do array. Se a célula não for encontrada ou um parâmetro for inválido, aparece um erro. Para repetir uma célula do seu próprio layout, use o array nativo de instâncias do KLayout: uma PCell de biblioteca não a enxerga.
 
 ## Testando os PCells localmente
 Você pode validar que todas as PCells estão compilando e gerando geometria sem erros executando o script de teste incluído (em modo batch):

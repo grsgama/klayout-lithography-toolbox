@@ -33,8 +33,9 @@ You can easily install the package using the included installation script:
 `Rectangular_Array`, `Hexagonal_Array` and `Polar_Array` repeat a PCell or cell **from a library**:
 *   **PCell or Cell to Array:** its name, e.g. `Ring_Disk`. If empty, a simple shape is drawn.
 *   **Library of the Cell to Array:** e.g. `NIST_LithoToolbox` (default), `NIST_MEMS_NEMS` or `Basic`.
+*   **Cell Parameters:** optional, e.g. `r_outer=3.5; r_inner=2`. Use a point as the decimal separator, `true`/`false` for options and `5/0` for layers. The names are those in the PCell code; an unknown name shows an error listing the valid ones.
 
-The repeated PCell uses its default parameters and the layer of the array. If it is not found, an error is shown. To repeat a cell of your own layout, use KLayout's native instance arrays: a library PCell cannot see it.
+Parameters that are not given keep their defaults, and the layer is that of the array. If the cell is not found or a parameter is not valid, an error is shown. To repeat a cell of your own layout, use KLayout's native instance arrays: a library PCell cannot see it.
 
 ## Testing PCells locally
 You can validate that all PCells compile and generate geometry without errors by running the included validation script (in batch mode):

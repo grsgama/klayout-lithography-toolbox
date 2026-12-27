@@ -1,5 +1,6 @@
 import pya
 import math
+import re
 
 def snap(x):
     """Rounds a coordinate, already divided by dbu, to the database grid.
@@ -419,15 +420,70 @@ def draw_beam_curved_ends(dbu, L, W, r, num_sides, centered):
         
     return beam
 
-# Array target helper
-def find_array_target(layout, lib_name, cell_name, layer_info):
+# Array target helpers
+def parse_pcell_params(decl, text):
+    """Converts "name=value; name=value" to a parameter dictionary for a PCell.
+
+    Raises RuntimeError if a name does not exist or a value does not fit its type.
+    """
+    decls = {p.name: p for p in decl.get_parameters()}
+    params = {}
+    for item in text.split(";"):
+        if not item.strip():
+            continue
+        name, sep, value = (part.strip() for part in item.partition("="))
+        if not sep:
+            raise RuntimeError(f"Invalid parameter '{item.strip()}': use name=value; name=value")
+        if name not in decls:
+            raise RuntimeError(f"Unknown parameter '{name}'. Available: {', '.join(decls)}")
+        if name in params:
+            raise RuntimeError(f"Parameter '{name}' given more than once")
+
+        p = decls[name]
+        invalid = f"Invalid value '{value}' for parameter '{name}': "
+        if p.type == p.TypeDouble:
+            try:
+                parsed = float(value)
+            except ValueError:
+                parsed = math.nan
+            if not math.isfinite(parsed):
+                raise RuntimeError(invalid + "expected a number, e.g. 2.5")
+        elif p.type == p.TypeInt:
+            try:
+                parsed = int(value)
+            except ValueError:
+                raise RuntimeError(invalid + "expected an integer") from None
+        elif p.type == p.TypeBoolean:
+            if value.lower() not in ("true", "false", "1", "0"):
+                raise RuntimeError(invalid + "expected true or false")
+            parsed = value.lower() in ("true", "1")
+        elif p.type == p.TypeLayer:
+            match = re.fullmatch(r"(\d+)(?:/(\d+))?", value)
+            if match is None:
+                raise RuntimeError(invalid + "expected a layer, e.g. 5/0")
+            parsed = pya.LayerInfo(int(match.group(1)), int(match.group(2) or 0))
+        elif p.type == p.TypeString:
+            parsed = value
+        else:
+            raise RuntimeError(f"Parameter '{name}' cannot be set as text")
+
+        choices = p.choice_values()
+        if choices and parsed not in choices:
+            raise RuntimeError(invalid + f"expected one of {', '.join(map(str, choices))}")
+        params[name] = parsed
+    return params
+
+def find_array_target(layout, lib_name, cell_name, layer_info, cell_params):
     """Returns the cell to repeat in an array, or None if no cell was chosen.
 
     A library PCell cannot see the user's layout, so the target must be a PCell or
-    a static cell of a library. Raises RuntimeError if it does not exist.
+    a static cell of a library. The array layer is used unless cell_params sets
+    another one. Raises RuntimeError if the target or a parameter is not valid.
     """
     # "target_cell" was the default when the name could not be resolved at all
     if cell_name in ("", "target_cell"):
+        if cell_params.strip():
+            raise RuntimeError("Cell parameters were given, but no cell to array")
         return None
     lib = pya.Library.library_by_name(lib_name)
     if lib is None:
@@ -440,11 +496,14 @@ def find_array_target(layout, lib_name, cell_name, layer_info):
         params = {}
         if any(p.name == "layer" and p.type == p.TypeLayer for p in decl.get_parameters()):
             params["layer"] = layer_info
+        params.update(parse_pcell_params(decl, cell_params))
         target = layout.create_cell(cell_name, params) if own else layout.create_cell(cell_name, lib_name, params)
     else:
         target = layout.cell(cell_name) if own else layout.create_cell(cell_name, lib_name)
     if target is None:
         raise RuntimeError(f"Cell '{cell_name}' not found in library '{lib_name}'")
+    if decl is None and cell_params.strip():
+        raise RuntimeError(f"'{cell_name}' is not a PCell and has no parameters")
     return target
 
 # 14. Draw Text PCell helper
