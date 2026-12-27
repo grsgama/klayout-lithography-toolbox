@@ -29,6 +29,13 @@ Você pode instalar facilmente usando o script de instalação incluído:
 4.  Copie o arquivo `grain.xml` e as pastas `pymacros` e `python` para dentro dela.
 5.  Abra ou reinicie o KLayout.
 
+## Usando os arrays
+`Rectangular_Array`, `Hexagonal_Array` e `Polar_Array` repetem uma PCell ou célula **de uma biblioteca**:
+*   **PCell or Cell to Array:** o nome dela, por exemplo `Ring_Disk`. Se vazio, desenha uma forma simples.
+*   **Library of the Cell to Array:** por exemplo `NIST_LithoToolbox` (padrão), `NIST_MEMS_NEMS` ou `Basic`.
+
+A PCell repetida usa os parâmetros padrão dela e a camada do array. Se não for encontrada, aparece um erro. Para repetir uma célula do seu próprio layout, use o array nativo de instâncias do KLayout: uma PCell de biblioteca não a enxerga.
+
 ## Testando os PCells localmente
 Você pode validar que todas as PCells estão compilando e gerando geometria sem erros executando o script de teste incluído (em modo batch):
 ```bash

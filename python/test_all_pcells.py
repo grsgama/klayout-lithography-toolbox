@@ -75,6 +75,38 @@ for lib_name in libs:
             traceback.print_exc()
             failed += 1
 
+print("\nTesting array targets")
+for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
+    # (library, cell, expected error)
+    for lib_name, cell_name, error in [
+        ("NIST_LithoToolbox", "Ring_Disk", None),
+        ("NIST_MEMS_NEMS", "Gear", None),
+        ("NIST_LithoToolbox", "missing", "not found"),
+        ("missing", "Ring_Disk", "not found"),
+    ]:
+        print(f"{name} of {lib_name}.{cell_name} ... ", end="")
+        try:
+            cell = layout.create_cell(name, "NIST_LithoToolbox", {"cell_name": cell_name, "lib_name": lib_name})
+            message = ""
+            try:
+                check_cell(cell)
+            except RuntimeError as e:
+                message = str(e)
+            if error is None:
+                if message:
+                    raise RuntimeError(message)
+                # The simple shape is drawn directly, a target is instantiated
+                if cell.child_instances() == 0:
+                    raise RuntimeError("target cell was not used")
+            elif error not in message:
+                raise RuntimeError(f"expected error '{error}', got '{message}'")
+            print("PASSED")
+            passed += 1
+        except Exception:
+            print("FAILED")
+            traceback.print_exc()
+            failed += 1
+
 print(f"\nVerification finished: {passed} passed, {failed} failed.")
 if failed > 0:
     sys.exit(1)

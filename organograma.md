@@ -51,12 +51,15 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       Para medir com outra grade, alterar o `dbu` do layout da biblioteca, não só o do usuário.
 - [x] Contagens usam `count()` (`cnst_extended.py`) em vez de `int()`, sem perder o último elemento por
       ruído de ponto flutuante; `meanderSqr` não desenha mais um período extra. Geometria padrão inalterada.
+- [x] Os três arrays repetem uma PCell/célula de biblioteca (`lib_name` + `cell_name`, resolvidos por
+      `find_array_target()`) e dão erro se ela não existir. Nome vazio ou `target_cell` (padrão antigo)
+      desenha a forma simples. `test_all_pcells.py` cobre isso (as linhas `ERROR` de `missing` são esperadas).
 
 ## A fazer
 
-- [ ] **Arrays ignoram a célula do usuário:** `Rectangular_Array`, `Hexagonal_Array` e `Polar_Array` procuram
-      `cell_name` no layout da biblioteca, não no do usuário, e desenham só a forma substituta, sem aviso.
-      `Polar_Array` ainda usa `pya.ICTrans`, que não existe (seria `ICplxTrans`).
+- [ ] Arrays: permitir definir os parâmetros da PCell repetida (hoje usa os padrão dela + a camada do array)
+- [ ] `Polar_Array` padrão repete a cópia de 0° em 360° (52 instâncias, 48 posições)
+- [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] Conferir fendas de até 2 nm em `directionalCoupler4` (já nos valores padrão) e `Polar_Array`;
       aparecem com qualquer arredondamento
 - [ ] `Grating_Coupler` e `Grating_Coupler_With_Waveguide`: `math domain error` quando

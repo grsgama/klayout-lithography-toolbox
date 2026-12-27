@@ -419,6 +419,34 @@ def draw_beam_curved_ends(dbu, L, W, r, num_sides, centered):
         
     return beam
 
+# Array target helper
+def find_array_target(layout, lib_name, cell_name, layer_info):
+    """Returns the cell to repeat in an array, or None if no cell was chosen.
+
+    A library PCell cannot see the user's layout, so the target must be a PCell or
+    a static cell of a library. Raises RuntimeError if it does not exist.
+    """
+    # "target_cell" was the default when the name could not be resolved at all
+    if cell_name in ("", "target_cell"):
+        return None
+    lib = pya.Library.library_by_name(lib_name)
+    if lib is None:
+        raise RuntimeError(f"Library '{lib_name}' not found")
+
+    # A library must not create a proxy to itself
+    own = lib.layout() is layout
+    decl = lib.layout().pcell_declaration(cell_name)
+    if decl is not None:
+        params = {}
+        if any(p.name == "layer" and p.type == p.TypeLayer for p in decl.get_parameters()):
+            params["layer"] = layer_info
+        target = layout.create_cell(cell_name, params) if own else layout.create_cell(cell_name, lib_name, params)
+    else:
+        target = layout.cell(cell_name) if own else layout.create_cell(cell_name, lib_name)
+    if target is None:
+        raise RuntimeError(f"Cell '{cell_name}' not found in library '{lib_name}'")
+    return target
+
 # 14. Draw Text PCell helper
 def draw_text(layout, cell, layer_info, text_str, x, y, size):
     """Places a text label. A failure is reported on the layout's error layer and in
