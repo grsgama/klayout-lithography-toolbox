@@ -61,15 +61,12 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       guias e com as pontas verticais. O contorno padrão muda em até 12 nm.
 - [x] Acopladores de grade: mensagem clara para comprimento de onda, índice e período incompatíveis, com a faixa
       de períodos válida (`grating_coupling_angle()`), no lugar de `math domain error`
+- [x] Acopladores de grade: período dos dentes igual ao pedido (`cos(theta)` agora divide por `n_clad`); padrão passou
+      de 0,6285 para 0,6 µm. Não comparado com o Java. Guia do `Grating_Coupler_With_Waveguide` inserida uma só vez.
 
 ## A fazer
 
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
-- [ ] **`Grating_Coupler` (as duas PCells): o período real dos dentes não é o pedido.** 0,6 µm sai com 0,6285 µm;
-      0,8 com 1,009. O ângulo usa `n_eff - lambda0/período` sem dividir por `n_clad`, mas o desenho multiplica por
-      `n_clad`; só bate com `n_clad = 1`. Candidata: dividir por `n_clad` em `grating_coupling_angle()` e ajustar os
-      limites da mensagem. Conferir com o Java/artigo antes.
-- [ ] `Grating_Coupler_With_Waveguide`: a guia é inserida duas vezes no layout (linha `insert(wg_region)` repetida)
 - [ ] `Grating_Coupler_With_Waveguide`: pontas da guia inclinadas (medido: 0,8° e ±3 nm no padrão; ±31 nm com
       `wg_inv`) e curva com só 30 segmentos (desvio de até 9 nm). Mesma correção do `directionalCoupler4`.
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases

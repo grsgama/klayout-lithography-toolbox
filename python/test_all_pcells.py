@@ -135,18 +135,43 @@ else:
 
 for name in ["Grating_Coupler", "Grating_Coupler_With_Waveguide"]:
     print(f"{name} explains incompatible parameters ... ", end="")
-    # n_eff = 2.85 and lambda0 = 1.55 um allow periods from 0.4026 to 0.8378 um
+    # The default indices and wavelength allow periods from 0.3614 to 1.0992 um
     message = ""
     try:
-        check_cell(layout.create_cell(name, "NIST_LithoToolbox", {"grating_period": 1.0}))
+        check_cell(layout.create_cell(name, "NIST_LithoToolbox", {"grating_period": 2.0}))
     except RuntimeError as e:
         message = str(e)
-    if "Incompatible" in message and "at most 0.8378 um" in message:
+    if "Incompatible" in message and "at most 1.0992 um" in message:
         print("PASSED")
         passed += 1
     else:
         print(f"FAILED: got '{message}'")
         failed += 1
+
+for name in ["Grating_Coupler", "Grating_Coupler_With_Waveguide"]:
+    print(f"{name} has the requested period ... ", end="")
+    cell = layout.create_cell(name, "NIST_LithoToolbox", {"grating_period": 0.8, "layer": pya.LayerInfo(1, 0)})
+    # Teeth along the axis
+    axis = pya.Region(pya.Box(0, -1, 1000000, 1))
+    teeth = pya.Region(cell.begin_shapes_rec(layout.layer(1, 0))).merged() & axis
+    left = sorted(p.bbox().left * layout.dbu for p in teeth.each())
+    steps = [b - a for a, b in zip(left, left[1:])]
+    if len(left) == 25 and all(abs(step - 0.8) < 0.0025 for step in steps):
+        print("PASSED")
+        passed += 1
+    else:
+        print(f"FAILED: {len(left)} teeth, steps from {min(steps):.3f} to {max(steps):.3f} um")
+        failed += 1
+
+print("Grating_Coupler_With_Waveguide has a single waveguide ... ", end="")
+cell = layout.create_cell("Grating_Coupler_With_Waveguide", "NIST_LithoToolbox", {"wg_layer": pya.LayerInfo(2, 0)})
+n_shapes = pya.Region(cell.begin_shapes_rec(layout.layer(2, 0))).count()
+if n_shapes == 1:
+    print("PASSED")
+    passed += 1
+else:
+    print(f"FAILED: {n_shapes} shapes")
+    failed += 1
 
 print(f"\nVerification finished: {passed} passed, {failed} failed.")
 if failed > 0:

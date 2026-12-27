@@ -1166,7 +1166,7 @@ class GratingCouplerPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         
-        theta = ex.grating_coupling_angle(self.lambda0, self.n_eff, self.grating_period)
+        theta = ex.grating_coupling_angle(self.lambda0, self.n_eff, self.n_clad, self.grating_period)
         Q1 = int(math.ceil(self.n_eff * self.R1 / self.lambda0))
         
         region = ex.draw_grating_teeth(
@@ -1210,7 +1210,7 @@ class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         
         # 1. Grating Teeth
-        theta = ex.grating_coupling_angle(self.lambda0, self.n_eff, self.grating_period)
+        theta = ex.grating_coupling_angle(self.lambda0, self.n_eff, self.n_clad, self.grating_period)
         Q1 = int(math.ceil(self.n_eff * self.R1 / self.lambda0))
         teeth = ex.draw_grating_teeth(
             self.layout, Q1, self.lambda0, self.n_eff, self.n_clad, theta, self.theta_c,
@@ -1234,7 +1234,6 @@ class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
             wg_p = pya.Path(pts, snap(self.wg_width/dbu)).simple_polygon()
             wg_region.insert(wg_p)
             
-        self.cell.shapes(wg_lyr_idx).insert(wg_region)
         self.cell.shapes(wg_lyr_idx).insert(wg_region)
 
 
