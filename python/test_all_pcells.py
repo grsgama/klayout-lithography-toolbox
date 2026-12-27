@@ -3,7 +3,6 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import traceback
-from collections import Counter
 
 # Import register_library to register libraries
 import register_library
@@ -14,7 +13,7 @@ top = layout.create_cell("top")
 
 def check_cell(cell):
     """Raises RuntimeError if the PCell reported an error, or if it produced no
-    geometry or identical shapes on top of each other (double exposure)."""
+    geometry or shapes that overlap on the same layer (double exposure)."""
     if cell is None:
         raise RuntimeError("create_cell returned None")
 
@@ -36,9 +35,10 @@ def check_cell(cell):
     for li in layout.layer_indexes():
         region = pya.Region(cell.begin_shapes_rec(li))
         region.merged_semantics = False
-        repeated = sum(n - 1 for n in Counter(str(p) for p in region.each()).values())
-        if repeated:
-            raise RuntimeError(f"{repeated} duplicate shape(s) on layer {layout.get_info(li)}")
+        overlap = sum(p.area() for p in region.each()) - region.merged().area()
+        if overlap > 0:
+            area = overlap * layout.dbu**2
+            raise RuntimeError(f"Overlapping shapes on layer {layout.get_info(li)}: {area:.6f} um2")
 
 
 libs = ["NIST_LithoToolbox", "NIST_MEMS_NEMS"]
@@ -99,7 +99,15 @@ for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
     ]:
         print(f"{name} of {lib_name}.{cell_name}({cell_params}) ... ", end="")
         try:
-            cell = layout.create_cell(name, "NIST_LithoToolbox", {"cell_name": cell_name, "lib_name": lib_name, "cell_params": cell_params})
+            params = {"cell_name": cell_name, "lib_name": lib_name, "cell_params": cell_params}
+            # Spacing larger than the target, whose copies must not overlap
+            if name == "Polar_Array":
+                params.update({"radius_start": 100.0, "radius_end": 200.0, "radius_inc": 100.0, "angle_inc": 90.0})
+            else:
+                params.update({"dx": 100.0})
+                if name == "Rectangular_Array":
+                    params.update({"dy": 100.0})
+            cell = layout.create_cell(name, "NIST_LithoToolbox", params)
             message = ""
             try:
                 check_cell(cell)

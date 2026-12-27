@@ -65,15 +65,17 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
       de 0,6285 para 0,6 µm. Não comparado com o Java. Guia do `Grating_Coupler_With_Waveguide` inserida uma só vez.
 - [x] Removidas as formas idênticas sobrepostas de `align3Level` e dos pentes radiais; `test_all_pcells.py` reprova
       qualquer PCell com duplicatas nos valores padrão
+- [x] Formas sobrepostas da mesma camada são unidas pela classe-base `MergedPCell` (`cnst_extended.py`); usar essa
+      classe em toda PCell nova, exceto arrays. Contorno inalterado (XOR vazio em 1.051 casos). O teste reprova
+      sobreposições.
 
 ## A fazer
 
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] `Grating_Coupler_With_Waveguide`: pontas da guia inclinadas (medido: 0,8° e ±3 nm no padrão; ±31 nm com
       `wg_inv`) e curva com só 30 segmentos (desvio de até 9 nm). Mesma correção do `directionalCoupler4`.
-- [ ] Sobreposição **parcial** de formas em 28 PCells nos valores padrão (ex.: `align3Level` 42% da área,
-      `spiralDelayLineFermat` 25%, `Comb_Drive` 17%): também pode dobrar a dose se o preparo dos dados não unir as
-      formas. Candidata: unir (`merge`) cada camada antes de inserir; não muda o contorno
+- [ ] `alignVernLb1`: o rótulo da camada 2 fica inteiro sobre área cheia, portanto invisível
+- [ ] `resoPatternLSA`: rótulos vizinhos se sobrepõem nos valores padrão e podem ficar ilegíveis
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`

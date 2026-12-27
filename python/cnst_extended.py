@@ -2,6 +2,28 @@ import pya
 import math
 import re
 
+class MergedPCell(pya.PCellDeclarationHelper):
+    """Base class of the PCells: merges overlapping shapes of the same layer.
+
+    Overlaps would be exposed twice if the data preparation does not merge them. Layers
+    without overlaps are left as drawn. Arrays do not use this class, since merging
+    their copies would increase the file size.
+    """
+    def produce(self, layout, layers, parameters, cell):
+        super(MergedPCell, self).produce(layout, layers, parameters, cell)
+        for li in layout.layer_indexes():
+            shapes = cell.shapes(li)
+            if shapes.is_empty():
+                continue
+            region = pya.Region(shapes)
+            region.merged_semantics = False
+            merged = region.merged()
+            if sum(p.area() for p in region.each()) > merged.area():
+                # Texts are not part of the region and must be kept
+                for shape in list(shapes.each(pya.Shapes.SRegions)):
+                    shapes.erase(shape)
+                shapes.insert(merged)
+
 def snap(x):
     """Rounds a coordinate, already divided by dbu, to the database grid.
 
@@ -539,7 +561,10 @@ def draw_text(layout, cell, layer_info, text_str, x, y, size):
         text_cell = layout.create_cell("TEXT", "Basic", {"text": text_str, "layer": layer_info, "mag": size})
         if text_cell is None:
             raise RuntimeError("PCell 'TEXT' not found in library 'Basic'")
-        cell.insert(pya.CellInstArray(text_cell.cell_index(), pya.Trans(snap(x/dbu), snap(y/dbu))))
+        # Copied as shapes, and not as an instance, so that MergedPCell can merge it
+        layer_idx = layout.layer(layer_info)
+        glyphs = pya.Region(text_cell.begin_shapes_rec(layer_idx))
+        cell.shapes(layer_idx).insert(glyphs.moved(snap(x/dbu), snap(y/dbu)))
     except Exception as e:
         msg = f"Could not create text label '{text_str}': {e}"
         pya.Logger.error(msg)

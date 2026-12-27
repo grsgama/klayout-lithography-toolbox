@@ -8,7 +8,7 @@ from cnst_extended import snap, count
 # =====================================================================
 
 # 1. Torus with a Wave Boundary
-class TorusWavePCell(pya.PCellDeclarationHelper):
+class TorusWavePCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWavePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -87,8 +87,7 @@ class RectangularArrayPCell(pya.PCellDeclarationHelper):
                                         snap((cx + self.fallback_w/2.0)/dbu), snap((cy + self.fallback_h/10.0)/dbu))
                         vert = pya.Box(snap((cx - self.fallback_w/10.0)/dbu), snap((cy - self.fallback_h/2.0)/dbu),
                                        snap((cx + self.fallback_w/10.0)/dbu), snap((cy + self.fallback_h/2.0)/dbu))
-                        self.cell.shapes(layer_idx).insert(horiz)
-                        self.cell.shapes(layer_idx).insert(vert)
+                        self.cell.shapes(layer_idx).insert((pya.Region(horiz) + pya.Region(vert)).merged())
 
 # 3. Hexagonal Arrays
 class HexagonalArrayPCell(pya.PCellDeclarationHelper):
@@ -145,8 +144,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
                                         snap((cx + self.fallback_w/2.0)/dbu), snap((cy + self.fallback_h/10.0)/dbu))
                         vert = pya.Box(snap((cx - self.fallback_w/10.0)/dbu), snap((cy - self.fallback_h/2.0)/dbu),
                                        snap((cx + self.fallback_w/10.0)/dbu), snap((cy + self.fallback_h/2.0)/dbu))
-                        self.cell.shapes(layer_idx).insert(horiz)
-                        self.cell.shapes(layer_idx).insert(vert)
+                        self.cell.shapes(layer_idx).insert((pya.Region(horiz) + pya.Region(vert)).merged())
 
 
 # 4. Polar Arrays
@@ -212,7 +210,7 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
                     self.cell.shapes(layer_idx).insert(box)
 
 # 5. Fractals (Sierpinski / Vicsek)
-class FractalPCell(pya.PCellDeclarationHelper):
+class FractalPCell(ex.MergedPCell):
     def __init__(self):
         super(FractalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -245,7 +243,7 @@ class FractalPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 6. Grayscale
-class GrayscalePCell(pya.PCellDeclarationHelper):
+class GrayscalePCell(ex.MergedPCell):
     def __init__(self):
         super(GrayscalePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Base Layer", default = pya.LayerInfo(1, 0))
@@ -332,7 +330,7 @@ class GrayscalePCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(region)
 
 # 7. Interdigitated Electrodes
-class InterdigitatedElectrodesPCell(pya.PCellDeclarationHelper):
+class InterdigitatedElectrodesPCell(ex.MergedPCell):
     def __init__(self):
         super(InterdigitatedElectrodesPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -369,7 +367,7 @@ class InterdigitatedElectrodesPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 8. Resolution Test Pattern
-class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
+class ResolutionTestPatternPCell(ex.MergedPCell):
     def __init__(self, default_style="RS"):
         super(ResolutionTestPatternPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -480,7 +478,7 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
 
 
 # 9. Spirals
-class SpiralsPCell(pya.PCellDeclarationHelper):
+class SpiralsPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralsPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -531,7 +529,7 @@ class SpiralsPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(path.simple_polygon())
 
 # 10. Spiral - Rectangular
-class RectangularSpiralPCell(pya.PCellDeclarationHelper):
+class RectangularSpiralPCell(ex.MergedPCell):
     def __init__(self):
         super(RectangularSpiralPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -577,7 +575,7 @@ class RectangularSpiralPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(path.simple_polygon())
 
 # 11. Alignment Marks - Custom
-class AlignmentMarksCustomPCell(pya.PCellDeclarationHelper):
+class AlignmentMarksCustomPCell(ex.MergedPCell):
     def __init__(self):
         super(AlignmentMarksCustomPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -647,7 +645,7 @@ class AlignmentMarksCustomPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 12. Reticle Barcode and Label Frames
-class ReticleBarcodeFramePCell(pya.PCellDeclarationHelper):
+class ReticleBarcodeFramePCell(ex.MergedPCell):
     def __init__(self):
         super(ReticleBarcodeFramePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -701,7 +699,7 @@ class ReticleBarcodeFramePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 13. Vernier
-class VernierPCell(pya.PCellDeclarationHelper):
+class VernierPCell(ex.MergedPCell):
     def __init__(self):
         super(VernierPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer 1", default = pya.LayerInfo(1, 0))
@@ -744,7 +742,7 @@ class VernierPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(lyr2).insert(pya.Box(snap((-self.lineWidth/2.0 + pitch2_n)/dbu), snap((-self.lineLength/3.0 - offset)/dbu), snap((self.lineWidth/2.0 + pitch2_n)/dbu), 0))
 
 # 14. Vernier With Labels
-class VernierWithLabelsPCell(pya.PCellDeclarationHelper):
+class VernierWithLabelsPCell(ex.MergedPCell):
     def __init__(self):
         super(VernierWithLabelsPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer 1", default = pya.LayerInfo(1, 0))
@@ -790,7 +788,7 @@ class VernierWithLabelsPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr2).insert(pya.Box(snap(-self.lineWidth/dbu), snap((-self.lineLength - 7.0)/dbu), snap(self.lineWidth/dbu), snap((-self.lineLength - 5.0)/dbu)))
 
 # 15. Exponential Taper
-class ExponentialTaperPCell(pya.PCellDeclarationHelper):
+class ExponentialTaperPCell(ex.MergedPCell):
     def __init__(self):
         super(ExponentialTaperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -829,7 +827,7 @@ class ExponentialTaperPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(poly)
 
 # 16. S-Bend Funnel
-class SBendFunnelPCell(pya.PCellDeclarationHelper):
+class SBendFunnelPCell(ex.MergedPCell):
     def __init__(self):
         super(SBendFunnelPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -870,7 +868,7 @@ class SBendFunnelPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(poly)
 
 # 17. 180 Degree Bend Inverse
-class Bend180DegreeInversePCell(pya.PCellDeclarationHelper):
+class Bend180DegreeInversePCell(ex.MergedPCell):
     def __init__(self):
         super(Bend180DegreeInversePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -934,7 +932,7 @@ class Bend180DegreeInversePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 18. Racetrack
-class RacetrackPCell(pya.PCellDeclarationHelper):
+class RacetrackPCell(ex.MergedPCell):
     def __init__(self):
         super(RacetrackPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -985,7 +983,7 @@ class RacetrackPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 19. Spiral Delay Line
-class SpiralDelayLinePCell(pya.PCellDeclarationHelper):
+class SpiralDelayLinePCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLinePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1032,7 +1030,7 @@ class SpiralDelayLinePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(path.simple_polygon())
 
 # 20. Inverse Spiral Delay Line
-class InverseSpiralDelayLinePCell(pya.PCellDeclarationHelper):
+class InverseSpiralDelayLinePCell(ex.MergedPCell):
     def __init__(self):
         super(InverseSpiralDelayLinePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1082,7 +1080,7 @@ class InverseSpiralDelayLinePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 21. Apodized Grating
-class ApodizedGratingPCell(pya.PCellDeclarationHelper):
+class ApodizedGratingPCell(ex.MergedPCell):
     def __init__(self):
         super(ApodizedGratingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1136,7 +1134,7 @@ class ApodizedGratingPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 22. Grating Coupler
-class GratingCouplerPCell(pya.PCellDeclarationHelper):
+class GratingCouplerPCell(ex.MergedPCell):
     def __init__(self):
         super(GratingCouplerPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Grating Layer", default = pya.LayerInfo(1, 0))
@@ -1176,7 +1174,7 @@ class GratingCouplerPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 22b. Grating Coupler With Waveguide
-class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
+class GratingCouplerWithWaveguidePCell(ex.MergedPCell):
     def __init__(self):
         super(GratingCouplerWithWaveguidePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Grating Layer", default = pya.LayerInfo(1, 0))
@@ -1242,7 +1240,7 @@ class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
 # =====================================================================
 
 # 23. Bi-Morph Thermal Actuator
-class BiMorphThermalActuatorPCell(pya.PCellDeclarationHelper):
+class BiMorphThermalActuatorPCell(ex.MergedPCell):
     def __init__(self):
         super(BiMorphThermalActuatorPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -1319,7 +1317,7 @@ class BiMorphThermalActuatorPCell(pya.PCellDeclarationHelper):
 
 
 # 24. Bolometers (Section 2.10.2)
-class BolometerPCell(pya.PCellDeclarationHelper):
+class BolometerPCell(ex.MergedPCell):
     def __init__(self):
         super(BolometerPCell, self).__init__()
         self.param("type", self.TypeString, "Type", default = "L-shape", choices = [["L-shape", "L-shape"], ["U-shape", "U-shape"]])
@@ -1641,7 +1639,7 @@ class BolometerPCell(pya.PCellDeclarationHelper):
 
 
 # 25. Anchored Flexures (Section 2.10.4)
-class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
+class AnchoredFlexuresPCell(ex.MergedPCell):
     def __init__(self, default_type="V4A"):
         super(AnchoredFlexuresPCell, self).__init__()
         self.param("type", self.TypeString, "Type", default = default_type, choices = [["V2A", "V2A"], ["V2B", "V2B"], ["V2C", "V2C"], ["V2D", "V2D"], ["V2E", "V2E"], ["V4A", "V4A"], ["V4B", "V4B"], ["V4C", "V4C"], ["V4D", "V4D"], ["V4E", "V4E"]])
@@ -2019,7 +2017,7 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
 
 
 # 27. dcBeamR (Section 2.10.5)
-class dcBeamRPCell(pya.PCellDeclarationHelper):
+class dcBeamRPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamRPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2059,7 +2057,7 @@ class dcBeamRPCell(pya.PCellDeclarationHelper):
 
 
 # 28. dcBeamT (Section 2.10.5)
-class dcBeamTorsionalPCell(pya.PCellDeclarationHelper):
+class dcBeamTorsionalPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamTorsionalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2105,7 +2103,7 @@ class dcBeamTorsionalPCell(pya.PCellDeclarationHelper):
 
 
 # 29. Doubly clamped array of N interacting beams (Section 2.10.5)
-class dcBeamCoupledBeamsPCell(pya.PCellDeclarationHelper):
+class dcBeamCoupledBeamsPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamCoupledBeamsPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2157,7 +2155,7 @@ class dcBeamCoupledBeamsPCell(pya.PCellDeclarationHelper):
 
 
 # 30. dcBeamC (Section 2.10.5)
-class dcBeamCPCell(pya.PCellDeclarationHelper):
+class dcBeamCPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamCPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2226,7 +2224,7 @@ class dcBeamCPCell(pya.PCellDeclarationHelper):
 
 
 # 31. Guckel Rings (Section 2.10.8.1)
-class GuckelRingPCell(pya.PCellDeclarationHelper):
+class GuckelRingPCell(ex.MergedPCell):
     def __init__(self):
         super(GuckelRingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2302,7 +2300,7 @@ class GuckelRingPCell(pya.PCellDeclarationHelper):
 
 
 # 32. Diamond Ring (Section 2.10.8.2)
-class DiamondRingPCell(pya.PCellDeclarationHelper):
+class DiamondRingPCell(ex.MergedPCell):
     def __init__(self):
         super(DiamondRingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2368,7 +2366,7 @@ class DiamondRingPCell(pya.PCellDeclarationHelper):
 
 
 # 33. Suspended Fluid Cell (Section 2.10.9)
-class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
+class SuspendedFluidCellPCell(ex.MergedPCell):
     def __init__(self):
         super(SuspendedFluidCellPCell, self).__init__()
         self.param("layer_a", self.TypeLayer, "Layer A (Gold Pad)", default = pya.LayerInfo(1, 0))
@@ -2542,7 +2540,7 @@ class ResoPatternLSAPCell(ResolutionTestPatternPCell):
 
 
 # 2. Spirals (Archimedean, Fermat, Logarithmic)
-class SpiralArchPCell(pya.PCellDeclarationHelper):
+class SpiralArchPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralArchPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2566,7 +2564,7 @@ class SpiralArchPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralFermatPCell(pya.PCellDeclarationHelper):
+class SpiralFermatPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralFermatPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2590,7 +2588,7 @@ class SpiralFermatPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralLogPCell(pya.PCellDeclarationHelper):
+class SpiralLogPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralLogPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2616,7 +2614,7 @@ class SpiralLogPCell(pya.PCellDeclarationHelper):
 
 
 # 3. Spiral Delay Lines
-class SpiralDelayLineArchPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2641,7 +2639,7 @@ class SpiralDelayLineArchPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineFermatPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineFermatPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineFermatPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2666,7 +2664,7 @@ class SpiralDelayLineFermatPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineArchV2PCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchV2PCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchV2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2693,7 +2691,7 @@ class SpiralDelayLineArchV2PCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineArchInvPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchInvPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchInvPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2720,7 +2718,7 @@ class SpiralDelayLineArchInvPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineFermatInvPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineFermatInvPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineFermatInvPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2747,7 +2745,7 @@ class SpiralDelayLineFermatInvPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineArchV2InvPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchV2InvPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchV2InvPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2777,7 +2775,7 @@ class SpiralDelayLineArchV2InvPCell(pya.PCellDeclarationHelper):
 
 
 # 4. MEMS Actuators & Drives
-class BentBeamActuatorPCell(pya.PCellDeclarationHelper):
+class BentBeamActuatorPCell(ex.MergedPCell):
     def __init__(self):
         super(BentBeamActuatorPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2810,7 +2808,7 @@ class BentBeamActuatorPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(anchor_idx).insert(r_anc)
 
 
-class BentBeamArrayPCell(pya.PCellDeclarationHelper):
+class BentBeamArrayPCell(ex.MergedPCell):
     def __init__(self):
         super(BentBeamArrayPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2852,7 +2850,7 @@ class BentBeamArrayPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(dimple_idx).insert(r_dimp)
 
 
-class CombDriveV1PCell(pya.PCellDeclarationHelper):
+class CombDriveV1PCell(ex.MergedPCell):
     def __init__(self):
         super(CombDriveV1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer 1", default = pya.LayerInfo(1, 0))
@@ -2890,7 +2888,7 @@ class CombDriveV1PCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr_anc).insert(r_anchor)
 
 
-class LinearDriveV1PCell(pya.PCellDeclarationHelper):
+class LinearDriveV1PCell(ex.MergedPCell):
     def __init__(self):
         super(LinearDriveV1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Electrodes Layer", default = pya.LayerInfo(1, 0))
@@ -2938,7 +2936,7 @@ class LinearDriveV1PCell(pya.PCellDeclarationHelper):
 
 
 # 5. MEMS Springs
-class StraightSpringPCell(pya.PCellDeclarationHelper):
+class StraightSpringPCell(ex.MergedPCell):
     def __init__(self):
         super(StraightSpringPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -2970,7 +2968,7 @@ class StraightSpringPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr_anc).insert(r_anc)
 
 
-class StraightSpringEPCell(pya.PCellDeclarationHelper):
+class StraightSpringEPCell(ex.MergedPCell):
     def __init__(self):
         super(StraightSpringEPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -3010,7 +3008,7 @@ class StraightSpringEPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr_anc).insert(r_anc)
 
 
-class CircularSpringEPCell(pya.PCellDeclarationHelper):
+class CircularSpringEPCell(ex.MergedPCell):
     def __init__(self):
         super(CircularSpringEPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -3051,7 +3049,7 @@ class CircularSpringEPCell(pya.PCellDeclarationHelper):
 
 
 # 6. Radial Comb Drives
-class CombRadialV1PCell(pya.PCellDeclarationHelper):
+class CombRadialV1PCell(ex.MergedPCell):
     def __init__(self):
         super(CombRadialV1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -3088,7 +3086,7 @@ class CombRadialV1PCell(pya.PCellDeclarationHelper):
         self.cell.shapes(anchor_idx).insert(r_anc)
 
 
-class CombRadialV2PCell(pya.PCellDeclarationHelper):
+class CombRadialV2PCell(ex.MergedPCell):
     def __init__(self):
         super(CombRadialV2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -3126,7 +3124,7 @@ class CombRadialV2PCell(pya.PCellDeclarationHelper):
 
 
 # 7. Folded Springs Subclasses
-class FoldedSpringBasePCell(pya.PCellDeclarationHelper):
+class FoldedSpringBasePCell(ex.MergedPCell):
     def __init__(self, style_str="1A"):
         super(FoldedSpringBasePCell, self).__init__()
         self.style_str = style_str
@@ -3218,7 +3216,7 @@ class Flexure4EPCell(AnchoredFlexuresPCell):
 
 
 # 9. Cantilever Arrays Subclasses
-class CantileverArrayBasePCell(pya.PCellDeclarationHelper):
+class CantileverArrayBasePCell(ex.MergedPCell):
     def __init__(self, style_str="Linear"):
         super(CantileverArrayBasePCell, self).__init__()
         self.style_str = style_str
@@ -3267,7 +3265,7 @@ class CantileverCustomPCell(CantileverArrayBasePCell):
 
 
 # 10. Cantilever Singles Subclasses
-class CantileverSingleBasePCell(pya.PCellDeclarationHelper):
+class CantileverSingleBasePCell(ex.MergedPCell):
     def __init__(self, style_str="SRect"):
         super(CantileverSingleBasePCell, self).__init__()
         self.style_str = style_str
@@ -3359,7 +3357,7 @@ class CantileverCEPaddlePCell(CantileverSingleBasePCell):
 
 
 # 11. Gear T PCell
-class GearTPCell(pya.PCellDeclarationHelper):
+class GearTPCell(ex.MergedPCell):
     def __init__(self):
         super(GearTPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3387,7 +3385,7 @@ class GearTPCell(pya.PCellDeclarationHelper):
 
 
 # 12. Doubly Clamped Torsional V2 Beam
-class dcBeamT2PCell(pya.PCellDeclarationHelper):
+class dcBeamT2PCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamT2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -3426,7 +3424,7 @@ class dcBeamT2PCell(pya.PCellDeclarationHelper):
 
 
 # 13. Coupled Arrays Base PCell
-class CoupledArrayBasePCell(pya.PCellDeclarationHelper):
+class CoupledArrayBasePCell(ex.MergedPCell):
     def __init__(self, style_str="Rect", is_electrode=False, force_const_w=False):
         super(CoupledArrayBasePCell, self).__init__()
         self.style_str = style_str
@@ -3503,7 +3501,7 @@ class MARCPCell(CoupledArrayBasePCell):
 
 # --- NEW PCELL DECLARATIONS ---
 
-class CircleThreePCell(pya.PCellDeclarationHelper):
+class CircleThreePCell(ex.MergedPCell):
     def __init__(self):
         super(CircleThreePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3523,7 +3521,7 @@ class CircleThreePCell(pya.PCellDeclarationHelper):
         poly = ex.draw_circle_three(self.layout, self.x1, self.y1, self.x2, self.y2, self.x3, self.y3, self.num_sides)
         self.cell.shapes(lyr).insert(poly)
 
-class CircleWavePCell(pya.PCellDeclarationHelper):
+class CircleWavePCell(ex.MergedPCell):
     def __init__(self):
         super(CircleWavePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3543,7 +3541,7 @@ class CircleWavePCell(pya.PCellDeclarationHelper):
         poly = ex.draw_circle_wave(self.layout, self.radius, self.n, self.amp, self.num_sides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class CrossPCell(pya.PCellDeclarationHelper):
+class CrossPCell(ex.MergedPCell):
     def __init__(self):
         super(CrossPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3561,7 +3559,7 @@ class CrossPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_cross(self.layout, self.width, self.length, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class RectSUshapePCell(pya.PCellDeclarationHelper):
+class RectSUshapePCell(ex.MergedPCell):
     def __init__(self):
         super(RectSUshapePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3581,7 +3579,7 @@ class RectSUshapePCell(pya.PCellDeclarationHelper):
         poly = ex.draw_rectangular_su_shape(self.layout, self.L1, self.L2, self.L3, self.W, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class RectTaperPCell(pya.PCellDeclarationHelper):
+class RectTaperPCell(ex.MergedPCell):
     def __init__(self):
         super(RectTaperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3601,7 +3599,7 @@ class RectTaperPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_rectangular_taper(self.layout, self.w1, self.L1, self.w2, self.L2, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TorusWPCell(pya.PCellDeclarationHelper):
+class TorusWPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3622,7 +3620,7 @@ class TorusWPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_torus_w(self.layout, self.r, self.w, self.angleStart, self.angleEnd, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TorusWaveInPCell(pya.PCellDeclarationHelper):
+class TorusWaveInPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWaveInPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3643,7 +3641,7 @@ class TorusWaveInPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_torus_wave_in(self.layout, self.rIn, self.rOut, self.n, self.amp, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TorusWaveOutPCell(pya.PCellDeclarationHelper):
+class TorusWaveOutPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWaveOutPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3664,7 +3662,7 @@ class TorusWaveOutPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_torus_wave_out(self.layout, self.rIn, self.rOut, self.n, self.amp, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TJunctionPCell(pya.PCellDeclarationHelper):
+class TJunctionPCell(ex.MergedPCell):
     def __init__(self):
         super(TJunctionPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3686,7 +3684,7 @@ class TJunctionPCell(pya.PCellDeclarationHelper):
         reg = ex.draw_t_junction(self.layout, self.w1, self.w2, self.L1, self.L2, self.rad, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(reg)
 
-class HJunctionPCell(pya.PCellDeclarationHelper):
+class HJunctionPCell(ex.MergedPCell):
     def __init__(self):
         super(HJunctionPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3708,7 +3706,7 @@ class HJunctionPCell(pya.PCellDeclarationHelper):
         reg = ex.draw_h_junction(self.layout, self.w1, self.w2, self.L1, self.L2, self.rad, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(reg)
 
-class ArrowJunctionPCell(pya.PCellDeclarationHelper):
+class ArrowJunctionPCell(ex.MergedPCell):
     def __init__(self):
         super(ArrowJunctionPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3731,7 +3729,7 @@ class ArrowJunctionPCell(pya.PCellDeclarationHelper):
         reg = ex.draw_arrow_junction(self.layout, self.w1, self.w2, self.L1, self.L2, self.rad, self.numSides, self.junctionAngle, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(reg)
 
-class MeanderBasePCell(pya.PCellDeclarationHelper):
+class MeanderBasePCell(ex.MergedPCell):
     def __init__(self, style):
         super(MeanderBasePCell, self).__init__()
         self.style = style
@@ -3777,7 +3775,7 @@ class MeanderTriPCell(MeanderBasePCell):
 class MeanderSqrPCell(MeanderBasePCell):
     def __init__(self): super(MeanderSqrPCell, self).__init__(style=3)
 
-class DirectionalCoupler1PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler1PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3806,7 +3804,7 @@ class DirectionalCoupler1PCell(pya.PCellDeclarationHelper):
         )
         self.cell.shapes(lyr).insert(reg)
 
-class DirectionalCoupler2PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler2PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3835,7 +3833,7 @@ class DirectionalCoupler2PCell(pya.PCellDeclarationHelper):
         )
         self.cell.shapes(lyr).insert(reg)
 
-class DirectionalCoupler3PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler3PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler3PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3860,7 +3858,7 @@ class DirectionalCoupler3PCell(pya.PCellDeclarationHelper):
         )
         self.cell.shapes(lyr).insert(reg)
 
-class DirectionalCoupler4PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler4PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler4PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))

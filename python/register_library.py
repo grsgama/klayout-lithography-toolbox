@@ -9,7 +9,7 @@ from cnst_extended import snap, count
 # =====================================================================
 
 # 1. Grating
-class GratingPCell(pya.PCellDeclarationHelper):
+class GratingPCell(ex.MergedPCell):
     def __init__(self):
         super(GratingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -46,7 +46,7 @@ class GratingPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(box)
 
 # 2. Ring / Disk
-class RingPCell(pya.PCellDeclarationHelper):
+class RingPCell(ex.MergedPCell):
     def __init__(self):
         super(RingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -86,7 +86,7 @@ class RingPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(poly)
 
 # 3. Bezier Taper
-class BezierTaperPCell(pya.PCellDeclarationHelper):
+class BezierTaperPCell(ex.MergedPCell):
     def __init__(self):
         super(BezierTaperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -128,7 +128,7 @@ class BezierTaperPCell(pya.PCellDeclarationHelper):
 
 # 4. Alignment Mark
 # 4. Alignment Mark
-class AlignmentMarkPCell(pya.PCellDeclarationHelper):
+class AlignmentMarkPCell(ex.MergedPCell):
     def __init__(self, default_style="Cross"):
         super(AlignmentMarkPCell, self).__init__()
         self.default_style = default_style
@@ -423,7 +423,7 @@ class AlignVernLb2PCell(AlignmentMarkPCell):
 
 
 # 5. Vernier Caliper
-class VernierCaliperPCell(pya.PCellDeclarationHelper):
+class VernierCaliperPCell(ex.MergedPCell):
     def __init__(self):
         super(VernierCaliperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -471,7 +471,7 @@ class VernierCaliperPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(box)
 
 # 6. Photonic Crystal
-class PhotonicCrystalPCell(pya.PCellDeclarationHelper):
+class PhotonicCrystalPCell(ex.MergedPCell):
     def __init__(self):
         super(PhotonicCrystalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -542,7 +542,7 @@ class PhotonicCrystalPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(circles_region)
 
 # 7. Y-Splitter Waveguide
-class YSplitterPCell(pya.PCellDeclarationHelper):
+class YSplitterPCell(ex.MergedPCell):
     def __init__(self):
         super(YSplitterPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -608,7 +608,7 @@ class YSplitterPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(bottom_poly)
 
 # 8. Star Shape
-class StarPCell(pya.PCellDeclarationHelper):
+class StarPCell(ex.MergedPCell):
     def __init__(self):
         super(StarPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -641,7 +641,7 @@ class StarPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(poly)
 
 # 9. L-Shape
-class LShapePCell(pya.PCellDeclarationHelper):
+class LShapePCell(ex.MergedPCell):
     def __init__(self):
         super(LShapePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -677,7 +677,7 @@ class LShapePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(poly)
 
 # 10. Rounded Rectangle
-class RoundedRectanglePCell(pya.PCellDeclarationHelper):
+class RoundedRectanglePCell(ex.MergedPCell):
     def __init__(self):
         super(RoundedRectanglePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -741,7 +741,7 @@ class RoundedRectanglePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(poly)
 
 # 11. Torus / Ring Arc
-class TorusPCell(pya.PCellDeclarationHelper):
+class TorusPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -792,7 +792,7 @@ class TorusPCell(pya.PCellDeclarationHelper):
 # =====================================================================
 
 # 1. Cantilever Beam
-class CantileverPCell(pya.PCellDeclarationHelper):
+class CantileverPCell(ex.MergedPCell):
     def __init__(self):
         super(CantileverPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -861,7 +861,7 @@ class CantileverPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 2. Bent Beam Actuator
-class BentBeamPCell(pya.PCellDeclarationHelper):
+class BentBeamPCell(ex.MergedPCell):
     def __init__(self):
         super(BentBeamPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -909,7 +909,7 @@ class BentBeamPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 3. Comb Drive
-class CombDrivePCell(pya.PCellDeclarationHelper):
+class CombDrivePCell(ex.MergedPCell):
     def __init__(self):
         super(CombDrivePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -971,7 +971,7 @@ class CombDrivePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 4. Folded Spring
-class FoldedSpringPCell(pya.PCellDeclarationHelper):
+class FoldedSpringPCell(ex.MergedPCell):
     def __init__(self):
         super(FoldedSpringPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1024,7 +1024,7 @@ class FoldedSpringPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 5. Gear
-class GearPCell(pya.PCellDeclarationHelper):
+class GearPCell(ex.MergedPCell):
     def __init__(self):
         super(GearPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1277,7 +1277,7 @@ def draw_radial_comb_hub(layout, layer_idx, anchor_layer_idx,
         
     return region, anchor_region
 
-class RadialCombDrivePCell(pya.PCellDeclarationHelper):
+class RadialCombDrivePCell(ex.MergedPCell):
     def __init__(self):
         super(RadialCombDrivePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -1325,7 +1325,7 @@ class RadialCombDrivePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
         self.cell.shapes(anchor_layer_idx).insert(anchor_region)
 
-class CircularSpringPCell(pya.PCellDeclarationHelper):
+class CircularSpringPCell(ex.MergedPCell):
     def __init__(self):
         super(CircularSpringPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -1364,7 +1364,7 @@ class CircularSpringPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
         self.cell.shapes(anchor_layer_idx).insert(anchor_region)
 
-class RadialCombDriveHubPCell(pya.PCellDeclarationHelper):
+class RadialCombDriveHubPCell(ex.MergedPCell):
     def __init__(self):
         super(RadialCombDriveHubPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
