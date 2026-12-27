@@ -9,6 +9,15 @@ def snap(x):
     """
     return math.floor(x + 0.5 + 1e-6)
 
+def count(x):
+    """Whole number of times that fit in the ratio x.
+
+    The tolerance avoids losing one when the exact ratio is an integer but float
+    noise leaves it just below, e.g. 0.3 / 0.1 = 2.9999999999999996.
+    """
+    return int(x + 1e-6)
+
+
 
 # =====================================================================
 # EXTENDED NIST NANOLITHOGRAPHY & MEMS/NEMS PCells
@@ -350,7 +359,7 @@ def draw_spiral_delay_line(dbu, w1, n_turns, separation, length, num_sides):
     a_param = (separation + w1) / (2.0 * math.pi)
     upper_lim = 2.0 * n_turns * math.pi
     inc = 2.0 * math.pi / num_sides
-    steps = int(upper_lim / inc)
+    steps = count(upper_lim / inc)
     
     # Spiral 1 (theta: 0 to upper_lim)
     spiral1 = []
@@ -431,7 +440,7 @@ def draw_siemens_star(layout, rad, width, is_pi, n_pi, num_sides):
     dbu = layout.dbu
     region = pya.Region()
     w = (n_pi * math.pi) if is_pi else width
-    num_elements = int((math.pi * 2.0 * rad) / (2.0 * w))
+    num_elements = count((math.pi * 2.0 * rad) / (2.0 * w))
     if num_elements < 2:
         num_elements = 2
     d_theta = math.pi * 2.0 / num_elements
@@ -635,7 +644,7 @@ def draw_bimorph_thermal(layout, width1, width2, width3, width4, length1, length
     
     distance = length2 - length1
     if pitch > dimpleWidth and width4 > dimpleHeight and distance > dimpleWidth:
-        numPeriods = int(distance / pitch)
+        numPeriods = count(distance / pitch)
         unoccupiedSpace = pitch - dimpleWidth
         edgeOffset = (distance - numPeriods * pitch + unoccupiedSpace) / 2.0
         xOffset = baseWidth + length1 + edgeOffset
@@ -676,7 +685,7 @@ def draw_linear_drive_l1(layout, width1, length1, length2, length3, gap, numElec
         r_stators.insert(stator_single.dup().transform(trans_mirr))
         r_anchors.insert(anchor_single.dup().transform(trans_mirr))
         
-    numMidFingers = int(lengthTopElectrodes / rotorPitch)
+    numMidFingers = count(lengthTopElectrodes / rotorPitch)
     for i in range(numMidFingers + 1):
         fx = i * rotorPitch - lengthTopElectrodes / 2.0
         r_rotor.insert(pya.Box(snap(fx/dbu), snap(length2/2.0/dbu), snap((fx + width1)/dbu), snap((length2/2.0 + length1)/dbu)))
@@ -1518,7 +1527,7 @@ def draw_linear_drive_v1(layout, width1, length1, length2, length3, gap, numElec
         r_electrodes.insert(electrode.moved(shift_x, shift_y))
         r_anchors.insert(anchor.moved(shift_x, shift_y))
         
-    numMidFingers = int(lengthTopElectrodes / rotorPitch)
+    numMidFingers = count(lengthTopElectrodes / rotorPitch)
     for i in range(numMidFingers + 1):
         fx_start = i * rotorPitch - lengthTopElectrodes / 2.0
         # Upper fingers
@@ -2262,7 +2271,7 @@ def draw_meander_channel(layout, L1, H1, L2, H2, width, amplitude, num_periods, 
     elif style == 3:
         delta = b / (num_periods * 2)
         curr_x = 0.0
-        while curr_x < b:
+        while curr_x < b - 1e-9:
             pts.append(pya.DPoint(curr_x + x_meander_start, amplitude))
             pts.append(pya.DPoint(curr_x + delta + x_meander_start, amplitude))
             pts.append(pya.DPoint(curr_x + delta + x_meander_start, -amplitude))

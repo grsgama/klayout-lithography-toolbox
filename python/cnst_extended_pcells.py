@@ -1,7 +1,7 @@
 import pya
 import math
 import cnst_extended as ex
-from cnst_extended import snap
+from cnst_extended import snap, count
 
 # =====================================================================
 # PCell Declarations for NIST Extended Library
@@ -173,8 +173,8 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         target = self.layout.cell(self.cell_name)
         
-        num_radii = int((self.radius_end - self.radius_start) / self.radius_inc) + 1
-        num_angles = int((self.angle_end - self.angle_start) / self.angle_inc) + 1
+        num_radii = count((self.radius_end - self.radius_start) / self.radius_inc) + 1
+        num_angles = count((self.angle_end - self.angle_start) / self.angle_inc) + 1
         
         for ir in range(num_radii):
             r = self.radius_start + ir * self.radius_inc
@@ -447,7 +447,7 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
         elif self.style in ["Star", "PiStar"]:
             is_pi = (self.style == "PiStar")
             w = (self.n * math.pi) if is_pi else self.width
-            num_elements = int((math.pi * 2.0 * self.rad) / (2.0 * w))
+            num_elements = count((math.pi * 2.0 * self.rad) / (2.0 * w))
             if num_elements < 2:
                 num_elements = 2
             d_theta = math.pi * 2.0 / num_elements
@@ -498,17 +498,17 @@ class SpiralsPCell(pya.PCellDeclarationHelper):
         
         if self.style == "Archimedean":
             factor = (self.separation + self.width) / (2.0 * math.pi)
-            for i in range(int(upper_lim / inc) + 1):
+            for i in range(count(upper_lim / inc) + 1):
                 theta = i * inc
                 r = factor * theta + self.width / 2.0
                 pts.append(pya.Point(snap(r * math.cos(theta) / dbu), snap(r * math.sin(theta) / dbu)))
         elif self.style == "Fermat":
-            for i in range(int(upper_lim / inc) + 1):
+            for i in range(count(upper_lim / inc) + 1):
                 theta = i * inc
                 r = math.sqrt(self.a * self.a * theta) + self.width / 2.0
                 pts.append(pya.Point(snap(r * math.cos(theta) / dbu), snap(r * math.sin(theta) / dbu)))
         elif self.style == "Logarithmic":
-            for i in range(int(upper_lim / inc) + 1):
+            for i in range(count(upper_lim / inc) + 1):
                 theta = i * inc
                 r = self.a * math.exp(self.b * theta) + self.width / 2.0
                 pts.append(pya.Point(snap(r * math.cos(theta) / dbu), snap(r * math.sin(theta) / dbu)))
@@ -997,13 +997,13 @@ class SpiralDelayLinePCell(pya.PCellDeclarationHelper):
         upper_lim = 2.0 * self.turns * math.pi
         
         # Spiral 2 (reverse)
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = (upper_lim / inc - i) * inc
             r = -a * theta
             pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) - self.length)/self.layout.dbu)))
             
         # Spiral 1
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = i * inc
             r = a * theta
             pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) + self.length)/self.layout.dbu)))
@@ -1044,12 +1044,12 @@ class InverseSpiralDelayLinePCell(pya.PCellDeclarationHelper):
         inc = 2.0 * math.pi / self.resolution
         upper_lim = 2.0 * self.turns * math.pi
         
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = (upper_lim / inc - i) * inc
             r = -a * theta
             pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) - self.length)/self.layout.dbu)))
             
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = i * inc
             r = a * theta
             pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) + self.length)/self.layout.dbu)))
@@ -1281,7 +1281,7 @@ class BiMorphThermalActuatorPCell(pya.PCellDeclarationHelper):
         # 2. Dimple Layer
         distance = self.length2 - self.length1
         if self.pitch > self.dimple_width and self.width4 > self.dimple_height and distance > self.dimple_width:
-            numPeriods = int(distance / self.pitch)
+            numPeriods = count(distance / self.pitch)
             unoccupiedSpace = self.pitch - self.dimple_width
             edgeOffset = (distance - numPeriods * self.pitch + unoccupiedSpace) / 2.0
             
@@ -1442,7 +1442,7 @@ class BolometerPCell(pya.PCellDeclarationHelper):
             runnerW1.insert(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r, -self.L1/2.0 + self.w2/2.0 + self.r, self.r, self.w1, 270.0, 360.0, self.num_sides))
             runnerW1.insert(pya.Box(snap((self.L2/2.0)/dbu), snap((-self.L1/2.0 + padding)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), snap((-self.L1/2.0 + self.w2 - padding)/dbu)))
             
-            numPeriods = int(math.floor((self.L2 - 2.0 * self.r) / (4.0 * self.r)))
+            numPeriods = count((self.L2 - 2.0 * self.r) / (4.0 * self.r))
             extraLengthPerSide = (self.L2 - 2.0 * self.r - numPeriods * 4.0 * self.r) / 2.0
             botL1p = -self.L1 / 2.0 + padding + self.w1 / 2.0 + self.r
             topL1p = self.L1 / 2.0 - padding - self.w1 / 2.0 - self.r
@@ -1590,7 +1590,7 @@ class BolometerPCell(pya.PCellDeclarationHelper):
             runnerW1.insert(ex.draw_torus_arc(dbu, -innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0, innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2 - self.g2/2.0, self.g2/2.0 + self.w2/2.0, self.w1, 90.0, 180.0, self.num_sides))
             runnerW1.insert(pya.Box(snap((-self.L2/2.0 + padding)/dbu), snap((self.L1/2.0)/dbu), snap((-self.L2/2.0 + self.w2 - padding)/dbu), snap((self.L1/2.0 + self.g2/2.0)/dbu)))
             
-            numPeriods = int(math.floor((self.L1 - 2.0 * self.r) / (4.0 * self.r)))
+            numPeriods = count((self.L1 - 2.0 * self.r) / (4.0 * self.r))
             extraLengthPerSide = (self.L1 - 2.0 * self.r - numPeriods * 4.0 * self.r) / 2.0
             negL2p = -self.L2 / 2.0 + padding + self.w1 / 2.0 + self.r
             posL2p = self.L2 / 2.0 - padding - self.w1 / 2.0 - self.r
@@ -2467,7 +2467,7 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         
         # 5. Spiral Delay Line (layer Lb)
         rCrit = self.r2 - self.w2 / 2.0
-        nTurns = int(rCrit / (4.0 * self.w1))
+        nTurns = count(rCrit / (4.0 * self.w1))
         if nTurns < 1:
             nTurns = 1
         extraSpace = rCrit - nTurns * 4.0 * self.w1

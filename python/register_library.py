@@ -2,7 +2,7 @@ import pya
 import math
 import cnst_extended_pcells as cep
 import cnst_extended as ex
-from cnst_extended import snap
+from cnst_extended import snap, count
 
 # =====================================================================
 # LITHOGRAPHY & NANOPHOTONICS CELLS
@@ -32,7 +32,7 @@ class GratingPCell(pya.PCellDeclarationHelper):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
         finger_width = self.period * self.fill_factor
-        num_periods = int(self.length / self.period)
+        num_periods = count(self.length / self.period)
         
         for i in range(num_periods):
             x_start = i * self.period
@@ -836,8 +836,8 @@ class CantileverPCell(pya.PCellDeclarationHelper):
             y_end = self.width/2.0 - margin - self.hole_size/2.0
             
             if x_end > x_start and y_end > y_start:
-                nx = int((x_end - x_start) / self.hole_pitch) + 1
-                ny = int((y_end - y_start) / self.hole_pitch) + 1
+                nx = count((x_end - x_start) / self.hole_pitch) + 1
+                ny = count((y_end - y_start) / self.hole_pitch) + 1
                 x_offset = (self.length - (nx - 1) * self.hole_pitch) / 2.0
                 y_offset = - ((ny - 1) * self.hole_pitch) / 2.0
                 
@@ -1093,7 +1093,7 @@ def draw_torus_arc(dbu, r_center, width, start_deg, end_deg, num_sides):
     r_in = r_center - width / 2.0
     
     angle_span_deg = abs(end_deg - start_deg)
-    num_pts = max(4, int(num_sides * angle_span_deg / 360.0))
+    num_pts = max(4, count(num_sides * angle_span_deg / 360.0))
     
     start_rad = math.radians(start_deg)
     end_rad = math.radians(end_deg)

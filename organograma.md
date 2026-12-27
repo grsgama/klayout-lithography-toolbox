@@ -49,12 +49,16 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
 - [x] Coordenadas arredondadas por `snap()` (`cnst_extended.py`) em vez de `int()`. Usar sempre
       `snap(x/dbu)` em código novo. Muda 90 das 166 PCells nos valores padrão (em geral até 3 nm).
       Para medir com outra grade, alterar o `dbu` do layout da biblioteca, não só o do usuário.
+- [x] Contagens usam `count()` (`cnst_extended.py`) em vez de `int()`, sem perder o último elemento por
+      ruído de ponto flutuante; `meanderSqr` não desenha mais um período extra. Geometria padrão inalterada.
 
 ## A fazer
 
+- [ ] **Arrays ignoram a célula do usuário:** `Rectangular_Array`, `Hexagonal_Array` e `Polar_Array` procuram
+      `cell_name` no layout da biblioteca, não no do usuário, e desenham só a forma substituta, sem aviso.
+      `Polar_Array` ainda usa `pya.ICTrans`, que não existe (seria `ICplxTrans`).
 - [ ] Conferir fendas de até 2 nm em `directionalCoupler4` (já nos valores padrão) e `Polar_Array`;
       aparecem com qualquer arredondamento
-- [ ] Contagens como `int(L/período)` também truncam: `int(0.3/0.1)` dá 2 (ex.: `register_library.py:34`)
 - [ ] `Grating_Coupler` e `Grating_Coupler_With_Waveguide`: `math domain error` quando
       `n_eff - lambda0/grating_period` sai de [-1, 1]; validar os parâmetros e dar mensagem clara
 - [ ] READMEs citam 147 PCells; são 166 nomes registrados, incluindo aliases
