@@ -1,6 +1,15 @@
 import pya
 import math
 
+def snap(x):
+    """Rounds a coordinate, already divided by dbu, to the database grid.
+
+    Half values always go up, so that widths do not depend on the position, unlike
+    int() (truncates) and round() (half to even). The tolerance absorbs float noise.
+    """
+    return math.floor(x + 0.5 + 1e-6)
+
+
 # =====================================================================
 # EXTENDED NIST NANOLITHOGRAPHY & MEMS/NEMS PCells
 # =====================================================================
@@ -14,7 +23,7 @@ def draw_torus_wave(layout, rad_in, rad_out, n, amp, num_sides, phase_out_of_pha
     for i in range(num_sides + 1):
         angle = i * c
         r_in = rad_in + amp * math.sin(angle * n)
-        pts.append(pya.Point(int(r_in * math.cos(angle) / dbu), int(r_in * math.sin(angle) / dbu)))
+        pts.append(pya.Point(snap(r_in * math.cos(angle) / dbu), snap(r_in * math.sin(angle) / dbu)))
     # outer boundary
     for j in range(num_sides, -1, -1):
         angle = j * c
@@ -22,14 +31,14 @@ def draw_torus_wave(layout, rad_in, rad_out, n, amp, num_sides, phase_out_of_pha
             r_out = rad_out + amp * math.cos(angle * n)
         else:
             r_out = rad_out + amp * math.sin(angle * n)
-        pts.append(pya.Point(int(r_out * math.cos(angle) / dbu), int(r_out * math.sin(angle) / dbu)))
+        pts.append(pya.Point(snap(r_out * math.cos(angle) / dbu), snap(r_out * math.sin(angle) / dbu)))
     
     return pya.Polygon(pts)
 
 # 2. Fractals Recursive Draw Helpers
 def draw_sierpinski_carpet(dbu, x, y, size, iterations, region):
     if iterations == 0:
-        region.insert(pya.Box(int((x - size/2)/dbu), int((y - size/2)/dbu), int((x + size/2)/dbu), int((y + size/2)/dbu)))
+        region.insert(pya.Box(snap((x - size/2)/dbu), snap((y - size/2)/dbu), snap((x + size/2)/dbu), snap((y + size/2)/dbu)))
     else:
         new_size = size / 3.0
         for dx in [-1, 0, 1]:
@@ -41,9 +50,9 @@ def draw_sierpinski_carpet(dbu, x, y, size, iterations, region):
 def draw_sierpinski_triangle(dbu, x, y, L, iterations, region):
     if iterations == 0:
         pts = [
-            pya.Point(int(x/dbu), int(y/dbu)),
-            pya.Point(int((x + L/2)/dbu), int((y + L)/dbu)),
-            pya.Point(int((x + L)/dbu), int(y/dbu))
+            pya.Point(snap(x/dbu), snap(y/dbu)),
+            pya.Point(snap((x + L/2)/dbu), snap((y + L)/dbu)),
+            pya.Point(snap((x + L)/dbu), snap(y/dbu))
         ]
         region.insert(pya.Polygon(pts))
     else:
@@ -57,7 +66,7 @@ def draw_vicsek_saltire(dbu, x, y, L, iterations, region):
         offsets = [(0.0, 0.0), (-L, -L), (L, -L), (L, L), (-L, L)]
         for dx, dy in offsets:
             cx, cy = x + dx, y + dy
-            region.insert(pya.Box(int((cx - hl)/dbu), int((cy - hl)/dbu), int((cx + hl)/dbu), int((cy + hl)/dbu)))
+            region.insert(pya.Box(snap((cx - hl)/dbu), snap((cy - hl)/dbu), snap((cx + hl)/dbu), snap((cy + hl)/dbu)))
     else:
         offsets = [(0.0, 0.0), (-L, -L), (L, -L), (L, L), (-L, L)]
         for dx, dy in offsets:
@@ -69,7 +78,7 @@ def draw_vicsek_cross(dbu, x, y, L, iterations, region):
         offsets = [(0.0, 0.0), (-L, 0.0), (0.0, -L), (L, 0.0), (0.0, L)]
         for dx, dy in offsets:
             cx, cy = x + dx, y + dy
-            region.insert(pya.Box(int((cx - hl)/dbu), int((cy - hl)/dbu), int((cx + hl)/dbu), int((cy + hl)/dbu)))
+            region.insert(pya.Box(snap((cx - hl)/dbu), snap((cy - hl)/dbu), snap((cx + hl)/dbu), snap((cy + hl)/dbu)))
     else:
         offsets = [(0.0, 0.0), (-L, 0.0), (0.0, -L), (L, 0.0), (0.0, L)]
         for dx, dy in offsets:
@@ -85,16 +94,16 @@ def draw_interdigitated_electrodes(layout, type_val, w1, w2, length1, length2, o
         if type_val == 2:
             offset_y = -base_h + w2
         # Base pad
-        region.insert(pya.Box(0, int(offset_y/dbu), int(base_w/dbu), int((offset_y + base_h)/dbu)))
+        region.insert(pya.Box(0, snap(offset_y/dbu), snap(base_w/dbu), snap((offset_y + base_h)/dbu)))
         # Spine
-        spine_r = pya.Box(int(base_w/dbu), 0, int((base_w + length2 + (num_elec - 1)*pitch + w1)/dbu), int(w2/dbu))
+        spine_r = pya.Box(snap(base_w/dbu), 0, snap((base_w + length2 + (num_elec - 1)*pitch + w1)/dbu), snap(w2/dbu))
         region.insert(spine_r)
         
         # Fingers
         start_x = base_w + length2
         for i in range(num_elec):
             fx = start_x + i * pitch
-            region.insert(pya.Box(int(fx/dbu), int(w2/dbu), int((fx + w1)/dbu), int((w2 + length1)/dbu)))
+            region.insert(pya.Box(snap(fx/dbu), snap(w2/dbu), snap((fx + w1)/dbu), snap((w2 + length1)/dbu)))
             
         # Rotate 180 and union
         if overlap <= length1:
@@ -102,69 +111,69 @@ def draw_interdigitated_electrodes(layout, type_val, w1, w2, length1, length2, o
             offset_x = (num_elec - 1) * pitch + 2.0 * start_x + w1 - pitch / 2.0
             offset_y_shift = 2.0 * length1 + 2.0 * w2 - overlap
             
-            trans = pya.Trans(pya.Trans.R180, int(offset_x/dbu), int(offset_y_shift/dbu))
+            trans = pya.Trans(pya.Trans.R180, snap(offset_x/dbu), snap(offset_y_shift/dbu))
             temp.transform(trans)
             region.insert(temp)
             
         if type_val == 2:
-            region.transform(pya.Trans(0, int(-offset_y/dbu)))
+            region.transform(pya.Trans(0, snap(-offset_y/dbu)))
             
     elif type_val in [3, 4]:
         offset_y_base = 0.0
         if type_val == 4:
             offset_y_base = -base_h + w2
             
-        bond_pad = pya.Region(pya.Box(0, int(offset_y_base/dbu), int(base_w/dbu), int((offset_y_base + base_h)/dbu)))
+        bond_pad = pya.Region(pya.Box(0, snap(offset_y_base/dbu), snap(base_w/dbu), snap((offset_y_base + base_h)/dbu)))
         region.insert(bond_pad.dup())
         
         # Bottom spine
-        region.insert(pya.Box(int(base_w/dbu), 0, int((base_w + length2 + (num_elec - 1)*pitch + w1)/dbu), int(w2/dbu)))
+        region.insert(pya.Box(snap(base_w/dbu), 0, snap((base_w + length2 + (num_elec - 1)*pitch + w1)/dbu), snap(w2/dbu)))
         
         # Second bond pad shifted in Y
         offset_y = 2.0 * length1 + 2.0 * w2 - base_h - overlap
         temp_pad = bond_pad.dup()
         if type_val == 4:
-            temp_pad.transform(pya.Trans(0, int((offset_y - 2.0 * offset_y_base)/dbu)))
+            temp_pad.transform(pya.Trans(0, snap((offset_y - 2.0 * offset_y_base)/dbu)))
         else:
-            temp_pad.transform(pya.Trans(0, int(offset_y/dbu)))
+            temp_pad.transform(pya.Trans(0, snap(offset_y/dbu)))
         region.insert(temp_pad)
         
         # Top spine
-        region.insert(pya.Box(int(base_w/dbu), int((offset_y + base_h - w2)/dbu), int((base_w + length2 + (num_elec - 1)*pitch + w1 + pitch/2.0)/dbu), int((offset_y + base_h)/dbu)))
+        region.insert(pya.Box(snap(base_w/dbu), snap((offset_y + base_h - w2)/dbu), snap((base_w + length2 + (num_elec - 1)*pitch + w1 + pitch/2.0)/dbu), snap((offset_y + base_h)/dbu)))
         
         # Fingers
         start_x = base_w + length2
         for i in range(num_elec + 1):
             if i < num_elec:
-                region.insert(pya.Box(int((i*pitch + start_x)/dbu), int(w2/dbu), int((i*pitch + start_x + w1)/dbu), int((w2 + length1)/dbu)))
+                region.insert(pya.Box(snap((i*pitch + start_x)/dbu), snap(w2/dbu), snap((i*pitch + start_x + w1)/dbu), snap((w2 + length1)/dbu)))
             
             fy_start = w2 + length1 - overlap
             fy_end = offset_y + base_h - w2
-            region.insert(pya.Box(int((i*pitch + start_x - pitch/2.0)/dbu), int(fy_start/dbu), int((i*pitch + start_x + w1 - pitch/2.0)/dbu), int(fy_end/dbu)))
+            region.insert(pya.Box(snap((i*pitch + start_x - pitch/2.0)/dbu), snap(fy_start/dbu), snap((i*pitch + start_x + w1 - pitch/2.0)/dbu), snap(fy_end/dbu)))
             
         if type_val == 4:
-            region.transform(pya.Trans(0, int(-offset_y_base/dbu)))
+            region.transform(pya.Trans(0, snap(-offset_y_base/dbu)))
             
     elif type_val == 5:
-        region.insert(pya.Box(0, 0, int(base_w/dbu), int(base_h/dbu)))
-        region.insert(pya.Box(int(base_w/dbu), int((base_h/2.0 - w2/2.0)/dbu), int((base_w + length2 + w2)/dbu), int((base_h/2.0 + w2/2.0)/dbu)))
+        region.insert(pya.Box(0, 0, snap(base_w/dbu), snap(base_h/dbu)))
+        region.insert(pya.Box(snap(base_w/dbu), snap((base_h/2.0 - w2/2.0)/dbu), snap((base_w + length2 + w2)/dbu), snap((base_h/2.0 + w2/2.0)/dbu)))
         
         center_offset_y = (2.0 * length1 + 2.0 * w2 - overlap) / 2.0
         start_x = base_w + length2 + w2
         start_y = base_h / 2.0 + w2 / 2.0
         
-        region.insert(pya.Box(int(start_x/dbu), int((base_h/2.0 - center_offset_y)/dbu), int((start_x + w2)/dbu), int(start_y/dbu)))
-        region.insert(pya.Box(int((start_x + w2)/dbu), int((base_h/2.0 - center_offset_y)/dbu), int((start_x + w2 + (num_elec - 1)*pitch + pitch)/dbu), int((base_h/2.0 - center_offset_y + w2)/dbu)))
+        region.insert(pya.Box(snap(start_x/dbu), snap((base_h/2.0 - center_offset_y)/dbu), snap((start_x + w2)/dbu), snap(start_y/dbu)))
+        region.insert(pya.Box(snap((start_x + w2)/dbu), snap((base_h/2.0 - center_offset_y)/dbu), snap((start_x + w2 + (num_elec - 1)*pitch + pitch)/dbu), snap((base_h/2.0 - center_offset_y + w2)/dbu)))
         
         start_x_f = start_x + w2 + pitch - w1
         for i in range(num_elec):
             fx = start_x_f + i * pitch
-            region.insert(pya.Box(int(fx/dbu), int((base_h/2.0 - center_offset_y)/dbu), int((fx + w1)/dbu), int((base_h/2.0 - center_offset_y + length1 + w2)/dbu)))
+            region.insert(pya.Box(snap(fx/dbu), snap((base_h/2.0 - center_offset_y)/dbu), snap((fx + w1)/dbu), snap((base_h/2.0 - center_offset_y + length1 + w2)/dbu)))
             
         if overlap <= length1:
             temp = region.dup()
             offset_x = (num_elec - 1) * pitch + 2.0 * start_x_f + w1 - pitch / 2.0
-            trans = pya.Trans(pya.Trans.R180, int(offset_x/dbu), int(base_h/dbu))
+            trans = pya.Trans(pya.Trans.R180, snap(offset_x/dbu), snap(base_h/dbu))
             temp.transform(trans)
             region.insert(temp)
             
@@ -200,7 +209,7 @@ def draw_barcode_39(layout, text, x_start, y_start, height, bar_width):
             w = bar_width * 3.0 if is_thick else bar_width
             
             if is_bar:
-                region.insert(pya.Box(int(curr_x/dbu), int(y_start/dbu), int((curr_x + w)/dbu), int((y_start + height)/dbu)))
+                region.insert(pya.Box(snap(curr_x/dbu), snap(y_start/dbu), snap((curr_x + w)/dbu), snap((y_start + height)/dbu)))
             curr_x += w
         # Add character spacing
         curr_x += bar_width * 2.0
@@ -239,13 +248,13 @@ def create_dc_anchors(dbu, width, base_h, base_ext, anchor_dist, anchor_layer):
     ay2 = base_h - anchor_dist
     r_anc = pya.Region()
     if ax1 < ax2 and ay1 < ay2:
-        r_anc.insert(pya.Box(int(ax1/dbu), int(ay1/dbu), int(ax2/dbu), int(ay2/dbu)))
+        r_anc.insert(pya.Box(snap(ax1/dbu), snap(ay1/dbu), snap(ax2/dbu), snap(ay2/dbu)))
         
     # Right anchor (mirrored)
     bx1 = base_ext + width + anchor_dist
     bx2 = 2.0 * base_ext + width - anchor_dist
     if bx1 < bx2:
-        r_anc.insert(pya.Box(int(bx1/dbu), int(ay1/dbu), int(bx2/dbu), int(ay2/dbu)))
+        r_anc.insert(pya.Box(snap(bx1/dbu), snap(ay1/dbu), snap(bx2/dbu), snap(ay2/dbu)))
         
     return r_anc
 
@@ -266,11 +275,11 @@ def draw_grating_teeth(layout, Q1, lambda0, nEff, nCladding, theta, thetaC, grat
                 r -= gratingPeriod * ratio / 2.0
             x = r * math.cos(phi)
             y = r * math.sin(phi)
-            pts_forward.append(pya.Point(int(x/dbu), int(y/dbu)))
+            pts_forward.append(pya.Point(snap(x/dbu), snap(y/dbu)))
             
         if endcaps:
             # Strokepath with width = gratingPeriod * ratio
-            w_dbu = int((gratingPeriod * ratio)/dbu)
+            w_dbu = snap((gratingPeriod * ratio)/dbu)
             path = pya.Path(pts_forward, w_dbu)
             region.insert(path.simple_polygon())
         else:
@@ -280,7 +289,7 @@ def draw_grating_teeth(layout, Q1, lambda0, nEff, nCladding, theta, thetaC, grat
                 r = (k * lambda0) / (nEff - nCladding * math.cos(phi) * math.cos(theta)) - gratingPeriod * ratio
                 x = r * math.cos(phi)
                 y = r * math.sin(phi)
-                pts_backward.append(pya.Point(int(x/dbu), int(y/dbu)))
+                pts_backward.append(pya.Point(snap(x/dbu), snap(y/dbu)))
             poly_pts = pts_forward + pts_backward
             region.insert(pya.Polygon(poly_pts))
             
@@ -292,7 +301,7 @@ def draw_ellipse(dbu, x, y, rx, ry, num_sides):
     da = 2.0 * math.pi / num_sides
     for i in range(num_sides):
         angle = i * da
-        pts.append(pya.Point(int((x + rx * math.cos(angle))/dbu), int((y + ry * math.sin(angle))/dbu)))
+        pts.append(pya.Point(snap((x + rx * math.cos(angle))/dbu), snap((y + ry * math.sin(angle))/dbu)))
     return pya.Polygon(pts)
 
 # 10. Torus Arc Helper (draws a hollow circular sector/arc)
@@ -310,11 +319,11 @@ def draw_torus_arc(dbu, x, y, r, w, angle_start, angle_stop, num_sides):
     # inner boundary sweep
     for i in range(num_sides + 1):
         a = rad_start + i * da
-        pts.append(pya.Point(int((x + rin * math.cos(a))/dbu), int((y + rin * math.sin(a))/dbu)))
+        pts.append(pya.Point(snap((x + rin * math.cos(a))/dbu), snap((y + rin * math.sin(a))/dbu)))
     # outer boundary sweep reversed
     for i in range(num_sides, -1, -1):
         a = rad_start + i * da
-        pts.append(pya.Point(int((x + r_out * math.cos(a))/dbu), int((y + r_out * math.sin(a))/dbu)))
+        pts.append(pya.Point(snap((x + r_out * math.cos(a))/dbu), snap((y + r_out * math.sin(a))/dbu)))
     return pya.Polygon(pts)
 
 # 11. S-bend Funnel Helper (symmetric taper/transition via Bezier curves)
@@ -330,10 +339,10 @@ def draw_sbend_funnel(dbu, L, H, w1, n_points):
     
     poly_pts = []
     for x, y in pts:
-        poly_pts.append(pya.Point(int(x/dbu), int(y/dbu)))
+        poly_pts.append(pya.Point(snap(x/dbu), snap(y/dbu)))
     # mirror upper curve along the central axis (y=0) to form the closed funnel shape
     for x, y in reversed(pts):
-        poly_pts.append(pya.Point(int(x/dbu), int(-y/dbu)))
+        poly_pts.append(pya.Point(snap(x/dbu), snap(-y/dbu)))
     return pya.Polygon(poly_pts)
 
 # 12. Double Spiral Delay Line (Archimedean)
@@ -370,16 +379,16 @@ def draw_spiral_delay_line(dbu, w1, n_turns, separation, length, num_sides):
     spiral2.reverse()
     combined = spiral2 + spiral1
     
-    pts = [pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in combined]
-    path = pya.Path(pts, int(w1/dbu))
+    pts = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in combined]
+    path = pya.Path(pts, snap(w1/dbu))
     return pya.Region(path.simple_polygon())
 
 # 13. Stress-Relief Beam with Curved Ends (Anchor Fillets)
 def draw_beam_curved_ends(dbu, L, W, r, num_sides, centered):
-    beam = pya.Region(pya.Box(0, int(-W/(2.0*dbu)), int(L/dbu), int(W/(2.0*dbu))))
+    beam = pya.Region(pya.Box(0, snap(-W/(2.0*dbu)), snap(L/dbu), snap(W/(2.0*dbu))))
     
     # endBox at (0,0) going in +Y: rect from -r - W/2 to r + W/2, y from 0 to r
-    end_box = pya.Region(pya.Box(int((-r - W/2.0)/dbu), 0, int((r + W/2.0)/dbu), int(r/dbu)))
+    end_box = pya.Region(pya.Box(snap((-r - W/2.0)/dbu), 0, snap((r + W/2.0)/dbu), snap(r/dbu)))
     circ1 = pya.Region(draw_ellipse(dbu, r + W/2.0, r, r, r, num_sides))
     circ2 = pya.Region(draw_ellipse(dbu, -r - W/2.0, r, r, r, num_sides))
     end_box -= circ1
@@ -391,13 +400,13 @@ def draw_beam_curved_ends(dbu, L, W, r, num_sides, centered):
     
     # right end: end_box rotated 90 deg and translated to L
     right_end = end_box.dup()
-    right_end.transform(pya.Trans(pya.Trans.R90, int(L/dbu), 0))
+    right_end.transform(pya.Trans(pya.Trans.R90, snap(L/dbu), 0))
     
     beam.insert(left_end)
     beam.insert(right_end)
     
     if centered:
-        beam.transform(pya.Trans(int(-L/(2.0*dbu)), 0))
+        beam.transform(pya.Trans(snap(-L/(2.0*dbu)), 0))
         
     return beam
 
@@ -411,11 +420,11 @@ def draw_text(layout, cell, layer_info, text_str, x, y, size):
         text_cell = layout.create_cell("TEXT", "Basic", {"text": text_str, "layer": layer_info, "mag": size})
         if text_cell is None:
             raise RuntimeError("PCell 'TEXT' not found in library 'Basic'")
-        cell.insert(pya.CellInstArray(text_cell.cell_index(), pya.Trans(int(x/dbu), int(y/dbu))))
+        cell.insert(pya.CellInstArray(text_cell.cell_index(), pya.Trans(snap(x/dbu), snap(y/dbu))))
     except Exception as e:
         msg = f"Could not create text label '{text_str}': {e}"
         pya.Logger.error(msg)
-        cell.shapes(layout.error_layer()).insert(pya.Text(msg, pya.Trans(int(x/dbu), int(y/dbu))))
+        cell.shapes(layout.error_layer()).insert(pya.Text(msg, pya.Trans(snap(x/dbu), snap(y/dbu))))
 
 # 15. Siemens Star
 def draw_siemens_star(layout, rad, width, is_pi, n_pi, num_sides):
@@ -430,10 +439,10 @@ def draw_siemens_star(layout, rad, width, is_pi, n_pi, num_sides):
         theta = i * d_theta
         pts = [
             pya.Point(0, 0),
-            pya.Point(int((rad * math.cos(theta) - (-w/2.0) * math.sin(theta))/dbu),
-                      int((rad * math.sin(theta) + (-w/2.0) * math.cos(theta))/dbu)),
-            pya.Point(int((rad * math.cos(theta) - (w/2.0) * math.sin(theta))/dbu),
-                      int((rad * math.sin(theta) + (w/2.0) * math.cos(theta))/dbu))
+            pya.Point(snap((rad * math.cos(theta) - (-w/2.0) * math.sin(theta))/dbu),
+                      snap((rad * math.sin(theta) + (-w/2.0) * math.cos(theta))/dbu)),
+            pya.Point(snap((rad * math.cos(theta) - (w/2.0) * math.sin(theta))/dbu),
+                      snap((rad * math.sin(theta) + (w/2.0) * math.cos(theta))/dbu))
         ]
         region.insert(pya.Polygon(pts))
     return region
@@ -448,10 +457,10 @@ def draw_lsa_pattern(layout, height, num_lines, start_w, end_w, delta_w, space):
         h = height
         for i in range(num_lines):
             if w < h:
-                v_box = pya.Box(0, 0, int(w/dbu), int(h/dbu))
-                h_box = pya.Box(0, 0, int(h/dbu), int(w/dbu))
+                v_box = pya.Box(0, 0, snap(w/dbu), snap(h/dbu))
+                h_box = pya.Box(0, 0, snap(h/dbu), snap(w/dbu))
                 l_shape = pya.Region(v_box).join(pya.Region(h_box))
-                l_shape.transform(pya.Trans(int((curr_x + 2 * i * w)/dbu), int((2 * i * w)/dbu)))
+                l_shape.transform(pya.Trans(snap((curr_x + 2 * i * w)/dbu), snap((2 * i * w)/dbu)))
                 region.insert(l_shape)
                 h -= 2.0 * w
             else:
@@ -504,7 +513,7 @@ def draw_spiral_delay_line_generic(layout, style, turns, width, separation, a_co
         
         spiral2.reverse()
         combined = spiral2 + [pya.DPoint(0,0)] + spiral1
-        pts = [pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in combined]
+        pts = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in combined]
     else:
         inc = 2.0 * math.pi / resolution
         upper_lim = 2.0 * turns * math.pi
@@ -539,15 +548,15 @@ def draw_spiral_delay_line_generic(layout, style, turns, width, separation, a_co
         
         spiral2.reverse()
         combined = spiral2 + spiral1
-        pts = [pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in combined]
+        pts = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in combined]
         
     if is_inverse:
         s_w = width + 2.0 * sleeveWidth
-        path_sleeve = pya.Path(pts, int(s_w/dbu)).simple_polygon()
-        path_core = pya.Path(pts, int(width/dbu)).simple_polygon()
+        path_sleeve = pya.Path(pts, snap(s_w/dbu)).simple_polygon()
+        path_core = pya.Path(pts, snap(width/dbu)).simple_polygon()
         return pya.Region(path_sleeve) - pya.Region(path_core)
     else:
-        path = pya.Path(pts, int(width/dbu))
+        path = pya.Path(pts, snap(width/dbu))
         return pya.Region(path.simple_polygon())
 
 # 18. Bent Beams
@@ -556,21 +565,21 @@ def draw_bent_beam(layout, width, length1, length2, length3, baseHeight, baseWid
     r_struct = pya.Region()
     r_anchors = pya.Region()
     
-    r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
-    r_struct.insert(pya.Box(int((baseWidth + length1)/dbu), 0, int((2.0 * baseWidth + length1)/dbu), int(baseHeight/dbu)))
+    r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
+    r_struct.insert(pya.Box(snap((baseWidth + length1)/dbu), 0, snap((2.0 * baseWidth + length1)/dbu), snap(baseHeight/dbu)))
     
     pts = [
-        pya.Point(int((baseWidth - width/2.0)/dbu), int(baseHeight/2.0/dbu)),
-        pya.Point(int((baseWidth + length2)/dbu), int((baseHeight/2.0 + length3)/dbu)),
-        pya.Point(int((baseWidth + length1 + width/2.0)/dbu), int(baseHeight/2.0/dbu))
+        pya.Point(snap((baseWidth - width/2.0)/dbu), snap(baseHeight/2.0/dbu)),
+        pya.Point(snap((baseWidth + length2)/dbu), snap((baseHeight/2.0 + length3)/dbu)),
+        pya.Point(snap((baseWidth + length1 + width/2.0)/dbu), snap(baseHeight/2.0/dbu))
     ]
-    path = pya.Path(pts, int(width/dbu))
+    path = pya.Path(pts, snap(width/dbu))
     r_struct.insert(path.simple_polygon())
     
     if anchorDistance < baseWidth / 2.0 and anchorDistance < baseHeight / 2.0:
-        anc_box = pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((baseWidth - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu))
+        anc_box = pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((baseWidth - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu))
         r_anchors.insert(anc_box)
-        r_anchors.insert(anc_box.transformed(pya.Trans(int((baseWidth + length1)/dbu), 0)))
+        r_anchors.insert(anc_box.transformed(pya.Trans(snap((baseWidth + length1)/dbu), 0)))
         
     return r_struct, r_anchors
 
@@ -581,32 +590,32 @@ def draw_bent_beam_array(layout, width, length1, length2, length3, length4, hOff
     r_dimples = pya.Region()
     
     baseHeight = 2.0 * hOffset + pitch * (numElements - 1)
-    r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
-    r_struct.insert(pya.Box(int((baseWidth + length1)/dbu), 0, int((2.0 * baseWidth + length1)/dbu), int(baseHeight/dbu)))
+    r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
+    r_struct.insert(pya.Box(snap((baseWidth + length1)/dbu), 0, snap((2.0 * baseWidth + length1)/dbu), snap(baseHeight/dbu)))
     
     for i in range(numElements):
         pts = [
-            pya.Point(int((baseWidth - width/2.0)/dbu), int((hOffset + i * pitch)/dbu)),
-            pya.Point(int((baseWidth + length2)/dbu), int((hOffset + length3 + i * pitch)/dbu)),
-            pya.Point(int((baseWidth + length1 + width/2.0)/dbu), int((hOffset + i * pitch)/dbu))
+            pya.Point(snap((baseWidth - width/2.0)/dbu), snap((hOffset + i * pitch)/dbu)),
+            pya.Point(snap((baseWidth + length2)/dbu), snap((hOffset + length3 + i * pitch)/dbu)),
+            pya.Point(snap((baseWidth + length1 + width/2.0)/dbu), snap((hOffset + i * pitch)/dbu))
         ]
-        path = pya.Path(pts, int(width/dbu))
+        path = pya.Path(pts, snap(width/dbu))
         r_struct.insert(path.simple_polygon())
         
     centralBeamHeight = 2.0 * length4 + pitch * (numElements - 1)
-    central = pya.Region(pya.Box(0, 0, int(centralBeamWidth/dbu), int(centralBeamHeight/dbu)))
-    central.transform(pya.Trans(int((baseWidth + length2 - centralBeamWidth/2.0)/dbu), int((hOffset + length3 - length4)/dbu)))
+    central = pya.Region(pya.Box(0, 0, snap(centralBeamWidth/dbu), snap(centralBeamHeight/dbu)))
+    central.transform(pya.Trans(snap((baseWidth + length2 - centralBeamWidth/2.0)/dbu), snap((hOffset + length3 - length4)/dbu)))
     r_struct.insert(central)
     
     for i in range(1, numElements - 1):
         cy = pitch * i + hOffset + length3
-        r_dimples.insert(pya.Box(int((baseWidth + length2 - dimpleWidth/2.0)/dbu), int((cy - dimpleHeight/2.0)/dbu),
-                                 int((baseWidth + length2 + dimpleWidth/2.0)/dbu), int((cy + dimpleHeight/2.0)/dbu)))
+        r_dimples.insert(pya.Box(snap((baseWidth + length2 - dimpleWidth/2.0)/dbu), snap((cy - dimpleHeight/2.0)/dbu),
+                                 snap((baseWidth + length2 + dimpleWidth/2.0)/dbu), snap((cy + dimpleHeight/2.0)/dbu)))
         
     if anchorDistance < baseWidth / 2.0 and anchorDistance < baseHeight / 2.0:
-        anc_box = pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((baseWidth - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu))
+        anc_box = pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((baseWidth - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu))
         r_anchors.insert(anc_box)
-        r_anchors.insert(anc_box.transformed(pya.Trans(int((baseWidth + length1)/dbu), 0)))
+        r_anchors.insert(anc_box.transformed(pya.Trans(snap((baseWidth + length1)/dbu), 0)))
         
     return r_struct, r_anchors, r_dimples
 
@@ -617,12 +626,12 @@ def draw_bimorph_thermal(layout, width1, width2, width3, width4, length1, length
     r_anchors = pya.Region()
     r_dimples = pya.Region()
     
-    r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
-    r_struct.insert(pya.Box(int(baseWidth/dbu), int((baseHeight - width1)/dbu), int((baseWidth + length1)/dbu), int(baseHeight/dbu)))
-    r_struct.insert(pya.Box(int((baseWidth + length1)/dbu), int((baseHeight - width4)/dbu), int((baseWidth + length2)/dbu), int(baseHeight/dbu)))
-    r_struct.insert(pya.Box(int((baseWidth + length2 - length3)/dbu), int(baseHeight/dbu), int((baseWidth + length2)/dbu), int((baseHeight + width3)/dbu)))
-    r_struct.insert(pya.Box(0, int((baseHeight + width3)/dbu), int(baseWidth/dbu), int((2.0 * baseHeight + width3)/dbu)))
-    r_struct.insert(pya.Box(int(baseWidth/dbu), int((baseHeight + width3)/dbu), int((baseWidth + length2)/dbu), int((baseHeight + width3 + width2)/dbu)))
+    r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
+    r_struct.insert(pya.Box(snap(baseWidth/dbu), snap((baseHeight - width1)/dbu), snap((baseWidth + length1)/dbu), snap(baseHeight/dbu)))
+    r_struct.insert(pya.Box(snap((baseWidth + length1)/dbu), snap((baseHeight - width4)/dbu), snap((baseWidth + length2)/dbu), snap(baseHeight/dbu)))
+    r_struct.insert(pya.Box(snap((baseWidth + length2 - length3)/dbu), snap(baseHeight/dbu), snap((baseWidth + length2)/dbu), snap((baseHeight + width3)/dbu)))
+    r_struct.insert(pya.Box(0, snap((baseHeight + width3)/dbu), snap(baseWidth/dbu), snap((2.0 * baseHeight + width3)/dbu)))
+    r_struct.insert(pya.Box(snap(baseWidth/dbu), snap((baseHeight + width3)/dbu), snap((baseWidth + length2)/dbu), snap((baseHeight + width3 + width2)/dbu)))
     
     distance = length2 - length1
     if pitch > dimpleWidth and width4 > dimpleHeight and distance > dimpleWidth:
@@ -632,12 +641,12 @@ def draw_bimorph_thermal(layout, width1, width2, width3, width4, length1, length
         xOffset = baseWidth + length1 + edgeOffset
         yOffset = baseHeight - (width4 - dimpleHeight) / 2.0 - dimpleHeight
         for i in range(numPeriods):
-            r_dimples.insert(pya.Box(int((xOffset + i * pitch)/dbu), int(yOffset/dbu), int((xOffset + i * pitch + dimpleWidth)/dbu), int((yOffset + dimpleHeight)/dbu)))
+            r_dimples.insert(pya.Box(snap((xOffset + i * pitch)/dbu), snap(yOffset/dbu), snap((xOffset + i * pitch + dimpleWidth)/dbu), snap((yOffset + dimpleHeight)/dbu)))
             
     if anchorDistance < baseWidth / 2.0 and anchorDistance < baseHeight / 2.0:
-        anc_box = pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((baseWidth - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu))
+        anc_box = pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((baseWidth - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu))
         r_anchors.insert(anc_box)
-        r_anchors.insert(anc_box.dup().transform(pya.Trans(0, int((baseHeight + width3)/dbu))))
+        r_anchors.insert(anc_box.dup().transform(pya.Trans(0, snap((baseHeight + width3)/dbu))))
         
     return r_struct, r_anchors, r_dimples
 
@@ -650,28 +659,28 @@ def draw_linear_drive_l1(layout, width1, length1, length2, length3, gap, numElec
     
     lengthTopElectrodes = (numElectrodes - 1) * pitch + baseWidth
     startX = -lengthTopElectrodes / 2.0 - length3
-    r_rotor.insert(pya.Box(int(startX/dbu), int(-length2/2.0/dbu), int(-startX/dbu), int(length2/2.0/dbu)))
+    r_rotor.insert(pya.Box(snap(startX/dbu), snap(-length2/2.0/dbu), snap(-startX/dbu), snap(length2/2.0/dbu)))
     
     startX = -lengthTopElectrodes / 2.0
     startY = length2 + length1 + gap
     
-    stator_single = pya.Box(int(startX/dbu), int(startY/dbu), int((startX + baseWidth)/dbu), int((startY + baseHeight)/dbu))
-    anchor_single = pya.Box(int((startX + anchorDistance)/dbu), int((startY + anchorDistance)/dbu), int((startX + baseWidth - anchorDistance)/dbu), int((startY + baseHeight - anchorDistance)/dbu))
+    stator_single = pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + baseWidth)/dbu), snap((startY + baseHeight)/dbu))
+    anchor_single = pya.Box(snap((startX + anchorDistance)/dbu), snap((startY + anchorDistance)/dbu), snap((startX + baseWidth - anchorDistance)/dbu), snap((startY + baseHeight - anchorDistance)/dbu))
     
     for i in range(numElectrodes):
-        shift = int((i * pitch)/dbu)
+        shift = snap((i * pitch)/dbu)
         r_stators.insert(stator_single.dup().transform(pya.Trans(shift, 0)))
         r_anchors.insert(anchor_single.dup().transform(pya.Trans(shift, 0)))
         
-        trans_mirr = pya.Trans(shift, int((-2.0 * startY - baseHeight)/dbu))
+        trans_mirr = pya.Trans(shift, snap((-2.0 * startY - baseHeight)/dbu))
         r_stators.insert(stator_single.dup().transform(trans_mirr))
         r_anchors.insert(anchor_single.dup().transform(trans_mirr))
         
     numMidFingers = int(lengthTopElectrodes / rotorPitch)
     for i in range(numMidFingers + 1):
         fx = i * rotorPitch - lengthTopElectrodes / 2.0
-        r_rotor.insert(pya.Box(int(fx/dbu), int(length2/2.0/dbu), int((fx + width1)/dbu), int((length2/2.0 + length1)/dbu)))
-        r_rotor.insert(pya.Box(int(fx/dbu), int((-length2/2.0 - length1)/dbu), int((fx + width1)/dbu), int(-length2/2.0/dbu)))
+        r_rotor.insert(pya.Box(snap(fx/dbu), snap(length2/2.0/dbu), snap((fx + width1)/dbu), snap((length2/2.0 + length1)/dbu)))
+        r_rotor.insert(pya.Box(snap(fx/dbu), snap((-length2/2.0 - length1)/dbu), snap((fx + width1)/dbu), snap(-length2/2.0/dbu)))
         
     return r_stators, r_anchors, r_rotor
 
@@ -682,13 +691,13 @@ def draw_comb_radial(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, the
     totalLengthUpper = (2 * numElements - 1) * wc + 2 * (numElements - 1) * gap
     totalLengthLower = 2 * (numElements - 1) * wc + 2 * (numElements - 1) * gap
     
-    r_base = pya.Region(pya.Box(int(r2/dbu), int(-w2/2.0/dbu), int((r2 + (r1 - r2) + totalLengthLower - gap)/dbu), int(w2/2.0/dbu)))
+    r_base = pya.Region(pya.Box(snap(r2/dbu), snap(-w2/2.0/dbu), snap((r2 + (r1 - r2) + totalLengthLower - gap)/dbu), snap(w2/2.0/dbu)))
     
     pts = [
-        pya.Point(int((r1 * math.cos(math.radians(thetaALL)))/dbu), int((r1 * math.sin(math.radians(thetaALL)))/dbu)),
-        pya.Point(int(((r1 + totalLengthUpper) * math.cos(math.radians(thetaALL)))/dbu), int(((r1 + totalLengthUpper) * math.sin(math.radians(thetaALL)))/dbu))
+        pya.Point(snap((r1 * math.cos(math.radians(thetaALL)))/dbu), snap((r1 * math.sin(math.radians(thetaALL)))/dbu)),
+        pya.Point(snap(((r1 + totalLengthUpper) * math.cos(math.radians(thetaALL)))/dbu), snap(((r1 + totalLengthUpper) * math.sin(math.radians(thetaALL)))/dbu))
     ]
-    path = pya.Path(pts, int(w1/dbu))
+    path = pya.Path(pts, snap(w1/dbu))
     r_base.insert(path.simple_polygon())
     
     r_fingers = pya.Region()
@@ -700,10 +709,10 @@ def draw_comb_radial(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, the
             r_base.insert(draw_torus_arc(dbu, 0.0, 0.0, rad_rotor_finger, wc, 0.0, thetaPrime + thetaOverlap, numSides))
             
     pts_anc = [
-        pya.Point(int(((r1 + anchorDistance) * math.cos(math.radians(thetaALL)))/dbu), int(((r1 + anchorDistance) * math.sin(math.radians(thetaALL)))/dbu)),
-        pya.Point(int(((r1 + totalLengthUpper - anchorDistance) * math.cos(math.radians(thetaALL)))/dbu), int(((r1 + totalLengthUpper - anchorDistance) * math.sin(math.radians(thetaALL)))/dbu))
+        pya.Point(snap(((r1 + anchorDistance) * math.cos(math.radians(thetaALL)))/dbu), snap(((r1 + anchorDistance) * math.sin(math.radians(thetaALL)))/dbu)),
+        pya.Point(snap(((r1 + totalLengthUpper - anchorDistance) * math.cos(math.radians(thetaALL)))/dbu), snap(((r1 + totalLengthUpper - anchorDistance) * math.sin(math.radians(thetaALL)))/dbu))
     ]
-    path_anc = pya.Path(pts_anc, int((w1 - 2.0 * anchorDistance)/dbu))
+    path_anc = pya.Path(pts_anc, snap((w1 - 2.0 * anchorDistance)/dbu))
     r_anchor = pya.Region(path_anc.simple_polygon())
     
     if mirror_mode:
@@ -725,236 +734,236 @@ def draw_folded_spring(layout, style, width, length1, length2, pitch, amplitude,
     
     def add_anc(bx, by, w, h):
         if anchorDistance < w/2.0 and anchorDistance < h/2.0:
-            r_anchors.insert(pya.Box(int((bx + anchorDistance)/dbu), int((by + anchorDistance)/dbu),
-                                     int((bx + w - anchorDistance)/dbu), int((by + h - anchorDistance)/dbu)))
+            r_anchors.insert(pya.Box(snap((bx + anchorDistance)/dbu), snap((by + anchorDistance)/dbu),
+                                     snap((bx + w - anchorDistance)/dbu), snap((by + h - anchorDistance)/dbu)))
                                      
     if style in ["1A", "2A"]:
-        pts = [pya.Point(int(baseWidth/dbu), int(baseHeight/2.0/dbu))]
+        pts = [pya.Point(snap(baseWidth/dbu), snap(baseHeight/2.0/dbu))]
         startX = baseWidth + length1 + width / 2.0
-        pts.append(pya.Point(int(startX/dbu), int(baseHeight/2.0/dbu)))
+        pts.append(pya.Point(snap(startX/dbu), snap(baseHeight/2.0/dbu)))
         for i in range(num_periods):
             x = i * 2.0 * pitch + startX
-            pts.append(pya.Point(int(x/dbu), int((baseHeight / 2.0 + amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int((baseHeight / 2.0 + amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int((baseHeight / 2.0 - amplitude)/dbu)))
-            pts.append(pya.Point(int((x + 2.0 * pitch)/dbu), int((baseHeight / 2.0 - amplitude)/dbu)))
-            pts.append(pya.Point(int((x + 2.0 * pitch)/dbu), int(baseHeight/2.0/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap((baseHeight / 2.0 + amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap((baseHeight / 2.0 + amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap((baseHeight / 2.0 - amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + 2.0 * pitch)/dbu), snap((baseHeight / 2.0 - amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + 2.0 * pitch)/dbu), snap(baseHeight/2.0/dbu)))
         endX = (num_periods - 1) * 2.0 * pitch + startX + 2.0 * pitch + length2 + width / 2.0
-        pts.append(pya.Point(int(endX/dbu), int(baseHeight/2.0/dbu)))
+        pts.append(pya.Point(snap(endX/dbu), snap(baseHeight/2.0/dbu)))
         
-        path = pya.Path(pts, int(width/dbu))
+        path = pya.Path(pts, snap(width/dbu))
         r_struct.insert(path.simple_polygon())
-        r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
         add_anc(0, 0, baseWidth, baseHeight)
         
         if style == "2A":
-            r_struct.insert(pya.Box(int(endX/dbu), 0, int((endX + baseWidth)/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(snap(endX/dbu), 0, snap((endX + baseWidth)/dbu), snap(baseHeight/dbu)))
             add_anc(endX, 0, baseWidth, baseHeight)
             
     elif style in ["1B", "2B"]:
-        pts = [pya.Point(int(baseWidth/dbu), int(width/2.0/dbu))]
+        pts = [pya.Point(snap(baseWidth/dbu), snap(width/2.0/dbu))]
         startX = baseWidth + length1 + width / 2.0
-        pts.append(pya.Point(int(startX/dbu), int(width/2.0/dbu)))
+        pts.append(pya.Point(snap(startX/dbu), snap(width/2.0/dbu)))
         for i in range(num_periods):
             x = i * 2.0 * pitch + startX
-            pts.append(pya.Point(int(x/dbu), int((width / 2.0 + 2.0 * amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int((width / 2.0 + 2.0 * amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int(width/2.0/dbu)))
-            pts.append(pya.Point(int((x + 2.0 * pitch)/dbu), int(width/2.0/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap((width / 2.0 + 2.0 * amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap((width / 2.0 + 2.0 * amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap(width/2.0/dbu)))
+            pts.append(pya.Point(snap((x + 2.0 * pitch)/dbu), snap(width/2.0/dbu)))
         endX = (num_periods - 1) * 2.0 * pitch + startX + 2.0 * pitch + length2 + width / 2.0 - pitch
-        pts.append(pya.Point(int(endX/dbu), int(width/2.0/dbu)))
+        pts.append(pya.Point(snap(endX/dbu), snap(width/2.0/dbu)))
         
-        path = pya.Path(pts, int(width/dbu))
+        path = pya.Path(pts, snap(width/dbu))
         r_struct.insert(path.simple_polygon())
-        r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
         add_anc(0, 0, baseWidth, baseHeight)
         
         if style == "2B":
-            r_struct.insert(pya.Box(int(endX/dbu), 0, int((endX + baseWidth)/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(snap(endX/dbu), 0, snap((endX + baseWidth)/dbu), snap(baseHeight/dbu)))
             add_anc(endX, 0, baseWidth, baseHeight)
             
     elif style == "2C":
-        pts = [pya.Point(int((baseWidth/2.0)/dbu), int(baseHeight/dbu))]
+        pts = [pya.Point(snap((baseWidth/2.0)/dbu), snap(baseHeight/dbu))]
         startX = baseWidth / 2.0
         startY = baseHeight + length1 + width / 2.0
-        pts.append(pya.Point(int(startX/dbu), int(startY/dbu)))
+        pts.append(pya.Point(snap(startX/dbu), snap(startY/dbu)))
         for i in range(num_periods):
             x = i * 2.0 * pitch + startX
-            pts.append(pya.Point(int(x/dbu), int((startY + amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int((startY + amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int(startY/dbu)))
-            pts.append(pya.Point(int((x + 2.0 * pitch)/dbu), int(startY/dbu)))
-            pts.append(pya.Point(int((x + 2.0 * pitch)/dbu), int((startY + amplitude)/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap((startY + amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap((startY + amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap(startY/dbu)))
+            pts.append(pya.Point(snap((x + 2.0 * pitch)/dbu), snap(startY/dbu)))
+            pts.append(pya.Point(snap((x + 2.0 * pitch)/dbu), snap((startY + amplitude)/dbu)))
         endX = (num_periods - 1) * 2.0 * pitch + startX + 2.0 * pitch
         endY = startY + amplitude + length2
-        pts.append(pya.Point(int(endX/dbu), int(endY/dbu)))
+        pts.append(pya.Point(snap(endX/dbu), snap(endY/dbu)))
         
-        path = pya.Path(pts, int(width/dbu))
+        path = pya.Path(pts, snap(width/dbu))
         r_struct.insert(path.simple_polygon())
-        r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
         add_anc(0, 0, baseWidth, baseHeight)
         
-        r_struct.insert(pya.Box(int((endX - baseWidth/2.0)/dbu), int(endY/dbu), int((endX + baseWidth/2.0)/dbu), int((endY + baseHeight)/dbu)))
+        r_struct.insert(pya.Box(snap((endX - baseWidth/2.0)/dbu), snap(endY/dbu), snap((endX + baseWidth/2.0)/dbu), snap((endY + baseHeight)/dbu)))
         add_anc(endX - baseWidth/2.0, endY, baseWidth, baseHeight)
         
     elif style == "2D":
-        pts = [pya.Point(int((baseWidth/2.0)/dbu), int(baseHeight/dbu))]
+        pts = [pya.Point(snap((baseWidth/2.0)/dbu), snap(baseHeight/dbu))]
         startX = baseWidth / 2.0
         startY = baseHeight + length1 + width / 2.0
-        pts.append(pya.Point(int(startX/dbu), int(startY/dbu)))
+        pts.append(pya.Point(snap(startX/dbu), snap(startY/dbu)))
         for i in range(num_periods):
             x = i * 2.0 * pitch + startX
-            pts.append(pya.Point(int(x/dbu), int((startY + amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int((startY + amplitude)/dbu)))
-            pts.append(pya.Point(int((x + pitch)/dbu), int(startY/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap((startY + amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap((startY + amplitude)/dbu)))
+            pts.append(pya.Point(snap((x + pitch)/dbu), snap(startY/dbu)))
             if i != num_periods - 1:
-                pts.append(pya.Point(int((x + 2.0 * pitch)/dbu), int(startY/dbu)))
+                pts.append(pya.Point(snap((x + 2.0 * pitch)/dbu), snap(startY/dbu)))
             else:
-                pts.append(pya.Point(int((x + pitch)/dbu), int((startY - length2)/dbu)))
+                pts.append(pya.Point(snap((x + pitch)/dbu), snap((startY - length2)/dbu)))
         endX = (num_periods - 1) * 2.0 * pitch + startX + pitch - baseWidth / 2.0
         
-        path = pya.Path(pts, int(width/dbu))
+        path = pya.Path(pts, snap(width/dbu))
         r_struct.insert(path.simple_polygon())
-        r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
         add_anc(0, 0, baseWidth, baseHeight)
         
-        r_struct.insert(pya.Box(int(endX/dbu), 0, int((endX + baseWidth)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(endX/dbu), 0, snap((endX + baseWidth)/dbu), snap(baseHeight/dbu)))
         add_anc(endX, 0, baseWidth, baseHeight)
         
     elif style in ["2E", "2F", "2G", "2H", "2I", "2J"]:
         halfwayPoint = (pitch + width) / 2.0
         if style == "2E":
-            r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
             add_anc(0, 0, baseWidth, baseHeight)
             startX = baseWidth + length1
             startY = baseHeight / 2.0 - width / 2.0
-            r_struct.insert(pya.Box(int(baseWidth/dbu), int(startY/dbu), int((baseWidth + length1)/dbu), int((startY + width)/dbu)))
+            r_struct.insert(pya.Box(snap(baseWidth/dbu), snap(startY/dbu), snap((baseWidth + length1)/dbu), snap((startY + width)/dbu)))
             
-            meander = pya.Region(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander = pya.Region(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + width)/dbu), snap((startY + amplitude + width)/dbu)))
             meander.insert(draw_torus_arc(dbu, startX + halfwayPoint, startY + amplitude + width, pitch/2.0, width, 0.0, 180.0, num_sides))
-            meander.insert(pya.Box(int((startX + pitch)/dbu), int((startY - amplitude - width)/dbu), int((startX + pitch + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander.insert(pya.Box(snap((startX + pitch)/dbu), snap((startY - amplitude - width)/dbu), snap((startX + pitch + width)/dbu), snap((startY + amplitude + width)/dbu)))
             meander.insert(draw_torus_arc(dbu, startX + pitch + halfwayPoint, startY - amplitude - width, pitch/2.0, width, 180.0, 360.0, num_sides))
-            meander.insert(pya.Box(int((startX + pitch * 2.0)/dbu), int((startY - amplitude - width)/dbu), int((startX + pitch * 2.0 + width)/dbu), int((startY + width)/dbu)))
+            meander.insert(pya.Box(snap((startX + pitch * 2.0)/dbu), snap((startY - amplitude - width)/dbu), snap((startX + pitch * 2.0 + width)/dbu), snap((startY + width)/dbu)))
             
             for i in range(num_periods):
-                temp = meander.dup().transform(pya.Trans(int((i * 2.0 * pitch)/dbu), 0))
+                temp = meander.dup().transform(pya.Trans(snap((i * 2.0 * pitch)/dbu), 0))
                 r_struct.insert(temp)
                 
             lastElement = num_periods * 2.0 * pitch + startX
-            r_struct.insert(pya.Box(int(lastElement/dbu), int(startY/dbu), int((lastElement + length2 + width)/dbu), int((startY + width)/dbu)))
-            r_struct.insert(pya.Box(int((lastElement + length2 + width)/dbu), int((startY - baseHeight/2.0 + width/2.0)/dbu), int((lastElement + length2 + width + baseWidth)/dbu), int((startY + baseHeight/2.0 + width/2.0)/dbu)))
+            r_struct.insert(pya.Box(snap(lastElement/dbu), snap(startY/dbu), snap((lastElement + length2 + width)/dbu), snap((startY + width)/dbu)))
+            r_struct.insert(pya.Box(snap((lastElement + length2 + width)/dbu), snap((startY - baseHeight/2.0 + width/2.0)/dbu), snap((lastElement + length2 + width + baseWidth)/dbu), snap((startY + baseHeight/2.0 + width/2.0)/dbu)))
             add_anc(lastElement + width + length2, startY - baseHeight/2.0 + width/2.0, baseWidth, baseHeight)
             
         elif style == "2F":
-            r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
             add_anc(0, 0, baseWidth, baseHeight)
-            r_struct.insert(pya.Box(int(baseWidth/dbu), 0, int((baseWidth + length1)/dbu), int(width/dbu)))
+            r_struct.insert(pya.Box(snap(baseWidth/dbu), 0, snap((baseWidth + length1)/dbu), snap(width/dbu)))
             startX = baseWidth + length1
             
-            meander = pya.Region(pya.Box(int(startX/dbu), 0, int((startX + width)/dbu), int((amplitude + width)/dbu)))
+            meander = pya.Region(pya.Box(snap(startX/dbu), 0, snap((startX + width)/dbu), snap((amplitude + width)/dbu)))
             meander.insert(draw_torus_arc(dbu, startX + halfwayPoint, amplitude + width, pitch/2.0, width, 0.0, 180.0, num_sides))
-            meander.insert(pya.Box(int((startX + pitch)/dbu), 0, int((startX + pitch + width)/dbu), int((amplitude + width)/dbu)))
+            meander.insert(pya.Box(snap((startX + pitch)/dbu), 0, snap((startX + pitch + width)/dbu), snap((amplitude + width)/dbu)))
             
             for i in range(num_periods):
                 if i != num_periods - 1:
                     r_struct.insert(draw_torus_arc(dbu, i * 2.0 * pitch + startX + pitch + halfwayPoint, 0.0, pitch/2.0, width, 180.0, 360.0, num_sides))
-                temp = meander.dup().transform(pya.Trans(int((i * 2.0 * pitch)/dbu), 0))
+                temp = meander.dup().transform(pya.Trans(snap((i * 2.0 * pitch)/dbu), 0))
                 r_struct.insert(temp)
                 
             startX_end = startX + num_periods * 2.0 * pitch - pitch
-            r_struct.insert(pya.Box(int(startX_end/dbu), 0, int((startX_end + length2 + width)/dbu), int(width/dbu)))
-            r_struct.insert(pya.Box(int((startX_end + length2 + width)/dbu), 0, int((startX_end + length2 + width + baseWidth)/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(snap(startX_end/dbu), 0, snap((startX_end + length2 + width)/dbu), snap(width/dbu)))
+            r_struct.insert(pya.Box(snap((startX_end + length2 + width)/dbu), 0, snap((startX_end + length2 + width + baseWidth)/dbu), snap(baseHeight/dbu)))
             add_anc(startX_end + length2 + width, 0, baseWidth, baseHeight)
             
         elif style == "2G":
-            r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
             add_anc(0, 0, baseWidth, baseHeight)
             startX = baseWidth / 2.0 - width / 2.0
             startY = baseHeight + length1
-            r_struct.insert(pya.Box(int(startX/dbu), int(baseHeight/dbu), int((startX + width)/dbu), int(startY/dbu)))
+            r_struct.insert(pya.Box(snap(startX/dbu), snap(baseHeight/dbu), snap((startX + width)/dbu), snap(startY/dbu)))
             
-            meander = pya.Region(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander = pya.Region(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + width)/dbu), snap((startY + amplitude + width)/dbu)))
             meander.insert(draw_torus_arc(dbu, startX + halfwayPoint, startY + amplitude + width, pitch/2.0, width, 0.0, 180.0, num_sides))
-            meander.insert(pya.Box(int((startX + pitch)/dbu), int(startY/dbu), int((startX + pitch + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander.insert(pya.Box(snap((startX + pitch)/dbu), snap(startY/dbu), snap((startX + pitch + width)/dbu), snap((startY + amplitude + width)/dbu)))
             
             for i in range(num_periods):
                 r_struct.insert(draw_torus_arc(dbu, i * 2.0 * pitch + startX + pitch + halfwayPoint, startY, pitch/2.0, width, 180.0, 360.0, num_sides))
-                temp = meander.dup().transform(pya.Trans(int((i * 2.0 * pitch)/dbu), 0))
+                temp = meander.dup().transform(pya.Trans(snap((i * 2.0 * pitch)/dbu), 0))
                 r_struct.insert(temp)
                 
             lastX = startX + num_periods * 2.0 * pitch
-            r_struct.insert(pya.Box(int(lastX/dbu), int(startY/dbu), int((lastX + width)/dbu), int((startY + amplitude + width)/dbu)))
-            r_struct.insert(pya.Box(int(lastX/dbu), int((startY + amplitude)/dbu), int((lastX + width)/dbu), int((startY + amplitude + length2 + width)/dbu)))
-            r_struct.insert(pya.Box(int((lastX - baseWidth/2.0 + width/2.0)/dbu), int((startY + amplitude + length2)/dbu), int((lastX + baseWidth/2.0 + width/2.0)/dbu), int((startY + amplitude + length2 + baseHeight)/dbu)))
+            r_struct.insert(pya.Box(snap(lastX/dbu), snap(startY/dbu), snap((lastX + width)/dbu), snap((startY + amplitude + width)/dbu)))
+            r_struct.insert(pya.Box(snap(lastX/dbu), snap((startY + amplitude)/dbu), snap((lastX + width)/dbu), snap((startY + amplitude + length2 + width)/dbu)))
+            r_struct.insert(pya.Box(snap((lastX - baseWidth/2.0 + width/2.0)/dbu), snap((startY + amplitude + length2)/dbu), snap((lastX + baseWidth/2.0 + width/2.0)/dbu), snap((startY + amplitude + length2 + baseHeight)/dbu)))
             add_anc(lastX - baseWidth/2.0 + width/2.0, startY + amplitude + length2, baseWidth, baseHeight)
             
         elif style == "2H":
-            r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
             add_anc(0, 0, baseWidth, baseHeight)
             startX = baseWidth / 2.0 - width / 2.0
             startY = baseHeight + length1
-            r_struct.insert(pya.Box(int(startX/dbu), int(baseHeight/dbu), int((startX + width)/dbu), int(startY/dbu)))
+            r_struct.insert(pya.Box(snap(startX/dbu), snap(baseHeight/dbu), snap((startX + width)/dbu), snap(startY/dbu)))
             
-            meander = pya.Region(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander = pya.Region(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + width)/dbu), snap((startY + amplitude + width)/dbu)))
             meander.insert(draw_torus_arc(dbu, startX + halfwayPoint, startY + amplitude + width, pitch/2.0, width, 0.0, 180.0, num_sides))
-            meander.insert(pya.Box(int((startX + pitch)/dbu), int(startY/dbu), int((startX + pitch + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander.insert(pya.Box(snap((startX + pitch)/dbu), snap(startY/dbu), snap((startX + pitch + width)/dbu), snap((startY + amplitude + width)/dbu)))
             
             for i in range(num_periods):
                 if i != num_periods - 1:
                     r_struct.insert(draw_torus_arc(dbu, i * 2.0 * pitch + startX + pitch + halfwayPoint, startY, pitch/2.0, width, 180.0, 360.0, num_sides))
-                temp = meander.dup().transform(pya.Trans(int((i * 2.0 * pitch)/dbu), 0))
+                temp = meander.dup().transform(pya.Trans(snap((i * 2.0 * pitch)/dbu), 0))
                 r_struct.insert(temp)
                 
             startX_end = startX + num_periods * 2.0 * pitch - pitch
-            r_struct.insert(pya.Box(int(startX_end/dbu), int(baseHeight/dbu), int((startX_end + width)/dbu), int((baseHeight + length2 + width)/dbu)))
-            r_struct.insert(pya.Box(int((startX_end - baseWidth/2.0 + width/2.0)/dbu), 0, int((startX_end + baseWidth/2.0 + width/2.0)/dbu), int(baseHeight/dbu)))
+            r_struct.insert(pya.Box(snap(startX_end/dbu), snap(baseHeight/dbu), snap((startX_end + width)/dbu), snap((baseHeight + length2 + width)/dbu)))
+            r_struct.insert(pya.Box(snap((startX_end - baseWidth/2.0 + width/2.0)/dbu), 0, snap((startX_end + baseWidth/2.0 + width/2.0)/dbu), snap(baseHeight/dbu)))
             add_anc(startX_end - baseWidth/2.0 + width/2.0, 0, baseWidth, baseHeight)
             
         elif style in ["2I", "2J"]:
             radius = diameter # as in java
             diam_total = 2.0 * radius
             r_struct.insert(draw_ellipse(dbu, radius, radius, radius, radius, num_sides))
-            r_struct.insert(pya.Box(int((radius - width/2.0)/dbu), int((diam_total - width)/dbu), int((radius + width/2.0)/dbu), int((diam_total + width + length1)/dbu)))
+            r_struct.insert(pya.Box(snap((radius - width/2.0)/dbu), snap((diam_total - width)/dbu), snap((radius + width/2.0)/dbu), snap((diam_total + width + length1)/dbu)))
             
             startX = radius - width/2.0
             startY = diam_total + length1 + width
             
-            meander = pya.Region(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander = pya.Region(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + width)/dbu), snap((startY + amplitude + width)/dbu)))
             meander.insert(draw_torus_arc(dbu, startX + halfwayPoint, startY + amplitude + width, pitch/2.0, width, 0.0, 180.0, num_sides))
-            meander.insert(pya.Box(int((startX + pitch)/dbu), int(startY/dbu), int((startX + pitch + width)/dbu), int((startY + amplitude + width)/dbu)))
+            meander.insert(pya.Box(snap((startX + pitch)/dbu), snap(startY/dbu), snap((startX + pitch + width)/dbu), snap((startY + amplitude + width)/dbu)))
             
             for i in range(num_periods):
                 if style == "2I" or i != num_periods - 1:
                     r_struct.insert(draw_torus_arc(dbu, i * 2.0 * pitch + startX + pitch + halfwayPoint, startY, pitch/2.0, width, 180.0, 360.0, num_sides))
-                temp = meander.dup().transform(pya.Trans(int((i * 2.0 * pitch)/dbu), 0))
+                temp = meander.dup().transform(pya.Trans(snap((i * 2.0 * pitch)/dbu), 0))
                 r_struct.insert(temp)
                 
             if style == "2I":
                 lastX = startX + num_periods * 2.0 * pitch
-                r_struct.insert(pya.Box(int(lastX/dbu), int(startY/dbu), int((lastX + width)/dbu), int((startY + amplitude + width)/dbu)))
-                r_struct.insert(pya.Box(int(lastX/dbu), int((startY + amplitude)/dbu), int((lastX + width)/dbu), int((startY + amplitude + length2 + width)/dbu)))
+                r_struct.insert(pya.Box(snap(lastX/dbu), snap(startY/dbu), snap((lastX + width)/dbu), snap((startY + amplitude + width)/dbu)))
+                r_struct.insert(pya.Box(snap(lastX/dbu), snap((startY + amplitude)/dbu), snap((lastX + width)/dbu), snap((startY + amplitude + length2 + width)/dbu)))
                 r_struct.insert(draw_ellipse(dbu, lastX + width/2.0, startY + amplitude + length2 + radius, radius, radius, num_sides))
                 
                 # Align to center (0,0) as in java translation
-                r_struct.transform(pya.Trans(int(-radius/dbu), int(-radius/dbu)))
+                r_struct.transform(pya.Trans(snap(-radius/dbu), snap(-radius/dbu)))
                 
                 # Anchors
                 anchors_ellipse = pya.Region(draw_ellipse(dbu, radius, radius, radius - anchorDistance, radius - anchorDistance, num_sides))
-                temp_anc = anchors_ellipse.dup().transform(pya.Trans(int((lastX + width/2.0 - radius)/dbu), int((startY + amplitude + length2)/dbu)))
+                temp_anc = anchors_ellipse.dup().transform(pya.Trans(snap((lastX + width/2.0 - radius)/dbu), snap((startY + amplitude + length2)/dbu)))
                 anchors_ellipse.insert(temp_anc)
-                anchors_ellipse.transform(pya.Trans(int(-radius/dbu), int(-radius/dbu)))
+                anchors_ellipse.transform(pya.Trans(snap(-radius/dbu), snap(-radius/dbu)))
                 r_anchors = anchors_ellipse
             else: # 2J
                 startX_end = startX + num_periods * 2.0 * pitch - pitch
-                r_struct.insert(pya.Box(int(startX_end/dbu), int((diam_total - width)/dbu), int((startX_end + width)/dbu), int((diam_total + length2 + width)/dbu)))
+                r_struct.insert(pya.Box(snap(startX_end/dbu), snap((diam_total - width)/dbu), snap((startX_end + width)/dbu), snap((diam_total + length2 + width)/dbu)))
                 r_struct.insert(draw_ellipse(dbu, startX_end + width/2.0, radius, radius, radius, num_sides))
                 
-                r_struct.transform(pya.Trans(int(-radius/dbu), int(-radius/dbu)))
+                r_struct.transform(pya.Trans(snap(-radius/dbu), snap(-radius/dbu)))
                 
                 anchors_ellipse = pya.Region(draw_ellipse(dbu, radius, radius, radius - anchorDistance, radius - anchorDistance, num_sides))
-                temp_anc = anchors_ellipse.dup().transform(pya.Trans(int((startX_end + width/2.0 - radius)/dbu), 0))
+                temp_anc = anchors_ellipse.dup().transform(pya.Trans(snap((startX_end + width/2.0 - radius)/dbu), 0))
                 anchors_ellipse.insert(temp_anc)
-                anchors_ellipse.transform(pya.Trans(int(-radius/dbu), int(-radius/dbu)))
+                anchors_ellipse.transform(pya.Trans(snap(-radius/dbu), snap(-radius/dbu)))
                 r_anchors = anchors_ellipse
                 
     r_struct.merge()
@@ -974,17 +983,17 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         pts = []
         if not top:
             pts = [
-                pya.Point(int(-Wa/2.0/dbu), 0),
-                pya.Point(int(Wa/2.0/dbu), 0),
-                pya.Point(int(Wb/2.0/dbu), int(L/dbu)),
-                pya.Point(int(-Wb/2.0/dbu), int(L/dbu))
+                pya.Point(snap(-Wa/2.0/dbu), 0),
+                pya.Point(snap(Wa/2.0/dbu), 0),
+                pya.Point(snap(Wb/2.0/dbu), snap(L/dbu)),
+                pya.Point(snap(-Wb/2.0/dbu), snap(L/dbu))
             ]
         else:
             pts = [
-                pya.Point(int(-Wa/2.0/dbu), int(L/dbu)),
-                pya.Point(int(Wa/2.0/dbu), int(L/dbu)),
-                pya.Point(int(Wb/2.0/dbu), 0),
-                pya.Point(int(-Wb/2.0/dbu), 0)
+                pya.Point(snap(-Wa/2.0/dbu), snap(L/dbu)),
+                pya.Point(snap(Wa/2.0/dbu), snap(L/dbu)),
+                pya.Point(snap(Wb/2.0/dbu), 0),
+                pya.Point(snap(-Wb/2.0/dbu), 0)
             ]
         return pya.Region(pya.Polygon(pts))
         
@@ -995,58 +1004,58 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         w_top = Wb
         if not top:
             pts = [
-                pya.Point(int(-w_bot/2.0/dbu), 0),
-                pya.Point(int(w_bot/2.0/dbu), 0),
-                pya.Point(int((w_bot/2.0 + lenSide)/dbu), 0),
-                pya.Point(int((w_top/2.0 + lenSide)/dbu), int(hOver/dbu)),
-                pya.Point(int(w_top/2.0/dbu), int(hOver/dbu)),
-                pya.Point(int(-w_top/2.0/dbu), int(hOver/dbu)),
-                pya.Point(int((-w_top/2.0 - lenSide)/dbu), int(hOver/dbu)),
-                pya.Point(int((-w_bot/2.0 - lenSide)/dbu), 0)
+                pya.Point(snap(-w_bot/2.0/dbu), 0),
+                pya.Point(snap(w_bot/2.0/dbu), 0),
+                pya.Point(snap((w_bot/2.0 + lenSide)/dbu), 0),
+                pya.Point(snap((w_top/2.0 + lenSide)/dbu), snap(hOver/dbu)),
+                pya.Point(snap(w_top/2.0/dbu), snap(hOver/dbu)),
+                pya.Point(snap(-w_top/2.0/dbu), snap(hOver/dbu)),
+                pya.Point(snap((-w_top/2.0 - lenSide)/dbu), snap(hOver/dbu)),
+                pya.Point(snap((-w_bot/2.0 - lenSide)/dbu), 0)
             ]
         else:
             pts = [
-                pya.Point(int(-w_bot/2.0/dbu), int(hOver/dbu)),
-                pya.Point(int(w_bot/2.0/dbu), int(hOver/dbu)),
-                pya.Point(int((w_bot/2.0 + lenSide)/dbu), int(hOver/dbu)),
-                pya.Point(int((w_top/2.0 + lenSide)/dbu), 0),
-                pya.Point(int(w_top/2.0/dbu), 0),
-                pya.Point(int(-w_top/2.0/dbu), 0),
-                pya.Point(int((-w_top/2.0 - lenSide)/dbu), 0),
-                pya.Point(int((-w_bot/2.0 - lenSide)/dbu), int(hOver/dbu))
+                pya.Point(snap(-w_bot/2.0/dbu), snap(hOver/dbu)),
+                pya.Point(snap(w_bot/2.0/dbu), snap(hOver/dbu)),
+                pya.Point(snap((w_bot/2.0 + lenSide)/dbu), snap(hOver/dbu)),
+                pya.Point(snap((w_top/2.0 + lenSide)/dbu), 0),
+                pya.Point(snap(w_top/2.0/dbu), 0),
+                pya.Point(snap(-w_top/2.0/dbu), 0),
+                pya.Point(snap((-w_top/2.0 - lenSide)/dbu), 0),
+                pya.Point(snap((-w_bot/2.0 - lenSide)/dbu), snap(hOver/dbu))
             ]
         return pya.Region(pya.Polygon(pts))
 
     if style == "Rect":
-        leverBottom = pya.Region(pya.Box(0, 0, int(W1a/dbu), int(L1/dbu)))
-        leverTop = pya.Region(pya.Box(0, 0, int(W2a/dbu), int(L2/dbu)))
-        sideElectrode = pya.Region(pya.Box(0, 0, int(lengthSide/dbu), int(hOverlap/dbu)))
+        leverBottom = pya.Region(pya.Box(0, 0, snap(W1a/dbu), snap(L1/dbu)))
+        leverTop = pya.Region(pya.Box(0, 0, snap(W2a/dbu), snap(L2/dbu)))
+        sideElectrode = pya.Region(pya.Box(0, 0, snap(lengthSide/dbu), snap(hOverlap/dbu)))
         
         electrodeLength = numElements * (2.0 * space + W1a + W2a) + space
-        front.insert(pya.Box(0, 0, int(electrodeLength/dbu), int(hElectrode/dbu)))
-        front.insert(pya.Box(0, int((hElectrode + L1 + L2 - hOverlap)/dbu), int(electrodeLength/dbu), int((hElectrode + L1 + L2 - hOverlap + hElectrode)/dbu)))
+        front.insert(pya.Box(0, 0, snap(electrodeLength/dbu), snap(hElectrode/dbu)))
+        front.insert(pya.Box(0, snap((hElectrode + L1 + L2 - hOverlap)/dbu), snap(electrodeLength/dbu), snap((hElectrode + L1 + L2 - hOverlap + hElectrode)/dbu)))
         
         for i in range(numElements):
             pitch_shift = i * (2.0 * space + W1a + W2a)
-            temp = leverBottom.dup().transform(pya.Trans(int((pitch_shift + 2.0 * space + W2a)/dbu), int(hElectrode/dbu)))
+            temp = leverBottom.dup().transform(pya.Trans(snap((pitch_shift + 2.0 * space + W2a)/dbu), snap(hElectrode/dbu)))
             front.insert(temp)
             metal.insert(get_circle(pitch_shift + 2.0 * space + W2a + W1a / 2.0, hElectrode + L1 - hOverlap / 2.0, diameter / 2.0))
             
-            temp = leverTop.dup().transform(pya.Trans(int((pitch_shift + space)/dbu), int((L1 - hOverlap + hElectrode)/dbu)))
+            temp = leverTop.dup().transform(pya.Trans(snap((pitch_shift + space)/dbu), snap((L1 - hOverlap + hElectrode)/dbu)))
             front.insert(temp)
             metal.insert(get_circle(pitch_shift + space + W2a / 2.0, L1 - hOverlap / 2.0 + hElectrode, diameter / 2.0))
             
-        front.insert(sideElectrode.dup().transform(pya.Trans(int(electrodeLength/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
-        front.insert(sideElectrode.dup().transform(pya.Trans(int(-lengthSide/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrode.dup().transform(pya.Trans(snap(electrodeLength/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrode.dup().transform(pya.Trans(snap(-lengthSide/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
         
         back = pya.Region(create_back_side_path(dbu, L1, L2, hOverlap, electrodeLength, hElectrode, LB, HB))
         
     elif style == "RT2":
-        topElectrode = pya.Region(pya.Box(0, 0, int((2.0 * lengthSide + W2a)/dbu), int(hElectrode/dbu)))
-        botElectrode = pya.Region(pya.Box(0, 0, int((2.0 * lengthSide + W1a)/dbu), int(hElectrode/dbu)))
+        topElectrode = pya.Region(pya.Box(0, 0, snap((2.0 * lengthSide + W2a)/dbu), snap(hElectrode/dbu)))
+        botElectrode = pya.Region(pya.Box(0, 0, snap((2.0 * lengthSide + W1a)/dbu), snap(hElectrode/dbu)))
         
-        botElectrode.insert(get_trap_beam(W1a, W1b, L1, False).transform(pya.Trans(int(lengthSide/dbu), int(hElectrode/dbu))))
-        topElectrode.insert(get_trap_beam(W2a, W2b, L2, True).transform(pya.Trans(int(lengthSide/dbu), int(-L2/dbu))))
+        botElectrode.insert(get_trap_beam(W1a, W1b, L1, False).transform(pya.Trans(snap(lengthSide/dbu), snap(hElectrode/dbu))))
+        topElectrode.insert(get_trap_beam(W2a, W2b, L2, True).transform(pya.Trans(snap(lengthSide/dbu), snap(-L2/dbu))))
         
         d1 = (W1a - W1b) / 2.0
         d2 = (W2a - W2b) / 2.0
@@ -1060,15 +1069,15 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         FRONT_all = pya.Region()
         METAL_all = pya.Region()
         
-        front_single = botElectrode.dup().transform(pya.Trans(int(botOffset/dbu), 0))
-        front_single.insert(topElectrode.dup().transform(pya.Trans(0, int((L1 + L2 - hOverlap + hElectrode)/dbu))))
+        front_single = botElectrode.dup().transform(pya.Trans(snap(botOffset/dbu), 0))
+        front_single.insert(topElectrode.dup().transform(pya.Trans(0, snap((L1 + L2 - hOverlap + hElectrode)/dbu))))
         
         metal_single = pya.Region()
         metal_single.insert(get_circle(W1a / 2.0 + lengthSide + botOffset, hElectrode + L1 - hOverlap / 2.0, diameter / 2.0))
         metal_single.insert(get_circle(W2a / 2.0 + lengthSide, hOverlap / 2.0 - L2 + L1 + L2 - hOverlap + hElectrode, diameter / 2.0))
         
         for i in range(numElements):
-            shift = int((i * pitch)/dbu)
+            shift = snap((i * pitch)/dbu)
             FRONT_all.insert(front_single.dup().transform(pya.Trans(shift, 0)))
             METAL_all.insert(metal_single.dup().transform(pya.Trans(shift, 0)))
             
@@ -1080,7 +1089,7 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         back_raw = create_back_side_path(dbu, L1, L2, hOverlap, total_len, hElectrode, LB, HB)
         back = pya.Region(back_raw)
         
-        trans_offset = pya.Trans(int(-botOffset/dbu), 0)
+        trans_offset = pya.Trans(snap(-botOffset/dbu), 0)
         front.transform(trans_offset)
         metal.transform(trans_offset)
         back.transform(trans_offset)
@@ -1099,15 +1108,15 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         leverBottom = get_trap_beam(W1a, W1b, L1, False)
         leverTop = get_trap_beam(W2a, W2b, L2, True)
         
-        topElectrode = pya.Region(pya.Box(0, 0, int(LeTop/dbu), int(hElectrode/dbu)))
-        botElectrode = pya.Region(pya.Box(0, 0, int(LeBot/dbu), int(hElectrode/dbu)))
+        topElectrode = pya.Region(pya.Box(0, 0, snap(LeTop/dbu), snap(hElectrode/dbu)))
+        botElectrode = pya.Region(pya.Box(0, 0, snap(LeBot/dbu), snap(hElectrode/dbu)))
         
-        botElectrode.insert(leverBottom.dup().transform(pya.Trans(int(pxLower/dbu), int(hElectrode/dbu))))
-        topElectrode.insert(leverTop.dup().transform(pya.Trans(int(space/dbu), int(-L2/dbu))))
-        topElectrode.insert(leverTop.dup().transform(pya.Trans(int(qxTop/dbu), int(-L2/dbu))))
+        botElectrode.insert(leverBottom.dup().transform(pya.Trans(snap(pxLower/dbu), snap(hElectrode/dbu))))
+        topElectrode.insert(leverTop.dup().transform(pya.Trans(snap(space/dbu), snap(-L2/dbu))))
+        topElectrode.insert(leverTop.dup().transform(pya.Trans(snap(qxTop/dbu), snap(-L2/dbu))))
         
         front_single = botElectrode.dup()
-        front_single.insert(topElectrode.dup().transform(pya.Trans(0, int((L1 + L2 - hOverlap + hElectrode)/dbu))))
+        front_single.insert(topElectrode.dup().transform(pya.Trans(0, snap((L1 + L2 - hOverlap + hElectrode)/dbu))))
         
         metal_single = pya.Region()
         metal_single.insert(get_circle(W1a / 2.0 + pxLower, L1 - hOverlap / 2.0 + hElectrode, diameter / 2.0))
@@ -1117,7 +1126,7 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         FRONT_all = pya.Region()
         METAL_all = pya.Region()
         for i in range(numElements):
-            shift = int((i * pitch)/dbu)
+            shift = snap((i * pitch)/dbu)
             FRONT_all.insert(front_single.dup().transform(pya.Trans(shift, 0)))
             METAL_all.insert(metal_single.dup().transform(pya.Trans(shift, 0)))
             
@@ -1135,26 +1144,26 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         pitch = W1a + W2b + 2.0 * space - 2.0 * d
         electrodeLength = space + (numElements - 1) * pitch + W1a - d + space + W2b + (W2a - W2b) / 2.0 + space
         
-        front.insert(pya.Box(0, 0, int(electrodeLength/dbu), int(hElectrode/dbu)))
-        front.insert(pya.Box(0, int((L1 + L2 - hOverlap + hElectrode)/dbu), int(electrodeLength/dbu), int((L1 + L2 - hOverlap + 2.0*hElectrode)/dbu)))
+        front.insert(pya.Box(0, 0, snap(electrodeLength/dbu), snap(hElectrode/dbu)))
+        front.insert(pya.Box(0, snap((L1 + L2 - hOverlap + hElectrode)/dbu), snap(electrodeLength/dbu), snap((L1 + L2 - hOverlap + 2.0*hElectrode)/dbu)))
         
         metal.insert(get_circle(space + W1a/2.0, hElectrode + L1 - hOverlap/2.0, diameter/2.0))
         
         e = electrodeLength - W2a - space - (numElements - 1) * pitch
         for i in range(numElements):
             shift = i * pitch
-            front.insert(leverBottom.dup().transform(pya.Trans(int((shift + space)/dbu), int(hElectrode/dbu))))
+            front.insert(leverBottom.dup().transform(pya.Trans(snap((shift + space)/dbu), snap(hElectrode/dbu))))
             metal.insert(get_circle(shift + space + W1a/2.0, hElectrode + L1 - hOverlap/2.0, diameter/2.0))
             
-            front.insert(leverTop.dup().transform(pya.Trans(int((shift + e)/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
+            front.insert(leverTop.dup().transform(pya.Trans(snap((shift + e)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
             metal.insert(get_circle(shift + e + W2a/2.0, L1 - hOverlap/2.0 + hElectrode, diameter/2.0))
             
         sideElectrodeBottom = get_side_electrodes(L1, W1a, W1b, hOverlap, lengthSide, False)
         sideElectrodeTop = get_side_electrodes(L2, W2a, W2b, hOverlap, lengthSide, True)
         
         dPrime = (W2a - W2b) / 2.0
-        front.insert(sideElectrodeBottom.dup().transform(pya.Trans(int(d/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
-        front.insert(sideElectrodeTop.dup().transform(pya.Trans(int((electrodeLength - dPrime)/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeBottom.dup().transform(pya.Trans(snap(d/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeTop.dup().transform(pya.Trans(snap((electrodeLength - dPrime)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
         
         back = pya.Region(create_back_side_path(dbu, L1, L2, hOverlap, electrodeLength, hElectrode, LB, HB))
         
@@ -1165,26 +1174,26 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         pitch = W1a + W1b + 2.0 * space - 2.0 * d
         electrodeLength = space + (numElements - 1) * pitch + W1a - d + space + W1b + (W1a - W1b) / 2.0 + space
         
-        front.insert(pya.Box(0, 0, int(electrodeLength/dbu), int(hElectrode/dbu)))
-        front.insert(pya.Box(0, int((L1 + L1 - hOverlap + hElectrode)/dbu), int(electrodeLength/dbu), int((L1 + L1 - hOverlap + 2.0*hElectrode)/dbu)))
+        front.insert(pya.Box(0, 0, snap(electrodeLength/dbu), snap(hElectrode/dbu)))
+        front.insert(pya.Box(0, snap((L1 + L1 - hOverlap + hElectrode)/dbu), snap(electrodeLength/dbu), snap((L1 + L1 - hOverlap + 2.0*hElectrode)/dbu)))
         
         metal.insert(get_circle(space + W1a/2.0, hElectrode + L1 - hOverlap/2.0, diameter/2.0))
         
         e = electrodeLength - W1a - space - (numElements - 1) * pitch
         for i in range(numElements):
             shift = i * pitch
-            front.insert(leverBottom.dup().transform(pya.Trans(int((shift + space)/dbu), int(hElectrode/dbu))))
+            front.insert(leverBottom.dup().transform(pya.Trans(snap((shift + space)/dbu), snap(hElectrode/dbu))))
             metal.insert(get_circle(shift + space + W1a/2.0, hElectrode + L1 - hOverlap/2.0, diameter/2.0))
             
-            front.insert(leverTop.dup().transform(pya.Trans(int((shift + e)/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
+            front.insert(leverTop.dup().transform(pya.Trans(snap((shift + e)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
             metal.insert(get_circle(shift + e + W1a/2.0, L1 - hOverlap/2.0 + hElectrode, diameter/2.0))
             
         sideElectrodeBottom = get_side_electrodes(L1, W1a, W1b, hOverlap, lengthSide, False)
         sideElectrodeTop = get_side_electrodes(L1, W1a, W1b, hOverlap, lengthSide, True)
         
         dPrime = (W1a - W1b) / 2.0
-        front.insert(sideElectrodeBottom.dup().transform(pya.Trans(int(d/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
-        front.insert(sideElectrodeTop.dup().transform(pya.Trans(int((electrodeLength - dPrime)/dbu), int((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeBottom.dup().transform(pya.Trans(snap(d/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeTop.dup().transform(pya.Trans(snap((electrodeLength - dPrime)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
         
         back = pya.Region(create_back_side_path(dbu, L1, L1, hOverlap, electrodeLength, hElectrode, LB, HB))
         
@@ -1219,7 +1228,7 @@ def create_back_side_path(dbu, L1, L2, hOverlap, electrodeLength, hElectrode, LB
     bez = compute_bezier_pts(-LB, HB, -LB, HB / 2.0, -LB / 2.0, 0.0, 0.0, 0.0, 16)
     pts += [pya.DPoint(p[0], p[1]) for p in bez[1:]]
     
-    pts_trans = [pya.Point(int(p.x/dbu), int((p.y + hElectrode - HB)/dbu)) for p in pts]
+    pts_trans = [pya.Point(snap(p.x/dbu), snap((p.y + hElectrode - HB)/dbu)) for p in pts]
     return pya.Polygon(pts_trans)
 
 
@@ -1231,16 +1240,16 @@ def draw_gear_t(layout, rad, width, height, numGears, triangleL, numSides):
     inner_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        inner_pts.append(pya.Point(int(rad * math.cos(angle)/dbu), int(rad * math.sin(angle)/dbu)))
+        inner_pts.append(pya.Point(snap(rad * math.cos(angle)/dbu), snap(rad * math.sin(angle)/dbu)))
     region.insert(pya.Polygon(inner_pts))
     
     # Teeth
     pts_tooth = [
-        pya.Point(0, int(-height / 2.0 / dbu)),
-        pya.Point(int((rad + width)/dbu), int(-height / 2.0 / dbu)),
-        pya.Point(int((rad + width + triangleL)/dbu), 0),
-        pya.Point(int((rad + width)/dbu), int(height / 2.0 / dbu)),
-        pya.Point(0, int(height / 2.0 / dbu))
+        pya.Point(0, snap(-height / 2.0 / dbu)),
+        pya.Point(snap((rad + width)/dbu), snap(-height / 2.0 / dbu)),
+        pya.Point(snap((rad + width + triangleL)/dbu), 0),
+        pya.Point(snap((rad + width)/dbu), snap(height / 2.0 / dbu)),
+        pya.Point(0, snap(height / 2.0 / dbu))
     ]
     tooth_poly = pya.Polygon(pts_tooth)
     tooth_region = pya.Region(tooth_poly)
@@ -1263,7 +1272,7 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     hub_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        hub_pts.append(pya.Point(int(radiusCenterHub * math.cos(angle) / dbu), int(radiusCenterHub * math.sin(angle) / dbu)))
+        hub_pts.append(pya.Point(snap(radiusCenterHub * math.cos(angle) / dbu), snap(radiusCenterHub * math.sin(angle) / dbu)))
     region.insert(pya.Polygon(hub_pts))
     
     # 2. Outer Ring Torus
@@ -1272,13 +1281,13 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     ring_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        ring_pts.append(pya.Point(int(r_outer_ring_out * math.cos(angle) / dbu), int(r_outer_ring_out * math.sin(angle) / dbu)))
+        ring_pts.append(pya.Point(snap(r_outer_ring_out * math.cos(angle) / dbu), snap(r_outer_ring_out * math.sin(angle) / dbu)))
     ring_poly = pya.Polygon(ring_pts)
     
     ring_hole_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        ring_hole_pts.append(pya.Point(int(r_outer_ring_in * math.cos(angle) / dbu), int(r_outer_ring_in * math.sin(angle) / dbu)))
+        ring_hole_pts.append(pya.Point(snap(r_outer_ring_in * math.cos(angle) / dbu), snap(r_outer_ring_in * math.sin(angle) / dbu)))
     ring_poly.insert_hole(ring_hole_pts)
     region.insert(ring_poly)
     
@@ -1292,12 +1301,12 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     n_beam_pts = numSides // 2
     for i in range(n_beam_pts + 1):
         angle = i * math.pi / n_beam_pts
-        beam_pts.append(pya.Point(int(r_beam_out * math.cos(angle) / dbu), int(r_beam_out * math.sin(angle) / dbu)))
+        beam_pts.append(pya.Point(snap(r_beam_out * math.cos(angle) / dbu), snap(r_beam_out * math.sin(angle) / dbu)))
     for i in range(n_beam_pts, -1, -1):
         angle = i * math.pi / n_beam_pts
-        beam_pts.append(pya.Point(int(r_beam_in * math.cos(angle) / dbu), int(r_beam_in * math.sin(angle) / dbu)))
+        beam_pts.append(pya.Point(snap(r_beam_in * math.cos(angle) / dbu), snap(r_beam_in * math.sin(angle) / dbu)))
         
-    shift_x = int((radiusRing - rad_beam) / dbu)
+    shift_x = snap((radiusRing - rad_beam) / dbu)
     shifted_beam_pts = [pya.Point(pt.x + shift_x, pt.y) for pt in beam_pts]
     
     for i in range(numElements):
@@ -1309,7 +1318,7 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
         for pt in shifted_beam_pts:
             rx = pt.x * cos_a - pt.y * sin_a
             ry = pt.x * sin_a + pt.y * cos_a
-            rotated_pts.append(pya.Point(int(rx), int(ry)))
+            rotated_pts.append(pya.Point(snap(rx), snap(ry)))
         region.insert(pya.Polygon(rotated_pts))
         
     # 4. Anchor disk
@@ -1318,7 +1327,7 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     anchor_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        anchor_pts.append(pya.Point(int(r_anchor * math.cos(angle) / dbu), int(r_anchor * math.sin(angle) / dbu)))
+        anchor_pts.append(pya.Point(snap(r_anchor * math.cos(angle) / dbu), snap(r_anchor * math.sin(angle) / dbu)))
     anchor_region.insert(pya.Polygon(anchor_pts))
     
     return region, anchor_region
@@ -1338,7 +1347,7 @@ def draw_straight_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     region.insert(pya.Region(ring_poly) - pya.Region(ring_hole))
     
     # Spokes (straight beams)
-    beam_box = pya.Box(0, int(-width/2.0/dbu), int(radiusRing/dbu), int(width/2.0/dbu))
+    beam_box = pya.Box(0, snap(-width/2.0/dbu), snap(radiusRing/dbu), snap(width/2.0/dbu))
     beam_reg = pya.Region(beam_box)
     
     dTheta = 2.0 * math.pi / numElements
@@ -1461,19 +1470,19 @@ def draw_circular_spring_electrode(layout, layer_idx, anchor_layer_idx, width, r
 
 def draw_comb_drive_v1(layout, width1, width2, length1, length2, numElectrodes, pitch, baseHeight, baseLayer, anchorDistance, anchorLayer):
     dbu = layout.dbu
-    r_top = pya.Region(pya.Box(0, int(-baseHeight/dbu), int(((numElectrodes - 1) * pitch + width1)/dbu), 0))
-    r_anchor = pya.Region(pya.Box(int(anchorDistance/dbu), int((-baseHeight + anchorDistance)/dbu), int(((numElectrodes - 1) * pitch + width1 - anchorDistance)/dbu), int(-anchorDistance/dbu)))
+    r_top = pya.Region(pya.Box(0, snap(-baseHeight/dbu), snap(((numElectrodes - 1) * pitch + width1)/dbu), 0))
+    r_anchor = pya.Region(pya.Box(snap(anchorDistance/dbu), snap((-baseHeight + anchorDistance)/dbu), snap(((numElectrodes - 1) * pitch + width1 - anchorDistance)/dbu), snap(-anchorDistance/dbu)))
     
     startX = 0.0
     startY = -baseHeight - length1
     for i in range(numElectrodes):
-        r_top.insert(pya.Box(int((i * pitch + startX)/dbu), int(startY/dbu), int((i * pitch + startX + width1)/dbu), int((startY + length1)/dbu)))
+        r_top.insert(pya.Box(snap((i * pitch + startX)/dbu), snap(startY/dbu), snap((i * pitch + startX + width1)/dbu), snap((startY + length1)/dbu)))
         
     startX = pitch / 2.0
     startY = -baseHeight - 2.0 * length1 + length2
-    r_bottom = pya.Region(pya.Box(int(startX/dbu), int((startY - width2)/dbu), int((startX + (numElectrodes - 2) * pitch + width1)/dbu), int(startY/dbu)))
+    r_bottom = pya.Region(pya.Box(snap(startX/dbu), snap((startY - width2)/dbu), snap((startX + (numElectrodes - 2) * pitch + width1)/dbu), snap(startY/dbu)))
     for i in range(numElectrodes - 1):
-        r_bottom.insert(pya.Box(int((i * pitch + startX)/dbu), int(startY/dbu), int((i * pitch + startX + width1)/dbu), int((startY + length1)/dbu)))
+        r_bottom.insert(pya.Box(snap((i * pitch + startX)/dbu), snap(startY/dbu), snap((i * pitch + startX + width1)/dbu), snap((startY + length1)/dbu)))
         
     r_top.merge()
     r_bottom.merge()
@@ -1486,26 +1495,26 @@ def draw_linear_drive_v1(layout, width1, length1, length2, length3, gap, numElec
     lengthTopElectrodes = (numElectrodes - 1) * pitch + baseWidth
     startX = -lengthTopElectrodes / 2.0 - length3
     
-    r_middle = pya.Region(pya.Box(int(startX/dbu), int(-length2/2.0/dbu), int(-startX/dbu), int(length2/2.0/dbu)))
+    r_middle = pya.Region(pya.Box(snap(startX/dbu), snap(-length2/2.0/dbu), snap(-startX/dbu), snap(length2/2.0/dbu)))
     
     startX = -lengthTopElectrodes / 2.0
     startY = length2 + length1 + gap
     
-    electrode = pya.Box(int(startX/dbu), int(startY/dbu), int((startX + baseWidth)/dbu), int((startY + baseHeight)/dbu))
-    anchor = pya.Box(int((startX + anchorDistance)/dbu), int((startY + anchorDistance)/dbu), int((startX + baseWidth - anchorDistance)/dbu), int((startY + baseHeight - anchorDistance)/dbu))
+    electrode = pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + baseWidth)/dbu), snap((startY + baseHeight)/dbu))
+    anchor = pya.Box(snap((startX + anchorDistance)/dbu), snap((startY + anchorDistance)/dbu), snap((startX + baseWidth - anchorDistance)/dbu), snap((startY + baseHeight - anchorDistance)/dbu))
     
     r_electrodes = pya.Region()
     r_anchors = pya.Region()
     
     for i in range(numElectrodes):
-        shift_x = int((i * pitch)/dbu)
+        shift_x = snap((i * pitch)/dbu)
         
         # Top pads
         r_electrodes.insert(electrode.moved(shift_x, 0))
         r_anchors.insert(anchor.moved(shift_x, 0))
         
         # Bottom pads
-        shift_y = int((-2.0 * startY - baseHeight)/dbu)
+        shift_y = snap((-2.0 * startY - baseHeight)/dbu)
         r_electrodes.insert(electrode.moved(shift_x, shift_y))
         r_anchors.insert(anchor.moved(shift_x, shift_y))
         
@@ -1513,9 +1522,9 @@ def draw_linear_drive_v1(layout, width1, length1, length2, length3, gap, numElec
     for i in range(numMidFingers + 1):
         fx_start = i * rotorPitch - lengthTopElectrodes / 2.0
         # Upper fingers
-        r_middle.insert(pya.Box(int(fx_start/dbu), int(length2/2.0/dbu), int((fx_start + width1)/dbu), int((length2/2.0 + length1)/dbu)))
+        r_middle.insert(pya.Box(snap(fx_start/dbu), snap(length2/2.0/dbu), snap((fx_start + width1)/dbu), snap((length2/2.0 + length1)/dbu)))
         # Lower fingers
-        r_middle.insert(pya.Box(int(fx_start/dbu), int((-length2/2.0 - length1)/dbu), int((fx_start + width1)/dbu), int(-length2/2.0/dbu)))
+        r_middle.insert(pya.Box(snap(fx_start/dbu), snap((-length2/2.0 - length1)/dbu), snap((fx_start + width1)/dbu), snap(-length2/2.0/dbu)))
         
     r_electrodes.merge()
     r_anchors.merge()
@@ -1529,34 +1538,34 @@ def draw_dc_beam_torsional2(layout, width1, width2, width3, width4, length1, len
     r_struct = pya.Region()
     r_anchor = pya.Region()
     
-    r_struct.insert(pya.Box(0, 0, int(baseWidth/dbu), int(baseHeight/dbu)))
-    r_anchor.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((baseWidth - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu)))
+    r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
+    r_anchor.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((baseWidth - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu)))
     
     startX = baseWidth
     startY = baseHeight / 2.0 - width3 / 2.0
-    r_struct.insert(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + length3)/dbu), int((startY + width3)/dbu)))
+    r_struct.insert(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + length3)/dbu), snap((startY + width3)/dbu)))
     
     frame_y_min = baseHeight / 2.0 - length1 / 2.0 - length2 - width4
     frame_y_max = baseHeight / 2.0 + length1 / 2.0 + length2 + width4
     startX += length3
-    r_struct.insert(pya.Box(int(startX/dbu), int(frame_y_min/dbu), int((startX + 2.0 * gap + 2.0 * width4 + width1)/dbu), int(frame_y_max/dbu)))
-    r_struct -= pya.Region(pya.Box(int((startX + width4)/dbu), int((frame_y_min + width4)/dbu), int((startX + 2.0 * gap + width4 + width1)/dbu), int((frame_y_max - width4)/dbu)))
+    r_struct.insert(pya.Box(snap(startX/dbu), snap(frame_y_min/dbu), snap((startX + 2.0 * gap + 2.0 * width4 + width1)/dbu), snap(frame_y_max/dbu)))
+    r_struct -= pya.Region(pya.Box(snap((startX + width4)/dbu), snap((frame_y_min + width4)/dbu), snap((startX + 2.0 * gap + width4 + width1)/dbu), snap((frame_y_max - width4)/dbu)))
     
     center_spring_x = startX + width4 + gap + width1 / 2.0 - width2 / 2.0
-    r_struct.insert(pya.Box(int(center_spring_x/dbu), int(frame_y_min/dbu), int((center_spring_x + width2)/dbu), int(frame_y_max/dbu)))
+    r_struct.insert(pya.Box(snap(center_spring_x/dbu), snap(frame_y_min/dbu), snap((center_spring_x + width2)/dbu), snap(frame_y_max/dbu)))
     
     beam_x = center_spring_x + width2 / 2.0 - width1 / 2.0
     beam_y = frame_y_min + width4 + length2
-    r_struct.insert(pya.Box(int(beam_x/dbu), int(beam_y/dbu), int((beam_x + width1)/dbu), int((beam_y + length1)/dbu)))
+    r_struct.insert(pya.Box(snap(beam_x/dbu), snap(beam_y/dbu), snap((beam_x + width1)/dbu), snap((beam_y + length1)/dbu)))
     
     right_conn_x = startX + width1 + gap + width4
     right_conn_y = beam_y + length1 / 2.0 - width3 / 2.0
-    r_struct.insert(pya.Box(int(right_conn_x/dbu), int(right_conn_y/dbu), int((right_conn_x + length3)/dbu), int((right_conn_y + width3)/dbu)))
+    r_struct.insert(pya.Box(snap(right_conn_x/dbu), snap(right_conn_y/dbu), snap((right_conn_x + length3)/dbu), snap((right_conn_y + width3)/dbu)))
     
     right_base_x = right_conn_x + length3
     right_base_y = right_conn_y + width3 / 2.0 - baseHeight / 2.0
-    r_struct.insert(pya.Box(int(right_base_x/dbu), int(right_base_y/dbu), int((right_base_x + baseWidth)/dbu), int((right_base_y + baseHeight)/dbu)))
-    r_anchor.insert(pya.Box(int((right_base_x + anchorDistance)/dbu), int((right_base_y + anchorDistance)/dbu), int((right_base_x + baseWidth - anchorDistance)/dbu), int((right_base_y + baseHeight - anchorDistance)/dbu)))
+    r_struct.insert(pya.Box(snap(right_base_x/dbu), snap(right_base_y/dbu), snap((right_base_x + baseWidth)/dbu), snap((right_base_y + baseHeight)/dbu)))
+    r_anchor.insert(pya.Box(snap((right_base_x + anchorDistance)/dbu), snap((right_base_y + anchorDistance)/dbu), snap((right_base_x + baseWidth - anchorDistance)/dbu), snap((right_base_y + baseHeight - anchorDistance)/dbu)))
     
     r_struct.merge()
     r_anchor.merge()
@@ -1570,110 +1579,110 @@ def draw_cantilever_single_generic(layout, style, width, length, widthTop, lengt
     
     def add_s_anchor(w, bh, be):
         if anchorDistance < be + w / 2.0:
-            r_anchor.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((2.0 * be + w - anchorDistance)/dbu), int((bh - anchorDistance)/dbu)))
+            r_anchor.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((2.0 * be + w - anchorDistance)/dbu), snap((bh - anchorDistance)/dbu)))
 
     def add_pb_anchor(bh, bl):
         if anchorDistance < bl / 2.0:
-            r_anchor.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((bl - anchorDistance)/dbu), int((bh - anchorDistance)/dbu)))
+            r_anchor.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((bl - anchorDistance)/dbu), snap((bh - anchorDistance)/dbu)))
 
     if style == "SRect":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "STriangle":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         pts_tri = [
-            pya.Point(int(baseExtent/dbu), int((baseHeight + length)/dbu)),
-            pya.Point(int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)),
-            pya.Point(int((baseExtent + width / 2.0)/dbu), int((baseHeight + length + triangleHeight)/dbu))
+            pya.Point(snap(baseExtent/dbu), snap((baseHeight + length)/dbu)),
+            pya.Point(snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)),
+            pya.Point(snap((baseExtent + width / 2.0)/dbu), snap((baseHeight + length + triangleHeight)/dbu))
         ]
         r_struct.insert(pya.Polygon(pts_tri))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "STrapezoid":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         pts_trap = [
-            pya.Point(int(baseExtent/dbu), int(baseHeight/dbu)),
-            pya.Point(int((baseExtent + width)/dbu), int(baseHeight/dbu)),
-            pya.Point(int((baseExtent + width / 2.0 + widthTop / 2.0)/dbu), int((baseHeight + length)/dbu)),
-            pya.Point(int((baseExtent + width / 2.0 - widthTop / 2.0)/dbu), int((baseHeight + length)/dbu))
+            pya.Point(snap(baseExtent/dbu), snap(baseHeight/dbu)),
+            pya.Point(snap((baseExtent + width)/dbu), snap(baseHeight/dbu)),
+            pya.Point(snap((baseExtent + width / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + length)/dbu)),
+            pya.Point(snap((baseExtent + width / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + length)/dbu))
         ]
         r_struct.insert(pya.Polygon(pts_trap))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "SPaddle":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
-        r_struct.insert(pya.Box(int((baseExtent + width/2.0 - widthTop/2.0)/dbu), int((baseHeight + length)/dbu), int((baseExtent + width/2.0 + widthTop/2.0)/dbu), int((baseHeight + length + lengthTop)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + width/2.0 - widthTop/2.0)/dbu), snap((baseHeight + length)/dbu), snap((baseExtent + width/2.0 + widthTop/2.0)/dbu), snap((baseHeight + length + lengthTop)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "SCurvedHalf":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         torus = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius, baseHeight, radius, width, 90.0, 180.0, 64)
         r_struct.insert(torus)
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "SCurvedFull":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         torus = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius, baseHeight, radius, width, 0.0, 180.0, 64)
         r_struct.insert(torus)
-        r_struct.insert(pya.Box(int((baseExtent + 2.0 * radius)/dbu), int((baseHeight - length)/dbu), int((baseExtent + 2.0 * radius + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + 2.0 * radius)/dbu), snap((baseHeight - length)/dbu), snap((baseExtent + 2.0 * radius + width)/dbu), snap(baseHeight/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "HRect":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         if hollowW < width / 2.0:
-            r_struct -= pya.Region(pya.Box(int((baseExtent + hollowW)/dbu), int(baseHeight/dbu), int((baseExtent + width - hollowW)/dbu), int((baseHeight + length - hollowW)/dbu)))
+            r_struct -= pya.Region(pya.Box(snap((baseExtent + hollowW)/dbu), snap(baseHeight/dbu), snap((baseExtent + width - hollowW)/dbu), snap((baseHeight + length - hollowW)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "HTriangle":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         pts_tri = [
-            pya.Point(int(baseExtent/dbu), int((baseHeight + length)/dbu)),
-            pya.Point(int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)),
-            pya.Point(int((baseExtent + width / 2.0)/dbu), int((baseHeight + length + triangleHeight)/dbu))
+            pya.Point(snap(baseExtent/dbu), snap((baseHeight + length)/dbu)),
+            pya.Point(snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)),
+            pya.Point(snap((baseExtent + width / 2.0)/dbu), snap((baseHeight + length + triangleHeight)/dbu))
         ]
         r_struct.insert(pya.Polygon(pts_tri))
         if hollowW < width / 2.0:
             triHollow = 2.0 * triangleHeight * hollowW / width
             pts_hollow = [
-                pya.Point(int((baseExtent + hollowW)/dbu), int(baseHeight/dbu)),
-                pya.Point(int((baseExtent + width - hollowW)/dbu), int(baseHeight/dbu)),
-                pya.Point(int((baseExtent + width - hollowW)/dbu), int((baseHeight + length)/dbu)),
-                pya.Point(int((baseExtent + width / 2.0)/dbu), int((baseHeight + length + triangleHeight - triHollow)/dbu)),
-                pya.Point(int((baseExtent + hollowW)/dbu), int((baseHeight + length)/dbu))
+                pya.Point(snap((baseExtent + hollowW)/dbu), snap(baseHeight/dbu)),
+                pya.Point(snap((baseExtent + width - hollowW)/dbu), snap(baseHeight/dbu)),
+                pya.Point(snap((baseExtent + width - hollowW)/dbu), snap((baseHeight + length)/dbu)),
+                pya.Point(snap((baseExtent + width / 2.0)/dbu), snap((baseHeight + length + triangleHeight - triHollow)/dbu)),
+                pya.Point(snap((baseExtent + hollowW)/dbu), snap((baseHeight + length)/dbu))
             ]
             r_struct -= pya.Region(pya.Polygon(pts_hollow))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "HTrapezoid":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         pts_trap = [
-            pya.Point(int((baseExtent + hollowW / 2.0)/dbu), int(baseHeight/dbu)),
-            pya.Point(int((baseExtent + width / 2.0 - widthTop / 2.0)/dbu), int((baseHeight + length - hollowW / 2.0)/dbu)),
-            pya.Point(int((baseExtent + width / 2.0 + widthTop / 2.0)/dbu), int((baseHeight + length - hollowW / 2.0)/dbu)),
-            pya.Point(int((baseExtent + width - hollowW / 2.0)/dbu), int(baseHeight/dbu))
+            pya.Point(snap((baseExtent + hollowW / 2.0)/dbu), snap(baseHeight/dbu)),
+            pya.Point(snap((baseExtent + width / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + length - hollowW / 2.0)/dbu)),
+            pya.Point(snap((baseExtent + width / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + length - hollowW / 2.0)/dbu)),
+            pya.Point(snap((baseExtent + width - hollowW / 2.0)/dbu), snap(baseHeight/dbu))
         ]
-        path = pya.Path(pts_trap, int(hollowW/dbu))
+        path = pya.Path(pts_trap, snap(hollowW/dbu))
         r_struct.insert(path.simple_polygon())
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "HPaddle":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
-        r_struct.insert(pya.Box(int((baseExtent + width/2.0 - widthTop/2.0)/dbu), int((baseHeight + length)/dbu), int((baseExtent + width/2.0 + widthTop/2.0)/dbu), int((baseHeight + length + lengthTop)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + width/2.0 - widthTop/2.0)/dbu), snap((baseHeight + length)/dbu), snap((baseExtent + width/2.0 + widthTop/2.0)/dbu), snap((baseHeight + length + lengthTop)/dbu)))
         if hollowW < width / 2.0 and hollowW < widthTop:
-            hollow1 = pya.Box(int((baseExtent + hollowW)/dbu), int(baseHeight/dbu), int((baseExtent + width - hollowW)/dbu), int((baseHeight + length + hollowW)/dbu))
-            hollow2 = pya.Box(int((baseExtent + width/2.0 - widthTop/2.0 + hollowW)/dbu), int((baseHeight + length + hollowW)/dbu), int((baseExtent + width/2.0 + widthTop/2.0 - hollowW)/dbu), int((baseHeight + length + lengthTop - hollowW)/dbu))
+            hollow1 = pya.Box(snap((baseExtent + hollowW)/dbu), snap(baseHeight/dbu), snap((baseExtent + width - hollowW)/dbu), snap((baseHeight + length + hollowW)/dbu))
+            hollow2 = pya.Box(snap((baseExtent + width/2.0 - widthTop/2.0 + hollowW)/dbu), snap((baseHeight + length + hollowW)/dbu), snap((baseExtent + width/2.0 + widthTop/2.0 - hollowW)/dbu), snap((baseHeight + length + lengthTop - hollowW)/dbu))
             r_struct -= pya.Region(hollow1).join(pya.Region(hollow2))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "HCurvedHalf":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         torus = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius, baseHeight, radius, width, 90.0, 180.0, 64)
         r_struct.insert(torus)
         if hollowW < width / 2.0:
@@ -1682,163 +1691,163 @@ def draw_cantilever_single_generic(layout, style, width, length, widthTop, lengt
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "HCurvedFull":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         torus = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius, baseHeight, radius, width, 0.0, 180.0, 64)
         r_struct.insert(torus)
-        r_struct.insert(pya.Box(int((baseExtent + 2.0 * radius)/dbu), int((baseHeight - length)/dbu), int((baseExtent + 2.0 * radius + width)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + 2.0 * radius)/dbu), snap((baseHeight - length)/dbu), snap((baseExtent + 2.0 * radius + width)/dbu), snap(baseHeight/dbu)))
         if hollowW < width / 2.0:
             hollow_torus = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius, baseHeight, radius, width - 2.0 * hollowW, 0.0, 180.0, 64)
-            hollow_rect = pya.Box(int((baseExtent + 2.0 * radius + hollowW)/dbu), int((baseHeight - length + hollowW)/dbu), int((baseExtent + 2.0 * radius + width - hollowW)/dbu), int(baseHeight/dbu))
+            hollow_rect = pya.Box(snap((baseExtent + 2.0 * radius + hollowW)/dbu), snap((baseHeight - length + hollowW)/dbu), snap((baseExtent + 2.0 * radius + width - hollowW)/dbu), snap(baseHeight/dbu))
             r_struct -= pya.Region(hollow_torus).join(pya.Region(hollow_rect))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "PB2":
         bx = lengthTop / 2.0 - gap / 2.0
-        r_struct.insert(pya.Box(0, 0, int((baseExtent + bx)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((baseExtent + bx)/dbu), snap(baseHeight/dbu)))
         if gap <= lengthTop - 2.0 * width:
-            r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
-            r_struct.insert(pya.Box(int(baseExtent/dbu), int((baseHeight + length - width)/dbu), int((baseExtent + lengthTop)/dbu), int((baseHeight + length)/dbu)))
+            r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
+            r_struct.insert(pya.Box(snap(baseExtent/dbu), snap((baseHeight + length - width)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
             add_pb_anchor(baseHeight, baseExtent + bx)
             
-            temp_arm = pya.Region(pya.Box(0, 0, int((baseExtent + bx)/dbu), int(baseHeight/dbu)))
-            temp_arm.insert(pya.Box(int((bx - width)/dbu), int(baseHeight/dbu), int(bx/dbu), int((baseHeight + length2)/dbu)))
-            temp_arm.transform(pya.Trans(int((baseExtent + lengthTop / 2.0 + gap / 2.0)/dbu), int((length - length2)/dbu)))
+            temp_arm = pya.Region(pya.Box(0, 0, snap((baseExtent + bx)/dbu), snap(baseHeight/dbu)))
+            temp_arm.insert(pya.Box(snap((bx - width)/dbu), snap(baseHeight/dbu), snap(bx/dbu), snap((baseHeight + length2)/dbu)))
+            temp_arm.transform(pya.Trans(snap((baseExtent + lengthTop / 2.0 + gap / 2.0)/dbu), snap((length - length2)/dbu)))
             r_struct.insert(temp_arm)
             
             temp_anc = pya.Region()
             if anchorDistance < (baseExtent + bx) / 2.0:
-                temp_anc.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((baseExtent + bx - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu)))
-            temp_anc.transform(pya.Trans(int((baseExtent + lengthTop / 2.0 + gap / 2.0)/dbu), int((length - length2)/dbu)))
+                temp_anc.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((baseExtent + bx - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu)))
+            temp_anc.transform(pya.Trans(snap((baseExtent + lengthTop / 2.0 + gap / 2.0)/dbu), snap((length - length2)/dbu)))
             r_anchor.insert(temp_anc)
             
     elif style == "PB3":
         bx = (lengthTop - 2.0 * gap) / 2.0
-        r_struct.insert(pya.Box(0, 0, int((baseExtent + bx / 2.0)/dbu), int(baseHeight/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((baseExtent + bx / 2.0)/dbu), snap(baseHeight/dbu)))
         if gap <= (lengthTop - 4.0 * width) / 2.0:
-            r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
-            r_struct.insert(pya.Box(int(baseExtent/dbu), int((baseHeight + length - width)/dbu), int((baseExtent + lengthTop)/dbu), int((baseHeight + length)/dbu)))
+            r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
+            r_struct.insert(pya.Box(snap(baseExtent/dbu), snap((baseHeight + length - width)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
             add_pb_anchor(baseHeight, baseExtent + bx / 2.0)
             
-            temp_mid = pya.Region(pya.Box(0, 0, int(bx/dbu), int(baseHeight/dbu)))
-            temp_mid.insert(pya.Box(int((bx - width)/2.0/dbu), int(baseHeight/dbu), int((bx + width)/2.0/dbu), int((baseHeight + length2)/dbu)))
-            temp_mid.transform(pya.Trans(int((baseExtent + bx / 2.0 + gap)/dbu), int((length - length2)/dbu)))
+            temp_mid = pya.Region(pya.Box(0, 0, snap(bx/dbu), snap(baseHeight/dbu)))
+            temp_mid.insert(pya.Box(snap((bx - width)/2.0/dbu), snap(baseHeight/dbu), snap((bx + width)/2.0/dbu), snap((baseHeight + length2)/dbu)))
+            temp_mid.transform(pya.Trans(snap((baseExtent + bx / 2.0 + gap)/dbu), snap((length - length2)/dbu)))
             r_struct.insert(temp_mid)
             
             temp_mid_anc = pya.Region()
             if anchorDistance < bx / 2.0:
-                temp_mid_anc.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((bx - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu)))
-            temp_mid_anc.transform(pya.Trans(int((baseExtent + bx / 2.0 + gap)/dbu), int((length - length2)/dbu)))
+                temp_mid_anc.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((bx - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu)))
+            temp_mid_anc.transform(pya.Trans(snap((baseExtent + bx / 2.0 + gap)/dbu), snap((length - length2)/dbu)))
             r_anchor.insert(temp_mid_anc)
             
-            temp_right = pya.Region(pya.Box(0, 0, int((baseExtent + bx / 2.0)/dbu), int(baseHeight/dbu)))
-            temp_right.insert(pya.Box(int((bx / 2.0 - width)/dbu), int(baseHeight/dbu), int((bx / 2.0)/dbu), int((baseHeight + length3)/dbu)))
-            temp_right.transform(pya.Trans(int((baseExtent + 2.0 * gap + 1.5 * bx)/dbu), int((length - length3)/dbu)))
+            temp_right = pya.Region(pya.Box(0, 0, snap((baseExtent + bx / 2.0)/dbu), snap(baseHeight/dbu)))
+            temp_right.insert(pya.Box(snap((bx / 2.0 - width)/dbu), snap(baseHeight/dbu), snap((bx / 2.0)/dbu), snap((baseHeight + length3)/dbu)))
+            temp_right.transform(pya.Trans(snap((baseExtent + 2.0 * gap + 1.5 * bx)/dbu), snap((length - length3)/dbu)))
             r_struct.insert(temp_right)
             
             temp_right_anc = pya.Region()
             if anchorDistance < (baseExtent + bx / 2.0) / 2.0:
-                temp_right_anc.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((baseExtent + bx / 2.0 - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu)))
-            temp_right_anc.transform(pya.Trans(int((baseExtent + 2.0 * gap + 1.5 * bx)/dbu), int((length - length3)/dbu)))
+                temp_right_anc.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((baseExtent + bx / 2.0 - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu)))
+            temp_right_anc.transform(pya.Trans(snap((baseExtent + 2.0 * gap + 1.5 * bx)/dbu), snap((length - length3)/dbu)))
             r_anchor.insert(temp_right_anc)
             
     elif style == "UR":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int((baseHeight + length - width)/dbu), int((baseExtent + lengthTop)/dbu), int((baseHeight + length)/dbu)))
-        r_struct.insert(pya.Box(int((baseExtent + lengthTop - width)/dbu), int((baseHeight + length - length2)/dbu), int((baseExtent + lengthTop)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap((baseHeight + length - width)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + lengthTop - width)/dbu), snap((baseHeight + length - length2)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "UCF":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         torus1 = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius, baseHeight + length, radius, width, 90.0, 180.0, 64)
         r_struct.insert(torus1)
-        r_struct.insert(pya.Box(int((baseExtent + width / 2.0 + radius)/dbu), int((baseHeight + length + radius - width / 2.0)/dbu), int((baseExtent + width / 2.0 + radius + lengthTop)/dbu), int((baseHeight + length + radius + width / 2.0)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + width / 2.0 + radius)/dbu), snap((baseHeight + length + radius - width / 2.0)/dbu), snap((baseExtent + width / 2.0 + radius + lengthTop)/dbu), snap((baseHeight + length + radius + width / 2.0)/dbu)))
         torus2 = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius + lengthTop, baseHeight + length, radius, width, 0.0, 90.0, 64)
         r_struct.insert(torus2)
-        r_struct.insert(pya.Box(int((baseExtent + 2.0 * radius + lengthTop)/dbu), int((baseHeight + length - length2)/dbu), int((baseExtent + 2.0 * radius + lengthTop + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + 2.0 * radius + lengthTop)/dbu), snap((baseHeight + length - length2)/dbu), snap((baseExtent + 2.0 * radius + lengthTop + width)/dbu), snap((baseHeight + length)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "UC":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         torus = draw_torus_arc(dbu, baseExtent + width / 2.0 + radius, baseHeight + length, radius, width, 0.0, 180.0, 64)
         r_struct.insert(torus)
-        r_struct.insert(pya.Box(int((baseExtent + 2.0 * radius)/dbu), int((baseHeight + length - length2)/dbu), int((baseExtent + 2.0 * radius + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + 2.0 * radius)/dbu), snap((baseHeight + length - length2)/dbu), snap((baseExtent + 2.0 * radius + width)/dbu), snap((baseHeight + length)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "UCC":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int((baseHeight + length - width)/dbu), int((baseExtent + lengthTop)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap((baseHeight + length - width)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
         
         LBOT = length2 if length2 > 0.0 else 0.0
         LTOP = length if length2 > 0.0 else length - length2
-        r_struct.insert(pya.Box(int((baseExtent + lengthTop / 2.0 - widthTop / 2.0)/dbu), int((baseHeight + LBOT)/dbu), int((baseExtent + lengthTop / 2.0 + widthTop / 2.0)/dbu), int((baseHeight + LTOP)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + lengthTop / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + LBOT)/dbu), snap((baseExtent + lengthTop / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + LTOP)/dbu)))
         
-        temp_mid = pya.Region(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        temp_mid.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length3)/dbu)))
-        temp_mid.transform(pya.Trans(int((lengthTop - width)/dbu), int((length - length3)/dbu)))
+        temp_mid = pya.Region(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        temp_mid.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length3)/dbu)))
+        temp_mid.transform(pya.Trans(snap((lengthTop - width)/dbu), snap((length - length3)/dbu)))
         r_struct.insert(temp_mid)
         
         temp_mid_anc = pya.Region()
         if anchorDistance < baseExtent + width / 2.0:
-            temp_mid_anc.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((2.0 * baseExtent + width - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu)))
-        temp_mid_anc.transform(pya.Trans(int((lengthTop - width)/dbu), int((length - length3)/dbu)))
+            temp_mid_anc.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((2.0 * baseExtent + width - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu)))
+        temp_mid_anc.transform(pya.Trans(snap((lengthTop - width)/dbu), snap((length - length3)/dbu)))
         r_anchor.insert(temp_mid_anc)
         
     elif style == "UCP":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         add_s_anchor(width, baseHeight, baseExtent)
-        r_struct.insert(pya.Box(int(baseExtent/dbu), int((baseHeight + length - width)/dbu), int((baseExtent + lengthTop)/dbu), int((baseHeight + length)/dbu)))
+        r_struct.insert(pya.Box(snap(baseExtent/dbu), snap((baseHeight + length - width)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
         
-        r_struct.insert(pya.Box(int((baseExtent + lengthTop / 2.0 - widthTop / 2.0)/dbu), int((baseHeight + length - width / 2.0 - length2)/dbu), int((baseExtent + lengthTop / 2.0 + widthTop / 2.0)/dbu), int((baseHeight + length - width / 2.0 + length2)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + lengthTop / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + length - width / 2.0 - length2)/dbu), snap((baseExtent + lengthTop / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + length - width / 2.0 + length2)/dbu)))
         
-        temp_mid = pya.Region(pya.Box(0, 0, int((2.0 * baseExtent + width)/dbu), int(baseHeight/dbu)))
-        temp_mid.insert(pya.Box(int(baseExtent/dbu), int(baseHeight/dbu), int((baseExtent + width)/dbu), int((baseHeight + length3)/dbu)))
-        temp_mid.transform(pya.Trans(int((lengthTop - width)/dbu), int((length - length3)/dbu)))
+        temp_mid = pya.Region(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
+        temp_mid.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length3)/dbu)))
+        temp_mid.transform(pya.Trans(snap((lengthTop - width)/dbu), snap((length - length3)/dbu)))
         r_struct.insert(temp_mid)
         
         temp_mid_anc = pya.Region()
         if anchorDistance < baseExtent + width / 2.0:
-            temp_mid_anc.insert(pya.Box(int(anchorDistance/dbu), int(anchorDistance/dbu), int((2.0 * baseExtent + width - anchorDistance)/dbu), int((baseHeight - anchorDistance)/dbu)))
-        temp_mid_anc.transform(pya.Trans(int((lengthTop - width)/dbu), int((length - length3)/dbu)))
+            temp_mid_anc.insert(pya.Box(snap(anchorDistance/dbu), snap(anchorDistance/dbu), snap((2.0 * baseExtent + width - anchorDistance)/dbu), snap((baseHeight - anchorDistance)/dbu)))
+        temp_mid_anc.transform(pya.Trans(snap((lengthTop - width)/dbu), snap((length - length3)/dbu)))
         r_anchor.insert(temp_mid_anc)
         
     elif style == "CE":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width + 2.0 * rX1)/dbu), int((baseHeight + rY1)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width + 2.0 * rX1)/dbu), snap((baseHeight + rY1)/dbu)))
         ellipse1 = draw_ellipse(dbu, baseExtent, baseHeight + rY1, rX1, rY1, 64)
         r_struct -= pya.Region(ellipse1)
-        r_struct -= pya.Box(0, int(baseHeight/dbu), int(baseExtent/dbu), int((baseHeight + rY1)/dbu))
+        r_struct -= pya.Box(0, snap(baseHeight/dbu), snap(baseExtent/dbu), snap((baseHeight + rY1)/dbu))
         
         ellipse2 = draw_ellipse(dbu, baseExtent + width + 2.0 * rX1, baseHeight + rY1, rX1, rY1, 64)
         r_struct -= pya.Region(ellipse2)
-        r_struct -= pya.Box(int((baseExtent + width + 2.0 * rX1)/dbu), int(baseHeight/dbu), int((2.0 * baseExtent + width + 2.0 * rX1)/dbu), int((baseHeight + rY1)/dbu))
+        r_struct -= pya.Box(snap((baseExtent + width + 2.0 * rX1)/dbu), snap(baseHeight/dbu), snap((2.0 * baseExtent + width + 2.0 * rX1)/dbu), snap((baseHeight + rY1)/dbu))
         
-        r_struct.insert(pya.Box(int((baseExtent + rX1)/dbu), int((baseHeight + rY1)/dbu), int((baseExtent + rX1 + width)/dbu), int((baseHeight + rY1 + length)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + rX1)/dbu), snap((baseHeight + rY1)/dbu), snap((baseExtent + rX1 + width)/dbu), snap((baseHeight + rY1 + length)/dbu)))
         add_s_anchor(width + 2.0 * rX1, baseHeight, baseExtent)
         
     elif style == "CEPaddle":
-        r_struct.insert(pya.Box(0, 0, int((2.0 * baseExtent + width + 2.0 * rX1)/dbu), int((baseHeight + rY1)/dbu)))
+        r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width + 2.0 * rX1)/dbu), snap((baseHeight + rY1)/dbu)))
         ellipse1 = draw_ellipse(dbu, baseExtent, baseHeight + rY1, rX1, rY1, 64)
         r_struct -= pya.Region(ellipse1)
-        r_struct -= pya.Box(0, int(baseHeight/dbu), int(baseExtent/dbu), int((baseHeight + rY1)/dbu))
+        r_struct -= pya.Box(0, snap(baseHeight/dbu), snap(baseExtent/dbu), snap((baseHeight + rY1)/dbu))
         
         ellipse2 = draw_ellipse(dbu, baseExtent + width + 2.0 * rX1, baseHeight + rY1, rX1, rY1, 64)
         r_struct -= pya.Region(ellipse2)
-        r_struct -= pya.Box(int((baseExtent + width + 2.0 * rX1)/dbu), int(baseHeight/dbu), int((2.0 * baseExtent + width + 2.0 * rX1)/dbu), int((baseHeight + rY1)/dbu))
+        r_struct -= pya.Box(snap((baseExtent + width + 2.0 * rX1)/dbu), snap(baseHeight/dbu), snap((2.0 * baseExtent + width + 2.0 * rX1)/dbu), snap((baseHeight + rY1)/dbu))
         
-        r_struct.insert(pya.Box(int((baseExtent + rX1)/dbu), int((baseHeight + rY1)/dbu), int((baseExtent + rX1 + width)/dbu), int((baseHeight + rY1 + length)/dbu)))
-        r_struct.insert(pya.Box(int((baseExtent + rX1 - rX2)/dbu), int((baseHeight + rY1 + length)/dbu), int((baseExtent + rX1 + width + rX2)/dbu), int((baseHeight + rY1 + length + rY2)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + rX1)/dbu), snap((baseHeight + rY1)/dbu), snap((baseExtent + rX1 + width)/dbu), snap((baseHeight + rY1 + length)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + rX1 - rX2)/dbu), snap((baseHeight + rY1 + length)/dbu), snap((baseExtent + rX1 + width + rX2)/dbu), snap((baseHeight + rY1 + length + rY2)/dbu)))
         
         ellipse3 = draw_ellipse(dbu, baseExtent + rX1 - rX2, baseHeight + rY1 + length, rX2, rY2, 64)
         r_struct -= pya.Region(ellipse3)
         ellipse4 = draw_ellipse(dbu, baseExtent + rX1 + width + rX2, baseHeight + rY1 + length, rX2, rY2, 64)
         r_struct -= pya.Region(ellipse4)
         
-        r_struct.insert(pya.Box(int((baseExtent + rX1 - rX2 - paddleW)/dbu), int((baseHeight + rY1 + length + rY2)/dbu), int((baseExtent + rX1 + width + rX2 + paddleW)/dbu), int((baseHeight + rY1 + length + rY2 + paddleL)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + rX1 - rX2 - paddleW)/dbu), snap((baseHeight + rY1 + length + rY2)/dbu), snap((baseExtent + rX1 + width + rX2 + paddleW)/dbu), snap((baseHeight + rY1 + length + rY2 + paddleL)/dbu)))
         add_s_anchor(width + 2.0 * rX1, baseHeight, baseExtent)
         
     r_struct.merge()
@@ -1851,37 +1860,37 @@ def draw_cantilever_array_generic(layout, style, width, startL, endL, pitch, num
     r_struct = pya.Region()
     
     baseLength = 2.0 * baseExtent + (numElements - 1) * pitch + width
-    r_struct.insert(pya.Box(0, 0, int(baseLength/dbu), int(baseHeight/dbu)))
+    r_struct.insert(pya.Box(0, 0, snap(baseLength/dbu), snap(baseHeight/dbu)))
     
     curr_l = startL
     if style == "Linear":
         for i in range(numElements):
             x = baseExtent + i * pitch
-            r_struct.insert(pya.Box(int(x/dbu), int(baseHeight/dbu), int((x + width)/dbu), int((baseHeight + curr_l)/dbu)))
+            r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap((baseHeight + curr_l)/dbu)))
             curr_l += variance
     elif style == "Percentage":
         for i in range(numElements):
             x = baseExtent + i * pitch
-            r_struct.insert(pya.Box(int(x/dbu), int(baseHeight/dbu), int((x + width)/dbu), int((baseHeight + curr_l)/dbu)))
+            r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap((baseHeight + curr_l)/dbu)))
             curr_l *= (1.0 + variance / 100.0)
     elif style == "Sinusoid":
         sinInc = 2.0 * math.pi / numElements
         for i in range(numElements):
             x = baseExtent + i * pitch
             sineLength = startL + variance * math.sin(i * sinInc)
-            r_struct.insert(pya.Box(int(x/dbu), int(baseHeight/dbu), int((x + width)/dbu), int((baseHeight + sineLength)/dbu)))
+            r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap((baseHeight + sineLength)/dbu)))
     elif style == "LinearSE":
         deltaL = (endL - startL) / float(numElements - 1) if numElements > 1 else 0.0
         for i in range(numElements):
             x = baseExtent + i * pitch
-            r_struct.insert(pya.Box(int(x/dbu), int(baseHeight/dbu), int((x + width)/dbu), int((baseHeight + curr_l)/dbu)))
+            r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap((baseHeight + curr_l)/dbu)))
             curr_l += deltaL
     elif style == "NonLinearSE":
         ratio = abs(endL / startL) if startL != 0.0 else endL
         root = 1.0 / float(numElements - 1) if numElements > 1 else 1.0
         for i in range(numElements):
             x = baseExtent + i * pitch
-            r_struct.insert(pya.Box(int(x/dbu), int(baseHeight/dbu), int((x + width)/dbu), int((baseHeight + curr_l)/dbu)))
+            r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap((baseHeight + curr_l)/dbu)))
             if startL != 0.0:
                 curr_l *= ratio ** root
             else:
@@ -1914,7 +1923,7 @@ def draw_spiral_arch(layout, width, turns, separation, inc):
         pts.append(pya.DPoint(x, y))
         theta -= inc
         
-    pts_dbu = [pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts]
+    pts_dbu = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts]
     region = pya.Region()
     region.insert(pya.Polygon(pts_dbu))
     region.merge()
@@ -1943,7 +1952,7 @@ def draw_spiral_fermat(layout, width, turns, a, inc):
         pts.append(pya.DPoint(x, y))
         theta -= inc
         
-    pts_dbu = [pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts]
+    pts_dbu = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts]
     region = pya.Region()
     region.insert(pya.Polygon(pts_dbu))
     region.merge()
@@ -1972,7 +1981,7 @@ def draw_spiral_log(layout, width, turns, a, b, inc):
         pts.append(pya.DPoint(x, y))
         theta -= inc
         
-    pts_dbu = [pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts]
+    pts_dbu = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts]
     region = pya.Region()
     region.insert(pya.Polygon(pts_dbu))
     region.merge()
@@ -1996,7 +2005,7 @@ def rotate_and_translate_dpoints(dpoints, theta, x_trans, y_trans):
 def transform_dpoly(dpoly, theta, x_trans, y_trans, dbu):
     pts = [p for p in dpoly.each_point_hull()]
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def make_transformed_box(dbu, cx, cy, w, h, theta, x_trans, y_trans):
@@ -2004,7 +2013,7 @@ def make_transformed_box(dbu, cx, cy, w, h, theta, x_trans, y_trans):
     x2, y2 = cx + w/2.0, cy + h/2.0
     pts = [pya.DPoint(x1, y1), pya.DPoint(x2, y1), pya.DPoint(x2, y2), pya.DPoint(x1, y2)]
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def draw_circle_dpoly(cx, cy, r, num_sides):
@@ -2024,7 +2033,7 @@ def draw_circle_three(layout, x1, y1, x2, y2, x3, y3, num_sides):
     cd = (offset - p3x_sq) / 2.0
     det = (x1 - x2) * (y2 - y3) - (x2 - x3) * (y1 - y2)
     if abs(det) < 1e-7:
-        pts = [pya.Point(int(x1/dbu), int(y1/dbu)), pya.Point(int(x3/dbu), int(y3/dbu))]
+        pts = [pya.Point(snap(x1/dbu), snap(y1/dbu)), pya.Point(snap(x3/dbu), snap(y3/dbu))]
         return pya.Path(pts, 1).simple_polygon()
     centerx = (bc * (y2 - y3) - cd * (y1 - y2)) / det
     centery = (cd * (x1 - x2) - bc * (x2 - x3)) / det
@@ -2034,7 +2043,7 @@ def draw_circle_three(layout, x1, y1, x2, y2, x3, y3, num_sides):
     da = 2.0 * math.pi / num_sides
     for i in range(num_sides):
         a = i * da
-        pts.append(pya.Point(int(round((centerx + radius * math.cos(a))/dbu)), int(round((centery + radius * math.sin(a))/dbu))))
+        pts.append(pya.Point(snap((centerx + radius * math.cos(a))/dbu), snap((centery + radius * math.sin(a))/dbu)))
     return pya.Polygon(pts)
 
 def draw_circle_wave(layout, radius, n, amp_sin, num_sides, theta, x_trans, y_trans):
@@ -2046,7 +2055,7 @@ def draw_circle_wave(layout, radius, n, amp_sin, num_sides, theta, x_trans, y_tr
         r_pert = radius + amp_sin * math.sin(a * n)
         pts.append(pya.DPoint(r_pert * math.cos(a), r_pert * math.sin(a)))
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def draw_cross(layout, width, length, theta, x_trans, y_trans):
@@ -2068,7 +2077,7 @@ def draw_cross(layout, width, length, theta, x_trans, y_trans):
         pya.DPoint(-hL, -hW)
     ]
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def draw_rectangular_su_shape(layout, L1, L2, L3, W, theta, x_trans, y_trans):
@@ -2080,8 +2089,8 @@ def draw_rectangular_su_shape(layout, L1, L2, L3, W, theta, x_trans, y_trans):
         pya.DPoint(L2, L1 + L3)
     ]
     pts_trans = rotate_and_translate_dpoints(dpoints, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
-    path = pya.Path(pts_itype, int(round(W/dbu)))
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
+    path = pya.Path(pts_itype, snap(W/dbu))
     return path.simple_polygon()
 
 def draw_rectangular_taper(layout, w1, L1, w2, L2, theta, x_trans, y_trans):
@@ -2095,7 +2104,7 @@ def draw_rectangular_taper(layout, w1, L1, w2, L2, theta, x_trans, y_trans):
         pya.DPoint(0.0, w1/2.0)
     ]
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def draw_torus_w(layout, r, w, angle_start, angle_stop, num_sides, theta, x_trans, y_trans):
@@ -2114,7 +2123,7 @@ def draw_torus_w(layout, r, w, angle_start, angle_stop, num_sides, theta, x_tran
         a = math.radians(angle_start + i * da)
         pts.append(pya.DPoint(rout * math.cos(a), rout * math.sin(a)))
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def draw_torus_wave_in(layout, rad_in, rad_out, n, amp, num_sides, theta, x_trans, y_trans):
@@ -2130,7 +2139,7 @@ def draw_torus_wave_in(layout, rad_in, rad_out, n, amp, num_sides, theta, x_tran
         r = rad_out + amp * math.sin(angle * n)
         pts.append(pya.DPoint(r * math.cos(angle), r * math.sin(angle)))
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def draw_torus_wave_out(layout, rad_in, rad_out, n, amp, num_sides, theta, x_trans, y_trans):
@@ -2146,7 +2155,7 @@ def draw_torus_wave_out(layout, rad_in, rad_out, n, amp, num_sides, theta, x_tra
         r = rad_out + amp * math.cos(angle * n)
         pts.append(pya.DPoint(r * math.cos(angle), r * math.sin(angle)))
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
     return pya.Polygon(pts_itype)
 
 def draw_t_junction(layout, w1, w2, L1, L2, rad, num_sides, theta, x_trans, y_trans):
@@ -2197,13 +2206,13 @@ def draw_arrow_junction(layout, w1, w2, L1, L2, rad, num_sides, junction_angle, 
     
     branch_pts = [pya.DPoint(0.0, 0.0), pya.DPoint(-x, y), pya.DPoint(0.0, 2.0 * y)]
     branch_trans = rotate_and_translate_dpoints(branch_pts, theta, x_trans, y_trans)
-    branch_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in branch_trans]
-    branch_path = pya.Path(branch_itype, int(round(w1/dbu)))
+    branch_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in branch_trans]
+    branch_path = pya.Path(branch_itype, snap(w1/dbu))
     
     stem_pts = [pya.DPoint(-x, y), pya.DPoint(-x + rad + L2, y)]
     stem_trans = rotate_and_translate_dpoints(stem_pts, theta, x_trans, y_trans)
-    stem_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in stem_trans]
-    stem_path = pya.Path(stem_itype, int(round(w2/dbu)))
+    stem_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in stem_trans]
+    stem_path = pya.Path(stem_itype, snap(w2/dbu))
     
     region = pya.Region()
     region.insert(branch_path.simple_polygon())
@@ -2265,8 +2274,8 @@ def draw_meander_channel(layout, L1, H1, L2, H2, width, amplitude, num_periods, 
     pts = clean_duplicate_points(pts)
     
     pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
-    channel_path = pya.Path(pts_itype, int(round(width/dbu)))
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
+    channel_path = pya.Path(pts_itype, snap(width/dbu))
     
     region = pya.Region()
     region.insert(channel_path.simple_polygon())
@@ -2336,7 +2345,7 @@ def draw_directional_coupler_1(layout, L1, w1, we1, L2, L3, w2, we2, g, r, num_s
     for poly in clad_reg.each():
         pts = [pya.DPoint(p.x * dbu, p.y * dbu) for p in poly.each_point_hull()]
         pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-        pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+        pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
         final_region.insert(pya.Polygon(pts_itype))
         
     final_region.merge()
@@ -2399,7 +2408,7 @@ def draw_directional_coupler_2(layout, L1, w1, we1, L2, L3, w2, we2, g, r, num_s
     for poly in clad_reg.each():
         pts = [pya.DPoint(p.x * dbu, p.y * dbu) for p in poly.each_point_hull()]
         pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-        pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+        pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
         final_region.insert(pya.Polygon(pts_itype))
         
     final_region.merge()
@@ -2444,7 +2453,7 @@ def draw_directional_coupler_3(layout, w, wE, g, L1, L2, r, num_sides, theta, x_
     dbu = layout.dbu
     clad_local = draw_directional_coupler_ushape(dbu, w + 2.0*wE, g, L1, L2, r, num_sides)
     top_clad = clad_local.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
-    top_clad.transform(pya.Trans(0, int(round((g + w)/dbu))))
+    top_clad.transform(pya.Trans(0, snap((g + w)/dbu)))
     
     clad_reg = pya.Region()
     clad_reg.insert(clad_local)
@@ -2453,7 +2462,7 @@ def draw_directional_coupler_3(layout, w, wE, g, L1, L2, r, num_sides, theta, x_
     
     core_local = draw_directional_coupler_ushape(dbu, w, g, L1, L2, r, num_sides)
     top_core = core_local.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
-    top_core.transform(pya.Trans(0, int(round((g + w)/dbu))))
+    top_core.transform(pya.Trans(0, snap((g + w)/dbu)))
     
     core_reg = pya.Region()
     core_reg.insert(core_local)
@@ -2461,13 +2470,13 @@ def draw_directional_coupler_3(layout, w, wE, g, L1, L2, r, num_sides, theta, x_
     core_reg.merge()
     
     clad_reg -= core_reg
-    clad_reg.transform(pya.Trans(0, int(round((-w/2.0 - g/2.0)/dbu))))
+    clad_reg.transform(pya.Trans(0, snap((-w/2.0 - g/2.0)/dbu)))
     
     final_region = pya.Region()
     for poly in clad_reg.each():
         pts = [pya.DPoint(p.x * dbu, p.y * dbu) for p in poly.each_point_hull()]
         pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-        pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+        pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
         final_region.insert(pya.Polygon(pts_itype))
         
     final_region.merge()
@@ -2484,8 +2493,8 @@ def draw_directional_coupler_sbend(dbu, w, g, L1, LB, HB, shape_reso):
     
     n_pts = int(shape_reso) if shape_reso > 8 else 32
     dpts = [pya.DPoint(p[0], p[1]) for p in compute_bezier_pts(p1.x, p1.y, c1_x, p1.y, c2_x, p2.y, p2.x, p2.y, n_pts)]
-    pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in dpts]
-    sbend_path = pya.Path(pts_itype, int(round(w/dbu)))
+    pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in dpts]
+    sbend_path = pya.Path(pts_itype, snap(w/dbu))
     sShape.insert(sbend_path.simple_polygon())
     sShape.merge()
     
@@ -2500,7 +2509,7 @@ def draw_directional_coupler_4(layout, w, wE, g, L1, LB, HB, theta, x_trans, y_t
     
     clad_local = draw_directional_coupler_sbend(dbu, w + 2.0*wE, g, L1, LB, HB, shape_reso)
     top_clad = clad_local.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
-    top_clad.transform(pya.Trans(0, int(round((g + w)/dbu))))
+    top_clad.transform(pya.Trans(0, snap((g + w)/dbu)))
     
     clad_reg = pya.Region()
     clad_reg.insert(clad_local)
@@ -2509,7 +2518,7 @@ def draw_directional_coupler_4(layout, w, wE, g, L1, LB, HB, theta, x_trans, y_t
     
     core_local = draw_directional_coupler_sbend(dbu, w, g, L1, LB, HB, shape_reso)
     top_core = core_local.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
-    top_core.transform(pya.Trans(0, int(round((g + w)/dbu))))
+    top_core.transform(pya.Trans(0, snap((g + w)/dbu)))
     
     core_reg = pya.Region()
     core_reg.insert(core_local)
@@ -2517,13 +2526,13 @@ def draw_directional_coupler_4(layout, w, wE, g, L1, LB, HB, theta, x_trans, y_t
     core_reg.merge()
     
     clad_reg -= core_reg
-    clad_reg.transform(pya.Trans(0, int(round((-w/2.0 - g/2.0)/dbu))))
+    clad_reg.transform(pya.Trans(0, snap((-w/2.0 - g/2.0)/dbu)))
     
     final_region = pya.Region()
     for poly in clad_reg.each():
         pts = [pya.DPoint(p.x * dbu, p.y * dbu) for p in poly.each_point_hull()]
         pts_trans = rotate_and_translate_dpoints(pts, theta, x_trans, y_trans)
-        pts_itype = [pya.Point(int(round(p.x/dbu)), int(round(p.y/dbu))) for p in pts_trans]
+        pts_itype = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_trans]
         final_region.insert(pya.Polygon(pts_itype))
         
     final_region.merge()
