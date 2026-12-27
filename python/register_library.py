@@ -267,16 +267,18 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             g1 = pya.Region(r1A)
             g1.insert(r1B)
             g1.insert(r1C)
+            quadrant = g1.dup()
             for angle in [90, 180, 270]:
-                temp = g1.dup()
+                temp = quadrant.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else pya.Trans.R270)))
                 g1.insert(temp)
             self.cell.shapes(lyr1).insert(g1)
             
             r2A = pya.Box(snap(-1000.0/dbu), snap(-1000.0/dbu), snap(1000.0/dbu), snap(1000.0/dbu))
             r2B = pya.Region(pya.Box(snap(22.0/dbu), snap(22.0/dbu), snap(140.0/dbu), snap(140.0/dbu)))
+            quadrant = r2B.dup()
             for angle in [90, 180, 270]:
-                temp = r2B.dup()
+                temp = quadrant.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else pya.Trans.R270)))
                 r2B.insert(temp)
             cross2 = create_cross_2(300.0, 20.0, 200.0, 20.0)
@@ -285,8 +287,9 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             
             g3 = create_cross_2(300.0, 20.0, 200.0, 20.0)
             r3 = pya.Region(pya.Box(snap(22.0/dbu), snap(22.0/dbu), snap(140.0/dbu), snap(140.0/dbu)))
+            quadrant = r3.dup()
             for angle in [90, 180, 270]:
-                temp = r3.dup()
+                temp = quadrant.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else pya.Trans.R270)))
                 r3.insert(temp)
             g3.insert(r3)
@@ -1110,7 +1113,7 @@ def draw_torus_arc(dbu, r_center, width, start_deg, end_deg, num_sides):
         
     return pya.Polygon(pts)
 
-def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance):
+def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance, mirrored=False):
     dbu = layout.dbu
     region = pya.Region()
     anchor_region = pya.Region()
@@ -1119,18 +1122,12 @@ def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, num
     totalLengthUpper = (2 * numElements - 1) * wc + 2 * (numElements - 1) * gap
     totalLengthLower = 2 * (numElements - 1) * wc + 2 * (numElements - 1) * gap
     
-    # 1. Lower horizontal spine (at angle 0)
-    x_start = snap(r2 / dbu)
-    x_end = snap((r1 + totalLengthLower - gap) / dbu)
-    y_half = snap((w2 / 2.0) / dbu)
-    region.insert(pya.Box(x_start, -y_half, x_end, y_half))
-    
-    # 2. Upper arm (at angle thetaALL)
+    # 1. Upper arm (at angle thetaALL)
     theta_rad = math.radians(thetaALL)
     upper_arm = make_rotated_rect(dbu, r1, r1 + totalLengthUpper, theta_rad, w1)
     region.insert(upper_arm)
     
-    # 3. Stator fingers (attached to upper arm)
+    # 2. Stator fingers (attached to upper arm)
     start_deg_stator = thetaALL - thetaPrime - thetaOverlap
     end_deg_stator = thetaALL
     for i in range(numElements):
@@ -1138,7 +1135,7 @@ def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, num
         finger_poly = draw_torus_arc(dbu, r_finger, wc, start_deg_stator, end_deg_stator, numSides)
         region.insert(finger_poly)
         
-    # 4. Rotor fingers (attached to lower spine)
+    # 3. Rotor fingers (attached to lower spine)
     start_deg_rotor = 0.0
     end_deg_rotor = thetaPrime + thetaOverlap
     for i in range(numElements - 1):
@@ -1146,32 +1143,32 @@ def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, num
         finger_poly = draw_torus_arc(dbu, r_finger, wc, start_deg_rotor, end_deg_rotor, numSides)
         region.insert(finger_poly)
         
-    # 5. Upper arm anchor
+    # 4. Upper arm anchor
     anchor_width = w1 - 2.0 * anchorDistance
     if anchor_width > 0:
         anchor_poly = make_rotated_rect(dbu, r1 + anchorDistance, r1 + totalLengthUpper - anchorDistance, theta_rad, anchor_width)
         anchor_region.insert(anchor_poly)
         
+    # 5. Mirror across the x-axis
+    if mirrored:
+        mirror_trans = pya.Trans(pya.Trans.M0)
+        region.insert(region.dup().transform(mirror_trans))
+        anchor_region.insert(anchor_region.dup().transform(mirror_trans))
+        
+    # 6. Lower horizontal spine (at angle 0). It lies on the mirror axis, so it is
+    # added after mirroring to avoid a duplicate
+    x_start = snap(r2 / dbu)
+    x_end = snap((r1 + totalLengthLower - gap) / dbu)
+    y_half = snap((w2 / 2.0) / dbu)
+    region.insert(pya.Box(x_start, -y_half, x_end, y_half))
+    
     return region, anchor_region
 
 def draw_radial_comb_v2_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance):
-    # Base V1 shapes
-    region, anchor_region = draw_radial_comb_v1_shapes(
-        layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance
+    # V1 shapes mirrored across the x-axis
+    return draw_radial_comb_v1_shapes(
+        layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance, mirrored=True
     )
-    
-    # Mirror across x-axis
-    mirror_trans = pya.Trans(pya.Trans.M0)
-    
-    region_mirrored = region.dup()
-    region_mirrored.transform(mirror_trans)
-    region.insert(region_mirrored)
-    
-    anchor_mirrored = anchor_region.dup()
-    anchor_mirrored.transform(mirror_trans)
-    anchor_region.insert(anchor_mirrored)
-    
-    return region, anchor_region
 
 def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCenterHub, widthRing, radiusRing, numSides, numElements, anchorDistance):
     dbu = layout.dbu

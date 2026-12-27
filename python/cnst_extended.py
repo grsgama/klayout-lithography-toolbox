@@ -810,7 +810,7 @@ def draw_comb_radial(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, the
     totalLengthUpper = (2 * numElements - 1) * wc + 2 * (numElements - 1) * gap
     totalLengthLower = 2 * (numElements - 1) * wc + 2 * (numElements - 1) * gap
     
-    r_base = pya.Region(pya.Box(snap(r2/dbu), snap(-w2/2.0/dbu), snap((r2 + (r1 - r2) + totalLengthLower - gap)/dbu), snap(w2/2.0/dbu)))
+    r_base = pya.Region()
     
     pts = [
         pya.Point(snap((r1 * math.cos(math.radians(thetaALL)))/dbu), snap((r1 * math.sin(math.radians(thetaALL)))/dbu)),
@@ -843,6 +843,9 @@ def draw_comb_radial(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, the
         r_fingers.insert(r_fingers_m)
         r_anchor.insert(r_anchor_m)
         
+    # The spine lies on the mirror axis: added after mirroring to avoid a duplicate
+    r_base.insert(pya.Box(snap(r2/dbu), snap(-w2/2.0/dbu), snap((r2 + (r1 - r2) + totalLengthLower - gap)/dbu), snap(w2/2.0/dbu)))
+    
     return r_base, r_fingers, r_anchor
 
 # 23. Folded Springs

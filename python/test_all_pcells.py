@@ -3,6 +3,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import traceback
+from collections import Counter
 
 # Import register_library to register libraries
 import register_library
@@ -12,7 +13,8 @@ top = layout.create_cell("top")
 
 
 def check_cell(cell):
-    """Raises RuntimeError if the PCell reported an error or produced no geometry."""
+    """Raises RuntimeError if the PCell reported an error, or if it produced no
+    geometry or identical shapes on top of each other (double exposure)."""
     if cell is None:
         raise RuntimeError("create_cell returned None")
 
@@ -30,6 +32,13 @@ def check_cell(cell):
     # layer_indexes() does not include the error and guiding shape layers
     if all(pya.Region(cell.begin_shapes_rec(li)).area() == 0 for li in layout.layer_indexes()):
         raise RuntimeError("PCell produced no geometry")
+
+    for li in layout.layer_indexes():
+        region = pya.Region(cell.begin_shapes_rec(li))
+        region.merged_semantics = False
+        repeated = sum(n - 1 for n in Counter(str(p) for p in region.each()).values())
+        if repeated:
+            raise RuntimeError(f"{repeated} duplicate shape(s) on layer {layout.get_info(li)}")
 
 
 libs = ["NIST_LithoToolbox", "NIST_MEMS_NEMS"]
