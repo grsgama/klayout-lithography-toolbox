@@ -77,11 +77,11 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
 
 ## A fazer
 
-- [ ] Antes de juntar o PR #1: criar a tag `v0.0.1` no commit `08af84e` (a `main` antes das correções). Aprovada pelo
-      dono, mas a sessão do Claude não pôde enviar a tag (erro 403); criar pelo GitHub ou por um clone local
 - [ ] Revisar e juntar o pull request de `claude/wizardly-meitner-kn2bok` para a `main`
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`
 - [ ] Comparar a geometria com o original em Java
+- [ ] Opcional: tag `v0.0.1` no commit `08af84e`, a versão anterior às correções do PR #1. Sem a tag, ela continua
+      acessível com `git checkout 08af84e`. A sessão do Claude não consegue enviar tags (erro 403)
 - [ ] Fluxo git: criar `develop`, tag/release (nenhuma existe) e usar Conventional Commits
