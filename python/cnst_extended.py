@@ -552,19 +552,33 @@ def find_array_target(layout, lib_name, cell_name, layer_info, cell_params):
     return target
 
 # 14. Draw Text PCell helper
-def draw_text(layout, cell, layer_info, text_str, x, y, size):
-    """Places a text label. A failure is reported on the layout's error layer and in
-    the log, so that the rest of the PCell geometry is still produced."""
+def text_region(layout, layer_info, text_str, size):
+    # create_cell returns None if the library or the PCell does not exist
+    text_cell = layout.create_cell("TEXT", "Basic", {"text": text_str, "layer": layer_info, "mag": size})
+    if text_cell is None:
+        raise RuntimeError("PCell 'TEXT' not found in library 'Basic'")
+    return pya.Region(text_cell.begin_shapes_rec(layout.layer(layer_info))).merged()
+
+def draw_text(layout, cell, layer_info, text_str, x, y, size, max_width=None, cut_from=None):
+    """Places a text label.
+
+    With max_width (um), a label that is wider is reduced to fit. With cut_from, the label
+    is cut out of that region, to be visible on a filled area, instead of being drawn.
+    A failure is reported on the layout's error layer and in the log, so that the rest of
+    the PCell geometry is still produced.
+    """
     dbu = layout.dbu
     try:
-        # create_cell returns None if the library or the PCell does not exist
-        text_cell = layout.create_cell("TEXT", "Basic", {"text": text_str, "layer": layer_info, "mag": size})
-        if text_cell is None:
-            raise RuntimeError("PCell 'TEXT' not found in library 'Basic'")
+        glyphs = text_region(layout, layer_info, text_str, size)
+        width = glyphs.bbox().right * dbu
+        if max_width is not None and width > max_width:
+            glyphs = text_region(layout, layer_info, text_str, size * max_width / width)
         # Copied as shapes, and not as an instance, so that MergedPCell can merge it
-        layer_idx = layout.layer(layer_info)
-        glyphs = pya.Region(text_cell.begin_shapes_rec(layer_idx))
-        cell.shapes(layer_idx).insert(glyphs.moved(snap(x/dbu), snap(y/dbu)))
+        glyphs.move(snap(x/dbu), snap(y/dbu))
+        if cut_from is not None:
+            cut_from -= glyphs
+        else:
+            cell.shapes(layout.layer(layer_info)).insert(glyphs)
     except Exception as e:
         msg = f"Could not create text label '{text_str}': {e}"
         pya.Logger.error(msg)

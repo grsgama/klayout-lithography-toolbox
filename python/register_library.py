@@ -364,7 +364,7 @@ class AlignmentMarkPCell(ex.MergedPCell):
             vern2R = create_verniers(4.0, 4.0 + self.vern_reso, 180.0, 0.0, -L1-90.0)
             boxL2 -= vern2L
             boxL2 -= vern2R
-            ex.draw_text(self.layout, self.cell, self.layer2, f"{self.layer2.layer}", -L2/2.0, 140.0, 40.0)
+            ex.draw_text(self.layout, self.cell, self.layer2, f"{self.layer2.layer}", -L2/2.0, 140.0, 40.0, cut_from=boxL2)
             
             self.cell.shapes(lyr1).insert(boxL1)
             self.cell.shapes(lyr2).insert(boxL2)

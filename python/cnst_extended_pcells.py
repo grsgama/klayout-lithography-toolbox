@@ -433,8 +433,10 @@ class ResolutionTestPatternPCell(ex.MergedPCell):
                 for i in range(self.num_lines):
                     region.insert(pya.Box(snap((curr_x + 2 * i * w)/dbu), 0, snap((curr_x + (2 * i + 1) * w)/dbu), snap(self.height/dbu)))
                     region.insert(pya.Box(snap((curr_x + (2 * i + 1) * w)/dbu), snap(self.height/dbu), snap((curr_x + (2 * i + 2) * w)/dbu), snap((2 * self.height)/dbu)))
-                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 2.5 * self.height, 2.0 * self.height)
-                curr_x += 2.0 * self.num_lines * w + self.space
+                pitch = 2.0 * self.num_lines * w + self.space
+                # 30% of the pitch is left as a gap, to tell the labels apart
+                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 2.5 * self.height, 2.0 * self.height, max_width=0.7 * pitch)
+                curr_x += pitch
                 w += self.delta_w
                 
         elif self.style == "LSA":
@@ -452,8 +454,10 @@ class ResolutionTestPatternPCell(ex.MergedPCell):
                         h -= 2.0 * w
                     else:
                         break
-                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 1.5 * self.height, self.height)
-                curr_x += self.height + self.space
+                pitch = self.height + self.space
+                # 30% of the pitch is left as a gap, to tell the labels apart
+                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 1.5 * self.height, self.height, max_width=0.7 * pitch)
+                curr_x += pitch
                 w += self.delta_w
                 
         elif self.style in ["Star", "PiStar"]:

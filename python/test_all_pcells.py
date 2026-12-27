@@ -190,6 +190,30 @@ else:
     print(f"FAILED: {n_shapes} shapes")
     failed += 1
 
+print("Labels are visible and apart from each other ... ", end="")
+problems = []
+# Label of layer 2, cut out of the filled area at (-51, 140) um
+cell = layout.create_cell("alignVernLb1", "NIST_LithoToolbox", {"layer2": pya.LayerInfo(2, 0)})
+window = pya.Region(pya.DBox(-51.0, 140.0, -27.0, 168.0).to_itype(layout.dbu))
+if (window - pya.Region(cell.begin_shapes_rec(layout.layer(2, 0)))).is_empty():
+    problems.append("alignVernLb1: label of layer 2 is not visible")
+# One pattern at a time, to measure its label: it must leave a gap to the next one
+for style, w in [(style, w) for style in ("LSA", "RSA") for w in (0.1, 0.4, 0.9)]:
+    cell = layout.create_cell("resoPatternLSA", "NIST_LithoToolbox",
+                              {"style": style, "start_w": w, "end_w": w, "layer": pya.LayerInfo(1, 0)})
+    # Default height of 20 um, 5 lines and space of 2 um
+    y, pitch = (30.0, 22.0) if style == "LSA" else (50.0, 10.0 * w + 2.0)
+    label = pya.Region(cell.begin_shapes_rec(layout.layer(1, 0))) & pya.Region(pya.DBox(0.0, y, 1000.0, 1000.0).to_itype(layout.dbu))
+    right = label.bbox().right * layout.dbu
+    if label.is_empty() or right > 0.71 * pitch:
+        problems.append(f"resoPatternLSA {style}: label of {w} um is {right:.2f} um wide, but the pitch is {pitch:g} um")
+if not problems:
+    print("PASSED")
+    passed += 1
+else:
+    print("FAILED: " + "; ".join(problems))
+    failed += 1
+
 print(f"\nVerification finished: {passed} passed, {failed} failed.")
 if failed > 0:
     sys.exit(1)
