@@ -138,6 +138,18 @@ else:
     print(f"FAILED: {cell.child_instances()} copies instead of 48")
     failed += 1
 
+print("Polar_Array has a single copy at the center ... ", end="")
+cell = layout.create_cell("Polar_Array", "NIST_LithoToolbox", {
+    "cell_name": "L_Shape", "radius_start": 0.0, "radius_end": 50.0, "radius_inc": 50.0, "angle_start": 30.0, "angle_end": 390.0})
+center = [i.dcplx_trans.angle for i in cell.each_inst() if i.trans.disp == pya.Vector(0, 0)]
+# One copy at the start angle, and the 12 copies of the second radius
+if len(center) == 1 and abs(center[0] - 30.0) < 1e-6 and cell.child_instances() == 1 + 12:
+    print("PASSED")
+    passed += 1
+else:
+    print(f"FAILED: angles at the center {center}, {cell.child_instances()} copies in total")
+    failed += 1
+
 print("directionalCoupler4 trench between the waveguides is continuous ... ", end="")
 cell = layout.create_cell("directionalCoupler4", "NIST_LithoToolbox", {"layer": pya.LayerInfo(1, 0)})
 trench = pya.Region(cell.begin_shapes_rec(layout.layer(1, 0)))

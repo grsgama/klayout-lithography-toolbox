@@ -54,7 +54,8 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
 - [x] Os três arrays repetem uma PCell/célula de biblioteca (`lib_name` + `cell_name`, resolvidos por
       `find_array_target()`) e dão erro se ela não existir. Nome vazio ou `target_cell` (padrão antigo)
       desenha a forma simples. `test_all_pcells.py` cobre isso (as linhas `ERROR` de `missing` são esperadas).
-- [x] `Polar_Array` não repete cópias coincidentes (0° e 360°, voltas múltiplas, raio zero)
+- [x] `Polar_Array` não repete cópias coincidentes (0° e 360°, voltas múltiplas) e, no centro (raio zero), coloca uma só
+      cópia, no ângulo inicial, mesmo com rotação
 - [x] Arrays aceitam `cell_params` (`nome=valor; nome=valor`), validado por `parse_pcell_params()`
 - [x] Fenda do `Polar_Array`: não é defeito, são duas formas distintas que ficaram a 1 nm naquela dimensão
 - [x] `directionalCoupler4`: curva em S desenhada pelas normais exatas da Bézier, sem a ponte de 2-4 nm entre os

@@ -191,7 +191,10 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
                 y = r * math.sin(ang_rad)
                 
                 rotation = round(ang_deg % 360.0, 6) % 360.0 if target and self.rotate_instance else 0.0
-                key = (snap(x/dbu), snap(y/dbu), rotation)
+                position = (snap(x/dbu), snap(y/dbu))
+                # At the center only one copy is placed, at the start angle: rotated copies
+                # would pile up there and multiply the exposure
+                key = position if position == (0, 0) else position + (rotation,)
                 if key in placed:
                     continue
                 placed.add(key)
