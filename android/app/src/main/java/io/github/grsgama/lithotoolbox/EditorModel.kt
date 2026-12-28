@@ -96,7 +96,7 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-            fileName = preferences.getString("name", null) ?: fileName
+            if (session.exists()) fileName = preferences.getString("name", null) ?: fileName
             catalog = parseCatalog(onPython { it.catalog() })
             ready = true
             draw()

@@ -66,8 +66,13 @@ eventos de mouse e refaz as ações que o KLayout só tem em janelas do Qt (apag
 - [x] `editor.py` testado no Linux (`android/python/test_editor.py`): desenho, seleção, booleanas, propriedades,
       células, camadas, arquivos e as 166 PCells inseridas por toque
 - [x] Tela em Kotlin (menus, ferramentas, células, camadas, propriedades, PCells com prévia): compila
-- [ ] Motor com `laybasic`, `layview`, `edt`, `ant` e `img` compilado para x86_64 e arm64-v8a
-- [ ] Testar o editor no emulador e montar o APK 0.2
+- [x] Motor com `laybasic`, `layview`, `edt`, `ant` e `img` compilado para x86_64: testes do editor e 200 da
+      biblioteca aprovados dentro do Android
+- [x] Editor testado no emulador (tablet 1280x800): desenho, PCell com prévia, propriedades, união, salvar e abrir
+      GDS (o arquivo abre no Linux com as PCells editáveis), zoom com dois dedos, recuperação ao reabrir, português
+- [ ] Motor arm64-v8a com a parte de edição, testes com `qemu` e APK 0.2.0 para o tablet do usuário
+- [ ] Não testado na tela: caminho, texto, parcial, girar, arredondar, células, compartilhar (só pelo `test_editor.py`,
+      exceto compartilhar)
 - [ ] Fora do escopo por enquanto: abrir DXF/CIF, DRC/LVS, scripts, visão 3D
 
 ### Como montar o APK
