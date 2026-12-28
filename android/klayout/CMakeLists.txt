@@ -37,6 +37,8 @@ foreach(dir tl/tl gsi/gsi db/db lib/lib pya/pya
   list(APPEND sources ${files})
 endforeach()
 list(FILTER sources EXCLUDE REGEX "/tlWebDAV\\.cc$")  # needs curl
+# Its header defines a variable that would exist twice in a single library: skips the header here
+set_source_files_properties(${KLAYOUT_SRC}/src/lib/lib/libForceLink.cc PROPERTIES COMPILE_DEFINITIONS HDR_libForceLink)
 
 add_library(tlcore MODULE ${sources})
 set_target_properties(tlcore PROPERTIES PREFIX "")

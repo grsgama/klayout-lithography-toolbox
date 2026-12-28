@@ -127,7 +127,9 @@ check(json.loads(app_bridge.render(L, "Ring_Disk", '{"layer": "7/3"}')[0])["laye
 check(app_bridge.render(L, "Ring_Disk", '{"r_outer": "3,5", "r_inner": "2"}') ==
       app_bridge.render(L, "Ring_Disk", '{"r_outer": "3.5", "r_inner": "2"}'), "decimal comma is not accepted")
 bad = '{"grating_period": "5"}'
-check(json.loads(app_bridge.render(L, "Grating_Coupler", bad)[0])["errors"], "PCell errors are not reported")
+errors = json.loads(app_bridge.render(L, "Grating_Coupler", bad)[0])["errors"]
+check(len(errors) == 1 and errors[0].startswith("Incompatible Design Wavelength") and errors[0].endswith("1.0992 um."),
+      f"PCell errors are not reported clearly: {errors}")
 check(raises(app_bridge.export, L, "Grating_Coupler", bad, "unused.gds"), "a PCell with an error is exported")
 
 print(f"{len(items)} PCells, {len(failures)} failures; slowest {slowest[1]} ({slowest[0]:.2f} s), "

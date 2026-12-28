@@ -6,6 +6,7 @@ KLayout on Linux (register_library and cnst_extended*). This file only depends o
 """
 import array
 import json
+import re
 
 import pya
 import register_library  # noqa: F401 - registers the libraries
@@ -86,6 +87,12 @@ def _convert(p, text):
     return str(text)
 
 
+def _readable(error):
+    """Removes the exception name and the traceback that KLayout adds to a message."""
+    error = re.sub(r" in PCellDeclaration\.\w+(\n.*)?$", "", error, flags=re.DOTALL)
+    return re.sub(r"^\w*(Error|Exception): ", "", error)
+
+
 def _build(library, name, values_json):
     """Layout with the PCell, and the list of errors that the PCell reported."""
     declared = {p.name: p for p in _declaration(library, name).get_parameters()}
@@ -104,7 +111,7 @@ def _build(library, name, values_json):
     errors = []
     it = cell.begin_shapes_rec(layout.error_layer())
     while not it.at_end():
-        errors.append(it.shape().text_string if it.shape().is_text() else str(it.shape()))
+        errors.append(_readable(it.shape().text_string) if it.shape().is_text() else str(it.shape()))
         it.next()
     return layout, cell, errors
 
