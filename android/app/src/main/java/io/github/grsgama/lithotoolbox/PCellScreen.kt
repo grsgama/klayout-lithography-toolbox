@@ -3,6 +3,7 @@ package io.github.grsgama.lithotoolbox
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -10,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,10 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,14 +33,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,8 +62,10 @@ fun PCellScreen(model: AppViewModel) {
     var ruler by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         TopBar(model)
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (maxWidth > maxHeight) {
+        // Not from the size of this area: it changes when the keyboard opens, and moving the
+        // fields to another place would take their focus and close the keyboard again
+        Box(Modifier.fillMaxSize()) {
+            if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
                 Row {
                     Viewer(model, ruler, { ruler = it }, Modifier.weight(3f).fillMaxHeight())
                     Parameters(model, Modifier.weight(2f).fillMaxHeight())
@@ -159,9 +164,15 @@ private fun Viewer(model: AppViewModel, ruler: Boolean, onRuler: (Boolean) -> Un
 
 @Composable
 private fun Parameters(model: AppViewModel, modifier: Modifier) {
-    LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(model.params, key = { it.name }) { param ->
-            ParameterField(param, model.values[param.name] ?: param.default) { model.change(param.name, it) }
+    // Not a LazyColumn, which would drop the field being edited when it is scrolled away
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        model.params.forEach { param ->
+            key(param.name) {
+                ParameterField(param, model.values[param.name] ?: param.default) { model.change(param.name, it) }
+            }
         }
     }
 }
@@ -188,17 +199,19 @@ private fun ParameterField(param: Param, value: String, onChange: (String) -> Un
             Text(label, Modifier.weight(1f))
             Switch(value.toBoolean(), { onChange(it.toString()) }, enabled = !param.readonly)
         }
-        else -> OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
-            label = { Text(label) },
-            singleLine = true,
-            enabled = !param.readonly,
-            // The numeric keyboard of some devices has no minus sign or slash
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (param.type == ParamType.STRING) KeyboardType.Text else KeyboardType.Phone,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        else -> Column {
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                enabled = !param.readonly,
+                // The numeric keyboard of some devices has no minus sign or slash
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (param.type == ParamType.STRING) KeyboardType.Text else KeyboardType.Phone,
+                ),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            )
+        }
     }
 }
