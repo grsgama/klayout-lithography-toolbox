@@ -42,7 +42,7 @@ private val COLORS = listOf(
 // Position in KLayout's list of patterns: solid, none, and five of the usual ones
 private val PATTERNS = listOf(
     0 to R.string.pattern_solid, 1 to R.string.pattern_none, 2 to R.string.pattern_dotted,
-    5 to R.string.pattern_left, 9 to R.string.pattern_right, 12 to R.string.pattern_cross,
+    9 to R.string.pattern_left, 5 to R.string.pattern_right, 12 to R.string.pattern_cross,
 )
 
 @Composable

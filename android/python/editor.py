@@ -151,7 +151,6 @@ class Editor:
         """Layers and cells are only included if they are not the same as in the last call."""
         view = self.view
         undo, redo = self.manager.has_undo(), self.manager.has_redo()
-        box = view.box()
         result = {
             "mode": self.mode,
             "undo": self.manager.transaction_for_undo() if undo else None,
@@ -166,7 +165,6 @@ class Editor:
             "background": view.get_config("background-color"),
             "pcell": self.pcell[1] if self.pcell else None,
             "position": self._position(),
-            "scale": self.size[0] / box.width() if box.width() else 1,
         }
         for name, value in (("layers", self._layers()), ("cells", self._cells())):
             if self.sent.get(name) != value:
@@ -190,7 +188,6 @@ class Editor:
             result.append({
                 "source": node.source.split("@")[0], "visible": node.visible,
                 "current": not current.is_null() and current == it,
-                "color": node.eff_fill_color(True) & 0xFFFFFF,
                 "icon": base64.b64encode(icon).decode(),
             })
         return result
@@ -276,6 +273,9 @@ class Editor:
         finally:
             if edits:
                 self._update_layers()
+            # The cursor of the tool would stay where the finger was
+            busy = bool(self.points or self.drag)
+            self.view.set_config("tracking-cursor-enabled", "true" if busy else "false")
 
     def _update_layers(self):
         """Shows the layers that an edit has added to the layout."""

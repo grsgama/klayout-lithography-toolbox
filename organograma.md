@@ -89,7 +89,7 @@ Com o KLayout: `klayout -b -r python/test_all_pcells.py`
 
 Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
 
-Ponte do app Android: `python android/python/test_app_bridge.py`
+Editor do app Android: `python android/python/test_editor.py`
 
 ## Feito
 
