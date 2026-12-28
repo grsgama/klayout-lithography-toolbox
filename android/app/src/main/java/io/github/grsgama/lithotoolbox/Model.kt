@@ -1,10 +1,7 @@
 package io.github.grsgama.lithotoolbox
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.floor
-import kotlin.math.log10
-import kotlin.math.pow
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class PCell(val library: String, val name: String)
 
@@ -22,102 +19,111 @@ data class Param(
     val choices: List<Pair<String, String>>,
 )
 
-data class LayerInfo(val layer: Int, val datatype: Int, val polygons: Int, val start: Int, val count: Int)
+/** [icon]: ARGB pixels, as KLayout draws the layer in its list. */
+class Layer(val source: String, val visible: Boolean, val current: Boolean, val icon: ByteArray)
 
-/** Limits in database units. */
-data class Box(val left: Double, val bottom: Double, val right: Double, val top: Double) {
-    val width get() = right - left
-    val height get() = top - bottom
-    val centerX get() = (left + right) / 2
-    val centerY get() = (bottom + top) / 2
-}
+data class Cell(val index: Int, val name: String, val fromLibrary: Boolean, val children: List<Int>)
 
-data class Drawing(
-    val dbu: Double,
-    val errors: List<String>,
-    val layers: List<LayerInfo>,
-    val box: Box?,
-    val data: IntArray,
+data class Cells(val current: Int, val top: List<Int>, val all: Map<Int, Cell>)
+
+/** What editor.py says after each action. Layers and cells are null if they have not changed. */
+data class EditorState(
+    val mode: String = "select",
+    val undo: String? = null,
+    val redo: String? = null,
+    val changed: Boolean = false,
+    val changes: Int = 0,
+    val selected: Int = 0,
+    val drawing: Boolean = false,
+    val clipboard: Boolean = false,
+    val grid: String = "",
+    val angle: String = "any",
+    val background: String = "",
+    val pcell: String? = null,
+    val position: String = "",
+    val layers: List<Layer>? = null,
+    val cells: Cells? = null,
 )
 
-/** The geometry of app_bridge.render: little-endian int32. */
-fun decodeInts(bytes: ByteArray): IntArray {
-    val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()
-    return IntArray(buffer.remaining()).also { buffer.get(it) }
+fun parseState(text: String, decode: (String) -> ByteArray): EditorState {
+    val json = JSONObject(text)
+    fun optional(name: String) = if (json.isNull(name)) null else json.getString(name)
+    return EditorState(
+        mode = json.getString("mode"),
+        undo = optional("undo"),
+        redo = optional("redo"),
+        changed = json.getBoolean("changed"),
+        changes = json.getInt("changes"),
+        selected = json.getInt("selected"),
+        drawing = json.getBoolean("drawing"),
+        clipboard = json.getBoolean("clipboard"),
+        grid = json.getString("grid"),
+        angle = json.getString("angle"),
+        background = json.getString("background"),
+        pcell = optional("pcell"),
+        position = json.getString("position"),
+        layers = json.optJSONArray("layers")?.objects()?.map {
+            Layer(it.getString("source"), it.getBoolean("visible"), it.getBoolean("current"), decode(it.getString("icon")))
+        },
+        cells = json.optJSONObject("cells")?.let { cells ->
+            Cells(
+                cells.getInt("current"),
+                cells.getJSONArray("top").ints(),
+                cells.getJSONArray("all").objects().map {
+                    Cell(it.getInt("index"), it.getString("name"), it.getBoolean("library"), it.getJSONArray("children").ints())
+                }.associateBy { it.index },
+            )
+        },
+    )
 }
 
-/** Calls [contour] with the position of the first x and the number of points of each contour. */
-inline fun forEachContour(data: IntArray, layer: LayerInfo, contour: (start: Int, points: Int) -> Unit) {
-    var i = layer.start
-    repeat(layer.polygons) {
-        val contours = data[i++]
-        repeat(contours) {
-            val points = data[i++]
-            contour(i, points)
-            i += 2 * points
-        }
-    }
-    check(i == layer.start + layer.count) { "Geometry of layer ${layer.layer}/${layer.datatype} is damaged" }
+fun parseParams(text: String): List<Param> = JSONArray(text).objects().map { p ->
+    val choices = p.getJSONArray("choices")
+    Param(
+        name = p.getString("name"),
+        description = p.getString("description"),
+        type = ParamType.valueOf(p.getString("type").uppercase()),
+        unit = p.getString("unit"),
+        readonly = p.getBoolean("readonly"),
+        default = p.get("default").toString(),
+        choices = (0 until choices.length()).map {
+            val choice = choices.getJSONArray(it)
+            choice.getString(0) to choice.get(1).toString()
+        },
+    )
 }
 
-/** The vertex closest to x, y in the visible layers, if there is one within [radius]. */
-fun nearestVertex(drawing: Drawing, hidden: List<Pair<Int, Int>>, x: Double, y: Double, radius: Double): Pair<Int, Int>? {
-    var best = radius * radius
-    var found: Pair<Int, Int>? = null
-    for (layer in drawing.layers) {
-        if ((layer.layer to layer.datatype) in hidden) continue
-        forEachContour(drawing.data, layer) { start, points ->
-            for (i in start until start + 2 * points step 2) {
-                val dx = drawing.data[i] - x
-                val dy = drawing.data[i + 1] - y
-                if (dx * dx + dy * dy <= best) {
-                    best = dx * dx + dy * dy
-                    found = drawing.data[i] to drawing.data[i + 1]
-                }
-            }
-        }
+fun parseCatalog(text: String): List<PCell> =
+    JSONArray(text).objects().map { PCell(it.getString("library"), it.getString("name")) }
+
+private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+private fun JSONArray.ints(): List<Int> = (0 until length()).map { getInt(it) }
+
+/** A cell in the tree, with its depth. [path] tells apart the places where the same cell is used. */
+data class TreeRow(val cell: Cell, val depth: Int, val path: String, val open: Boolean)
+
+/** The visible rows of the cell tree. */
+fun treeRows(cells: Cells, open: Set<String>): List<TreeRow> {
+    val rows = mutableListOf<TreeRow>()
+    fun add(index: Int, depth: Int, parent: String) {
+        val cell = cells.all[index] ?: return
+        val path = "$parent/$index"
+        rows += TreeRow(cell, depth, path, path in open)
+        if (path in open) cell.children.forEach { add(it, depth + 1, path) }
     }
-    return found
+    cells.top.forEach { add(it, 0, "") }
+    return rows
 }
 
-/** What part of the layout is on screen: [scale] in pixels per database unit, y up. */
-data class Viewport(val centerX: Double, val centerY: Double, val scale: Double) {
-    fun toLayoutX(x: Float, width: Float) = centerX + (x - width / 2) / scale
-    fun toLayoutY(y: Float, height: Float) = centerY - (y - height / 2) / scale
-    fun toScreenX(x: Double, width: Float) = ((x - centerX) * scale + width / 2).toFloat()
-    fun toScreenY(y: Double, height: Float) = ((centerY - y) * scale + height / 2).toFloat()
+/** Moves a point p of the screen to scale * p + (x, y). */
+data class Movement(val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f) {
+    /** Then moves by dx, dy and enlarges around cx, cy. */
+    fun then(zoom: Float, cx: Float, cy: Float, dx: Float, dy: Float) =
+        Movement(scale * zoom, zoom * (x - cx) + cx + dx, zoom * (y - cy) + cy + dy)
 
-    /** Drag and pinch: the layout point under the fingers stays under them. */
-    fun moved(focusX: Float, focusY: Float, panX: Float, panY: Float, zoom: Float, width: Float, height: Float): Viewport {
-        val newScale = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
-        val x = toLayoutX(focusX - panX, width)
-        val y = toLayoutY(focusY - panY, height)
-        return Viewport(x - (focusX - width / 2) / newScale, y + (focusY - height / 2) / newScale, newScale)
+    /** What is left to be done if [done], the first part of this movement, is already done. */
+    fun after(done: Movement): Movement {
+        val rest = scale / done.scale
+        return Movement(rest, x - rest * done.x, y - rest * done.y)
     }
-
-    companion object {
-        const val MIN_SCALE = 1e-6
-        const val MAX_SCALE = 100.0
-
-        fun fit(box: Box, width: Float, height: Float): Viewport {
-            val scale = minOf(width / maxOf(box.width, 1.0), height / maxOf(box.height, 1.0)) * 0.9
-            return Viewport(box.centerX, box.centerY, scale.coerceIn(MIN_SCALE, MAX_SCALE))
-        }
-    }
-}
-
-/** Largest 1, 2 or 5 times a power of ten that is not above [max]. */
-fun niceLength(max: Double): Double {
-    val power = 10.0.pow(floor(log10(max)))
-    return listOf(5.0, 2.0, 1.0).map { it * power }.firstOrNull { it <= max * (1 + 1e-9) } ?: power
-}
-
-/** A length in um, as nm, um or mm. */
-fun formatLength(um: Double): String {
-    val (value, unit) = when {
-        um < 1 -> um * 1000 to "nm"
-        um < 1000 -> um to "µm"
-        else -> um / 1000 to "mm"
-    }
-    return "%.3f".format(java.util.Locale.ROOT, value).trimEnd('0').trimEnd('.') + " " + unit
 }

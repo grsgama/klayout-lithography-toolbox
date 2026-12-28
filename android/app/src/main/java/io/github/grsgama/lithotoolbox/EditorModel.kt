@@ -1,0 +1,351 @@
+package io.github.grsgama.lithotoolbox
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.util.Base64
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** The image of the layout. The number changes even if the bitmap is the same object. */
+class Frame(val bitmap: Bitmap, val number: Int)
+
+/** Pixels as in Editor.frame: width, height, then ARGB, all little-endian int32. */
+fun decodeImage(bytes: ByteArray, reuse: Bitmap? = null): Bitmap {
+    val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()
+    val width = buffer.get()
+    val height = buffer.get()
+    val pixels = IntArray(width * height).also { buffer.get(it) }
+    val bitmap = reuse?.takeIf { it.width == width && it.height == height }
+        ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+    return bitmap
+}
+
+class EditorModel(application: Application) : AndroidViewModel(application) {
+    // One thread for all Python calls: KLayout's objects must not be used in parallel
+    private val python = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private var bridge: Bridge? = null
+
+    var ready by mutableStateOf(false)
+        private set
+    var state by mutableStateOf(EditorState())
+        private set
+    var layers by mutableStateOf<List<Layer>>(emptyList())
+        private set
+    var cells by mutableStateOf<Cells?>(null)
+        private set
+    var frame by mutableStateOf<Frame?>(null)
+        private set
+    var catalog by mutableStateOf<List<PCell>>(emptyList())
+        private set
+    var error by mutableStateOf<String?>(null)
+    var message by mutableStateOf<String?>(null)
+    var busy by mutableStateOf(false)
+        private set
+
+    /** One finger moves the drawing instead of using the tool. */
+    var hand by mutableStateOf(false)
+
+    var fileName by mutableStateOf("layout.gds")
+        private set
+    private var fileUri: Uri? = null
+
+    // -- Drawing. Only one image is waiting to be made at any time.
+
+    /** The movement of the fingers that the image does not show yet. */
+    var movement by mutableStateOf(Movement())
+        private set
+
+    /** Pixels of the screen for each pixel drawn by KLayout, whose lines are one pixel wide. */
+    var pixelSize = 1f
+    private var frameWaiting = false
+    private var drag: Pair<Float, Float>? = null
+    private val bitmaps = arrayOfNulls<Bitmap>(3)
+    private var frames = 0
+    private var autosave: Job? = null
+    private var sessionChanges = -1
+    private val session = File(application.filesDir, "session.oas")
+    private val preferences = application.getSharedPreferences("session", 0)
+
+    init {
+        launchSafely {
+            onPython { bridge ->
+                if (session.exists()) {
+                    try {
+                        bridge.run("open", session.path)
+                        bridge.run("mark_changed")
+                    } catch (_: IllegalArgumentException) {
+                        // Incomplete file: starts with an empty layout
+                    }
+                }
+            }
+            fileName = preferences.getString("name", null) ?: fileName
+            catalog = parseCatalog(onPython { it.catalog() })
+            ready = true
+            draw()
+        }
+    }
+
+    fun resize(width: Int, height: Int, pixel: Float) {
+        pixelSize = pixel
+        act { it.run("resize", (width / pixel).toInt(), (height / pixel).toInt()) }
+    }
+
+    /** Runs [block] in Python, then shows the result. Actions run in the order of the calls. */
+    fun act(slow: Boolean = false, done: () -> Unit = {}, block: (Bridge) -> Unit) {
+        launchSafely {
+            if (slow) busy = true
+            try {
+                error = null
+                onPython(block)
+                done()
+            } finally {
+                busy = false
+                draw()
+            }
+        }
+    }
+
+    fun action(name: String, vararg args: Any) = act { it.run("action", name, *args) }
+
+    fun setMode(mode: String) {
+        hand = false
+        act { it.run("set_mode", mode) }
+    }
+
+    fun tap(x: Float, y: Float, add: Boolean) = act { it.run("tap", x / pixelSize, y / pixelSize, add) }
+
+    fun dragStart(x: Float, y: Float) = act { it.run("drag_start", x / pixelSize, y / pixelSize) }
+
+    fun dragMove(x: Float, y: Float) {
+        drag = x to y
+        draw()
+    }
+
+    fun dragEnd(x: Float, y: Float) {
+        drag = null
+        act { it.run("drag_end", x / pixelSize, y / pixelSize) }
+    }
+
+    fun dragAbort() {
+        drag = null
+        act { it.run("drag_abort") }
+    }
+
+    fun move(zoom: Float, cx: Float, cy: Float, dx: Float, dy: Float) {
+        movement = movement.then(zoom, cx, cy, dx, dy)
+        draw()
+    }
+
+    private fun draw() {
+        if (frameWaiting || !ready) return
+        frameWaiting = true
+        launchSafely {
+            // Read after all earlier actions: only the last position counts
+            onPython { }
+            val done = movement
+            val point = drag
+            frameWaiting = false
+            val number = frames++
+            val (bitmap, next) = onPython { bridge ->
+                if (point != null) bridge.run("drag_move", point.first / pixelSize, point.second / pixelSize)
+                if (done != Movement()) {
+                    val s = done.scale
+                    bridge.run("transform_view", done.x / pixelSize / s, done.y / pixelSize / s, s, 0, 0)
+                }
+                // Three images: the one on the screen may still be in use
+                val bitmap = decodeImage(bridge.bytes("frame"), bitmaps[number % 3])
+                bitmaps[number % 3] = bitmap
+                bitmap to parseState(bridge.text("state")) { Base64.decode(it, Base64.DEFAULT) }
+            }
+            movement = movement.after(done)
+            frame = Frame(bitmap, number)
+            show(next)
+        }
+    }
+
+    private fun show(next: EditorState) {
+        next.layers?.let { layers = it }
+        next.cells?.let { cells = it }
+        state = next.copy(layers = null, cells = null)
+        if (next.changed && next.changes != sessionChanges && autosave?.isActive != true) saveSession(3000)
+    }
+
+    // -- Files
+
+    private fun saveSession(wait: Long) {
+        autosave = launchSafely {
+            delay(wait)
+            preferences.edit().putString("name", fileName).apply()
+            val changes = state.changes
+            onPython { bridge ->
+                val temporary = File(session.path.replace(".oas", ".new.oas"))
+                bridge.run("save", temporary.path)
+                temporary.renameTo(session)
+            }
+            sessionChanges = changes
+        }
+    }
+
+    /** The app may be closed by Android at any time after this. */
+    fun onBackground() {
+        if (ready && state.changed) {
+            autosave?.cancel()
+            saveSession(0)
+        }
+    }
+
+    private fun forgetSession(name: String, uri: Uri?) {
+        autosave?.cancel()
+        fileName = name
+        fileUri = uri
+        preferences.edit().putString("name", name).apply()
+    }
+
+    fun new() = act(done = { forgetSession("layout.gds", null) }) {
+        it.run("new")
+        session.delete()
+    }
+
+    fun open(uri: Uri) {
+        launchSafely {
+            busy = true
+            error = null
+            try {
+                val name = nameOf(uri)
+                onPython { bridge ->
+                    val file = File(getApplication<Application>().cacheDir, "open.bin")
+                    try {
+                        val stream = getApplication<Application>().contentResolver.openInputStream(uri)
+                        checkNotNull(stream) { uri.toString() }.use { input -> file.outputStream().use { input.copyTo(it) } }
+                        bridge.run("open", file.path)
+                    } finally {
+                        file.delete()
+                    }
+                    session.delete()
+                }
+                forgetSession(name, uri)
+            } finally {
+                busy = false
+                draw()
+            }
+        }
+    }
+
+    private fun nameOf(uri: Uri): String =
+        getApplication<Application>().contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "layout.gds"
+
+    /** False if the app has to ask for a place first. */
+    fun save(done: String): Boolean {
+        val uri = fileUri ?: return false
+        if (extension(fileName) == null) return false
+        save(uri, fileName, done)
+        return true
+    }
+
+    fun saveAs(uri: Uri, format: String, done: String) = launchSafely {
+        val name = nameOf(uri)
+        save(uri, if (extension(name) == format) name else "$name.$format", done)
+    }
+
+    private fun save(uri: Uri, name: String, done: String) = launchSafely {
+        busy = true
+        error = null
+        try {
+            val file = write(name)
+            onPython { bridge ->
+                val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                checkNotNull(stream) { uri.toString() }.use { out -> file.inputStream().use { it.copyTo(out) } }
+                bridge.run("mark_saved")
+                session.delete()
+            }
+            forgetSession(name, uri)
+            message = done
+        } finally {
+            busy = false
+            draw()
+        }
+    }
+
+    /** Writes the layout in the cache, where other apps can only read what is shared with them. */
+    private suspend fun write(name: String): File = onPython { bridge ->
+        val folder = File(getApplication<Application>().cacheDir, "export").apply { mkdirs() }
+        File(folder, File(name).name).also { bridge.run("save", it.path) }
+    }
+
+    fun share(onReady: (File) -> Unit) {
+        launchSafely { onReady(write(if (extension(fileName) == null) "layout.gds" else fileName)) }
+    }
+
+    private fun extension(name: String) = name.substringAfterLast('.', "").lowercase().takeIf { it == "gds" || it == "oas" }
+
+    // -- Dialogs
+
+    suspend fun parameters(cell: PCell): List<Param> = parseParams(onPython { it.parameters(cell) })
+
+    suspend fun properties(): List<Param> = parseParams(onPython { it.text("properties") })
+
+    suspend fun preview(cell: PCell, values: Map<String, String>, width: Int, height: Int): Bitmap =
+        onPython { decodeImage(it.bytes("preview", cell.library, cell.name, JSONObject(values).toString(), width, height)) }
+
+    fun place(cell: PCell, values: Map<String, String>) {
+        hand = false
+        act { it.run("choose_pcell", cell.library, cell.name, JSONObject(values).toString()) }
+    }
+
+    fun placeCell(index: Int) {
+        hand = false
+        act { it.run("choose_cell", index) }
+    }
+
+    /** Throws if the values are not valid, so that the dialog can stay open. */
+    suspend fun setProperties(values: Map<String, String>) {
+        try {
+            onPython { it.run("set_properties", JSONObject(values).toString()) }
+        } finally {
+            draw()
+        }
+    }
+
+    suspend fun option(name: String): String = onPython { it.text("option", name) }
+
+    private suspend fun <T> onPython(block: (Bridge) -> T): T = withContext(python) {
+        block(bridge ?: Bridge(getApplication()).also { bridge = it })
+    }
+
+    /** Shows the message of any failure instead of closing the app. */
+    private fun launchSafely(block: suspend CoroutineScope.() -> Unit): Job = viewModelScope.launch {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: e.toString()
+        } catch (e: OutOfMemoryError) {
+            error = e.toString()
+        }
+    }
+
+    override fun onCleared() {
+        python.close()
+    }
+}

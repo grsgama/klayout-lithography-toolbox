@@ -3,7 +3,6 @@ package io.github.grsgama.lithotoolbox
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -16,22 +15,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 
 class MainActivity : ComponentActivity() {
-    private val model: AppViewModel by viewModels()
+    private val model: EditorModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             val colors = if (isSystemInDarkTheme()) {
-                darkColorScheme(primary = Color(0xFF9CCAFF))
+                darkColorScheme(primary = Color(0xFF9CCAFF), primaryContainer = Color(0xFF1F4A70))
             } else {
-                lightColorScheme(primary = Color(0xFF16527F))
+                lightColorScheme(primary = Color(0xFF16527F), primaryContainer = Color(0xFFC9E2FF))
             }
             MaterialTheme(colorScheme = colors) {
-                Surface {
-                    BackHandler(enabled = model.cell != null) { model.close() }
-                    if (model.cell == null) CatalogScreen(model) else PCellScreen(model)
-                }
+                Surface { EditorScreen(model) }
             }
             LaunchedEffect(model.message) {
                 model.message?.let {
@@ -40,5 +36,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        model.onBackground()
     }
 }

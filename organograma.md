@@ -34,8 +34,9 @@ Objetivo: app nativo com a **mesma geometria do Linux**, sem reescrever as PCell
 android/
 ├── app/                        app em Kotlin (Compose) + Chaquopy; usa os arquivos de `python/` da raiz
 ├── klayout/                    receita que compila o motor do KLayout para Android
-├── python/app_bridge.py        catálogo, parâmetros, geometria para a tela, exportação GDS/OASIS
-└── python/test_app_bridge.py   confere a ponte com o KLayout nas 166 PCells
+├── python/editor.py            o editor: traduz toques e ações para a tela do KLayout
+├── python/app_bridge.py        lista das PCells e seus parâmetros
+└── python/test_editor.py       testa o editor no Linux, com as 166 PCells
 ```
 
 - [x] Ponte em Python testada no Linux
@@ -54,7 +55,20 @@ android/
 - [ ] Chave de assinatura própria: hoje o APK usa a chave de depuração da máquina que o montou, então instalar
       uma versão montada em outra máquina exige desinstalar a anterior
 - [ ] O repositório não tem licença na raiz: decidir qual (o dono decide)
-- [ ] Possível próxima etapa: juntar várias PCells em um layout (hoje é uma por vez)
+
+#### Versão 0.2: editor de layout (pedido do usuário: "algo bem parecido com o KLayout ou LayoutEditor")
+
+A versão 0.1 funcionou no tablet do usuário. A 0.2 troca a tela de PCell única por um editor completo.
+Decisão: não imitar o KLayout, e sim **usar a própria tela dele** (`klayout.lay.LayoutView`, que compila sem Qt):
+desenho, seleção, ferramentas, réguas e desfazer são os originais. `android/python/editor.py` traduz os toques em
+eventos de mouse e refaz as ações que o KLayout só tem em janelas do Qt (apagar, girar, expandir, propriedades...).
+
+- [x] `editor.py` testado no Linux (`android/python/test_editor.py`): desenho, seleção, booleanas, propriedades,
+      células, camadas, arquivos e as 166 PCells inseridas por toque
+- [x] Tela em Kotlin (menus, ferramentas, células, camadas, propriedades, PCells com prévia): compila
+- [ ] Motor com `laybasic`, `layview`, `edt`, `ant` e `img` compilado para x86_64 e arm64-v8a
+- [ ] Testar o editor no emulador e montar o APK 0.2
+- [ ] Fora do escopo por enquanto: abrir DXF/CIF, DRC/LVS, scripts, visão 3D
 
 ### Como montar o APK
 

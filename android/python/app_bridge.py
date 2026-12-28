@@ -1,10 +1,8 @@
-"""Bridge between the Android app and the KLayout PCell libraries.
+"""The PCell libraries and their parameters, for the Android app (see editor.py).
 
-The app draws nothing by itself: geometry always comes from the same modules used by
-KLayout on Linux (register_library and cnst_extended*). This file only depends on the
-"klayout" package, so that it can be tested without Android (see test_app_bridge.py).
+The geometry comes from the same modules used by KLayout on Linux (register_library and
+cnst_extended*).
 """
-import array
 import json
 import re
 
@@ -42,8 +40,12 @@ def catalog():
 
 def parameters(library, name):
     """JSON list with the parameters to be shown for a PCell."""
+    return json.dumps(fields(_declaration(library, name)))
+
+
+def fields(declaration):
     result = []
-    for p in _declaration(library, name).get_parameters():
+    for p in declaration.get_parameters():
         if p.hidden or p.type not in _TYPES:
             continue
         default = p.default
@@ -58,7 +60,7 @@ def parameters(library, name):
             "default": default,
             "choices": [[str(d), v] for d, v in zip(p.choice_descriptions(), p.choice_values())],
         })
-    return json.dumps(result)
+    return result
 
 
 def _convert(p, text):
@@ -91,76 +93,3 @@ def _readable(error):
     """Removes the exception name and the traceback that KLayout adds to a message."""
     error = re.sub(r" in PCellDeclaration\.\w+(\n.*)?$", "", error, flags=re.DOTALL)
     return re.sub(r"^\w*(Error|Exception): ", "", error)
-
-
-def _build(library, name, values_json):
-    """Layout with the PCell, and the list of errors that the PCell reported."""
-    declared = {p.name: p for p in _declaration(library, name).get_parameters()}
-    values = {}
-    for key, text in json.loads(values_json or "{}").items():
-        if key not in declared:
-            raise ValueError(f"PCell '{name}' has no parameter '{key}'")
-        values[key] = _convert(declared[key], text)
-
-    layout = pya.Layout()
-    cell = layout.create_cell(name, library, values)
-    if cell is None:
-        raise RuntimeError(f"PCell '{name}' could not be created")
-
-    # Errors in produce_impl are not raised: KLayout writes them on the error layer
-    errors = []
-    it = cell.begin_shapes_rec(layout.error_layer())
-    while not it.at_end():
-        errors.append(_readable(it.shape().text_string) if it.shape().is_text() else str(it.shape()))
-        it.next()
-    return layout, cell, errors
-
-
-def render(library, name, values_json="{}"):
-    """Returns (JSON header, bytes) with the geometry to be drawn.
-
-    The bytes are little-endian int32, in database units. Each layer has a list of
-    polygons: number of contours, then for each contour the number of points and x, y.
-    The first contour is the hull, the others are holes. "count" is in int32 units.
-    """
-    layout, cell, errors = _build(library, name, values_json)
-    data = array.array("i")
-    layers = []
-    for li in layout.layer_indexes():
-        start, polygons = len(data), 0
-        for poly in pya.Region(cell.begin_shapes_rec(li)).each():
-            polygons += 1
-            data.append(1 + poly.holes())
-            for contour in range(1 + poly.holes()):
-                points = list(poly.each_point_hull() if contour == 0 else poly.each_point_hole(contour - 1))
-                data.append(len(points))
-                for pt in points:
-                    data.append(pt.x)
-                    data.append(pt.y)
-        if polygons:
-            info = layout.get_info(li)
-            layers.append({"layer": info.layer, "datatype": info.datatype, "polygons": polygons,
-                           "start": start, "count": len(data) - start})
-    layers.sort(key=lambda v: (v["layer"], v["datatype"]))
-    box = pya.Box()
-    for li in layout.layer_indexes():
-        box += cell.bbox(li)
-    header = {"dbu": layout.dbu, "errors": errors, "layers": layers,
-              "bbox": None if box.empty() else [box.left, box.bottom, box.right, box.top]}
-    return json.dumps(header), data.tobytes()
-
-
-def export(library, name, values_json, path):
-    """Writes a GDS or OASIS file, by the extension of the path (.gds or .oas)."""
-    layout, cell, errors = _build(library, name, values_json)
-    if errors:
-        raise RuntimeError("; ".join(errors))
-    layout.convert_cell_to_static(cell.cell_index())
-    options = pya.SaveLayoutOptions()
-    options.set_format_from_filename(path)
-    # Without this, KLayout stores the PCell parameters, which need the library to be read
-    options.write_context_info = False
-    static = [c for c in layout.top_cells() if not c.is_proxy()]
-    options.clear_cells()
-    options.add_cell(static[0].cell_index())
-    layout.write(path, options)

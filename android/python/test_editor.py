@@ -1,0 +1,329 @@
+"""Tests editor.py with the touches and actions used by the app.
+
+    python3 android/python/test_editor.py      (needs the "klayout" package)
+"""
+import json
+import os
+import pathlib
+import struct
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent.parent / "python")]
+
+import pya  # noqa: E402
+
+import app_bridge  # noqa: E402
+from editor import Editor  # noqa: E402
+
+failures = 0
+
+
+def check(name, actual, expected=True):
+    global failures
+    if actual != expected:
+        failures += 1
+        print(f"FAILED {name}: {actual!r}, expected {expected!r}")
+
+
+def raises(name, text, function, *args):
+    try:
+        function(*args)
+    except Exception as e:
+        check(name, text in str(e) and "\n" not in str(e) or str(e))
+    else:
+        check(name, "no error")
+
+
+def fresh():
+    e = Editor()
+    e.resize(1000, 1000)
+    e.view.zoom_box(pya.DBox(-50, -50, 50, 50))  # 1 pixel = 0.1 um, 500, 500 is the origin
+    return e
+
+
+def shapes(e, layer=1):
+    index = e.layout.find_layer(layer, 0)
+    return sorted(str(s) for s in e.cell.shapes(index).each()) if index is not None else []
+
+
+def drag(e, *points):
+    e.drag_start(*points[0])
+    for p in points[1:]:
+        e.drag_move(*p)
+    e.drag_end(*points[-1])
+
+
+def state(e):
+    return json.loads(e.state())
+
+
+def test_drawing():
+    e = fresh()
+    check("nothing to undo", state(e)["undo"], None)
+    e.set_mode("box")
+    drag(e, (500, 499), (550, 450), (600, 399))
+    check("box by dragging", shapes(e), ["box (0,0;10000,10000)"])
+    e.tap(300, 299)
+    check("box started", state(e)["drawing"])
+    e.tap(400, 199)
+    check("box by two touches", len(shapes(e)), 2)
+    check("box ended", state(e)["drawing"], False)
+    check("changed", state(e)["changed"])
+    e.action("undo")
+    e.action("undo")
+    check("undo", shapes(e), [])
+    e.action("redo")
+    check("redo", shapes(e), ["box (0,0;10000,10000)"])
+
+    e = fresh()
+    e.set_mode("polygon")
+    for p in ((500, 499), (600, 499), (600, 399)):
+        e.tap(*p)
+    e.finish()
+    check("polygon", shapes(e), ["polygon (0,0;10000,10000;10000,0)"])
+    e.action("undo")
+    e.set_mode("path")
+    e.set_option("path_width", "2,5")
+    e.tap(500, 499)
+    drag(e, (520, 490), (600, 499))
+    e.finish()
+    check("path", shapes(e), ["path (0,0;10000,0) w=2500 bx=0 ex=0 r=false"])
+    e.tap(100, 100)
+    e.drag_start(200, 200)
+    e.drag_abort()
+    check("points kept", state(e)["drawing"])
+    e.cancel()
+    check("cancelled path", (len(shapes(e)), state(e)["drawing"]), (1, False))
+    e.set_mode("text")
+    e.set_option("text", "Olá 1")
+    e.tap(500, 499)
+    check("text", [s.text_string for s in e.cell.shapes(0).each() if s.is_text()], ["Olá 1"])
+    e.set_mode("ruler")
+    drag(e, (500, 499), (600, 499))
+    check("ruler", [round(a.p2.x - a.p1.x, 3) for a in e.view.each_annotation()], [10])
+
+    e.set_mode("box")
+    e.set_layer_visible(0, False)
+    raises("hidden layer", "hidden", e.tap, 10, 10)
+
+
+def box(e, x0, y0, x1, y1):
+    e.set_mode("box")
+    drag(e, (500 + 10 * x0, 499 - 10 * y0), (500 + 10 * x1, 499 - 10 * y1))
+
+
+def test_selection():
+    e = fresh()
+    box(e, 0, 0, 10, 10)
+    box(e, 20, 0, 30, 10)
+    e.set_mode("select")
+    e.tap(550, 450)
+    check("select one", state(e)["selected"], 1)
+    e.tap(750, 450, True)
+    check("add to selection", state(e)["selected"], 2)
+    e.tap(100, 100)
+    check("select nothing", state(e)["selected"], 0)
+    drag(e, (450, 550), (600, 450), (850, 350))
+    check("select area", state(e)["selected"], 2)
+    drag(e, (550, 450), (560, 430), (570, 410))
+    check("move by dragging", shapes(e), ["box (2000,4000;12000,14000)", "box (22000,4000;32000,14000)"])
+    check("still selected", (state(e)["selected"], state(e)["mode"]), (2, "select"))
+    e.action("delete")
+    check("delete", shapes(e), [])
+    raises("nothing selected", "Nothing is selected", e.action, "delete")
+    e.action("undo")
+    check("undo delete", len(shapes(e)), 2)
+    e.action("undo")
+    check("undo move", shapes(e), ["box (0,0;10000,10000)", "box (20000,0;30000,10000)"])
+
+    e.action("select_all")
+    e.action("copy")
+    e.action("paste")
+    check("paste", (len(shapes(e)), state(e)["selected"]), (4, 2))
+    e.action("undo")
+    check("undo paste", len(shapes(e)), 2)
+    e.tap(550, 450)
+    e.select_layer(1)
+    e.action("to_layer")
+    check("to layer", (shapes(e), shapes(e, 2)), (["box (20000,0;30000,10000)"], ["box (0,0;10000,10000)"]))
+
+
+def test_operations():
+    def two(action, *args):
+        e = fresh()
+        box(e, 0, 0, 20, 10)
+        box(e, 10, 0, 30, 5)
+        e.set_mode("select")
+        e.action("select_all")
+        e.action(action, *args)
+        region = pya.Region(e.cell.begin_shapes_rec(e.layout.find_layer(1, 0)))
+        check(action + " selects", state(e)["selected"] > 0)
+        result = region.merged().area() / 1e6, region.count()
+        e.action("undo")
+        check(action + " undo", shapes(e), ["box (0,0;20000,10000)", "box (10000,0;30000,5000)"])
+        return result
+
+    check("union", two("union"), (250, 1))
+    check("subtract", two("subtract"), (150, 1))
+    check("intersect", two("intersect"), (50, 1))
+    check("size", two("size", "1")[0], 32 * 7 + 22 * 5)
+    check("round corners", 240 < two("round_corners", "1")[0] < 250)
+    check("flip", two("transform", "flip_x"), (250, 2))
+
+    e = fresh()
+    box(e, 0, 0, 20, 10)
+    e.set_mode("select")
+    e.tap(600, 450)
+    e.action("transform", "rotate_left")
+    check("rotate", shapes(e), ["box (5000,-5000;15000,15000)"])
+    for _ in range(3):
+        e.action("transform", "rotate_left")
+    check("four turns", shapes(e), ["box (0,0;20000,10000)"])
+    raises("invalid size", "invalid value", e.action, "size", "abc")
+    check("not changed by an error", shapes(e), ["box (0,0;20000,10000)"])
+
+
+def fields(e):
+    return {f["name"]: f["default"] for f in json.loads(e.properties())}
+
+
+def test_properties():
+    e = fresh()
+    box(e, 0, 0, 20, 10)
+    e.set_mode("select")
+    e.tap(600, 450)
+    values = fields(e)
+    check("box fields", values, {"layer": "1/0", "x": "0", "y": "0", "w": "20", "h": "10"})
+    e.set_properties(json.dumps({**values, "w": "7,5", "layer": "4/0"}))
+    check("changed box", shapes(e, 4), ["box (0,0;7500,10000)"])
+    check("same selection", fields(e)["w"], "7.5")
+    check("new layer in the list", [layer["source"] for layer in state(e)["layers"]], ["1/0", "2/0", "3/0", "4/0"])
+    raises("negative width", "positive", e.set_properties, json.dumps({**values, "w": "-1"}))
+    check("box kept", shapes(e, 4), ["box (0,0;7500,10000)"])
+
+
+def test_pcells():
+    count = 0
+    for item in json.loads(app_bridge.catalog()):
+        library, name = item["library"], item["name"]
+        direct = pya.Layout()
+        cell = direct.create_cell(name, library, {})
+        e = fresh()
+        e.choose_pcell(library, name)
+        e.tap(500, 499)
+        placed = [i for i in e.cell.each_inst()]
+        ok = len(placed) == 1 and placed[0].is_pcell()
+        for li in direct.layer_indexes():
+            other = e.layout.find_layer(direct.get_info(li))
+            one = pya.Region(cell.begin_shapes_rec(li)).merged()
+            two = (pya.Region(e.cell.begin_shapes_rec(other)).merged()
+                   if other is not None else pya.Region())
+            ok = ok and (one ^ two).is_empty()
+        check(f"{library}.{name} placed", ok)
+        count += 1
+    print(f"{count} PCells placed")
+
+    e = fresh()
+    raises("wrong PCell value", "invalid value", e.choose_pcell, "NIST_LithoToolbox", "Ring_Disk", '{"r_outer": "x"}')
+    e.choose_pcell("NIST_LithoToolbox", "Ring_Disk", '{"r_outer": "5", "r_inner": "3"}')
+    e.tap(500, 499)
+    check("PCell parameters", str(e.cell.dbbox()), "(-5,-5;5,5)")
+    e.set_mode("select")
+    e.tap(500 + 40, 499)
+    values = fields(e)
+    check("PCell fields", (values["p.r_outer"], values["p.r_inner"], values["p.layer"]), (5, 3, "1/0"))
+    values = {k: str(v) for k, v in values.items()}
+    e.set_properties(json.dumps({**values, "p.r_outer": "8", "na": "3", "ax": "20"}))
+    check("PCell changed and arrayed", str(e.cell.dbbox()), "(-8,-8;48,8)")
+    check("PCell still selected", fields(e)["p.r_outer"], 8)
+    e.action("undo")
+    check("undo PCell change", str(e.cell.dbbox()), "(-5,-5;5,5)")
+    e.set_mode("select")
+    e.tap(540, 499)
+    e.action("flatten")
+    check("flatten", (e.cell.child_instances(), len(shapes(e))), (0, 1))
+    image = e.preview("NIST_LithoToolbox", "Ring_Disk", "{}", 200, 100)
+    check("preview", (struct.unpack("<II", image[:8]), len(image), len(set(image)) > 3), ((200, 100), 80008, True))
+
+
+def test_cells_and_layers():
+    e = fresh()
+    box(e, 0, 0, 10, 10)
+    e.set_mode("select")
+    e.tap(550, 450)
+    e.action("make_cell", "PART")
+    check("make cell", (shapes(e), e.cell.child_instances()), ([], 1))
+    cells = state(e)["cells"]
+    names = {c["name"]: c["index"] for c in cells["all"]}
+    check("cells", (sorted(names), cells["top"]), (["PART", "TOP"], [names["TOP"]]))
+    check("only sent once", "cells" in state(e), False)
+    raises("same name", "already exists", e.action, "new_cell", "PART")
+    e.choose_cell(names["PART"])
+    e.tap(700, 499)
+    check("cell placed", e.cell.child_instances(), 2)
+    e.show_cell(names["PART"])
+    check("other cell", len(shapes(e)), 1)
+    raises("inside itself", "itself", e.choose_cell, names["TOP"])
+    raises("delete shown", "cannot be deleted", e.action, "delete_cell", names["PART"])
+    e.show_cell(names["TOP"])
+    e.action("delete_cell", names["PART"])
+    check("delete cell", e.cell.child_instances(), 0)
+    e.action("undo")
+    check("undo delete cell", e.cell.child_instances(), 2)
+
+    e.action("new_layer", "10/5")
+    check("new layer", "10/5" in [layer["source"] for layer in state(e)["layers"]])
+    raises("bad layer", "Layer", e.action, "new_layer", "x")
+    raises("repeated layer", "already exists", e.action, "new_layer", "10/5")
+    e.action("delete_layer", 0)
+    check("delete layer", "1/0" not in [layer["source"] for layer in state(e)["layers"]])
+    e.action("undo")
+    check("undo delete layer", [layer["source"] for layer in state(e)["layers"]][0], "1/0")
+
+
+def test_files():
+    with tempfile.TemporaryDirectory() as folder:
+        for extension in ("gds", "oas"):
+            path = os.path.join(folder, "a." + extension)
+            e = fresh()
+            box(e, 0, 0, 10, 10)
+            e.choose_pcell("NIST_LithoToolbox", "Ring_Disk")
+            e.tap(700, 499)
+            e.save(path)
+            e.mark_saved()
+            check("saved", state(e)["changed"], False)
+            bbox = str(e.cell.dbbox())
+            other = fresh()
+            other.open(path)
+            check(extension + " read", (str(other.cell.dbbox()), state(other)["undo"]), (bbox, None))
+            check(extension + " keeps the PCell", [i.is_pcell() for i in other.cell.each_inst()], [True])
+        bad = os.path.join(folder, "bad.gds")
+        pathlib.Path(bad).write_text("not a layout")
+        raises("bad file", "", other.open, bad)
+        check("layout kept", str(other.cell.dbbox()), bbox)
+        raises("unknown format", "Unknown format", other.save, os.path.join(folder, "a.xyz"))
+
+
+def test_view():
+    e = fresh()
+    before = e._micron_point(300, 200)
+    e.transform_view(0, 0, 2.0, 300, 200)
+    after = e._micron_point(300, 200)
+    check("zoom around the fingers", (after - before).abs() < 0.1)
+    check("scale", round(e.view.box().width(), 3), 50)
+    e.transform_view(100, 50, 1.0, 0, 0)
+    check("pan", (e._micron_point(400, 250) - before).abs() < 0.1)
+    e.resize(500, 800)
+    header = struct.unpack("<II", e.frame()[:8])
+    check("frame", header, (500, 800))
+    check("scale kept", round(e.view.box().width(), 3), 25)
+    e.set_mode("instance")
+
+
+for name, test in list(globals().items()):
+    if name.startswith("test_"):
+        test()
+print("Failures:", failures)
+sys.exit(1 if failures else 0)
