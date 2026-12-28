@@ -70,7 +70,8 @@ eventos de mouse e refaz as ações que o KLayout só tem em janelas do Qt (apag
       biblioteca aprovados dentro do Android
 - [x] Editor testado no emulador (tablet 1280x800): desenho, PCell com prévia, propriedades, união, salvar e abrir
       GDS (o arquivo abre no Linux com as PCells editáveis), zoom com dois dedos, recuperação ao reabrir, português
-- [ ] Motor arm64-v8a com a parte de edição, testes com `qemu` e APK 0.2.0 para o tablet do usuário
+- [x] Motor arm64-v8a: mesmos testes aprovados com `qemu`; APK 0.2.0 (46 MB) montado e enviado ao usuário
+- [ ] Resposta do usuário sobre a 0.2.0 no tablet
 - [ ] Não testado na tela: caminho, texto, parcial, girar, arredondar, células, compartilhar (só pelo `test_editor.py`,
       exceto compartilhar)
 - [ ] Fora do escopo por enquanto: abrir DXF/CIF, DRC/LVS, scripts, visão 3D
