@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Litho Toolbox</string>
+    <string name="search">Buscar PCells</string>
+    <string name="all">Todas</string>
+    <string name="loading">Carregando o KLayout…</string>
+    <string name="none_found">Nenhuma PCell encontrada</string>
+    <string name="back">Voltar</string>
+    <string name="fit">Enquadrar</string>
+    <string name="ruler">Régua</string>
+    <string name="defaults">Restaurar padrões</string>
+    <string name="save_gds">Salvar GDS</string>
+    <string name="save_oas">Salvar OASIS</string>
+    <string name="share">Compartilhar GDS</string>
+    <string name="more">Mais</string>
+    <string name="empty">Sem geometria</string>
+    <string name="saved">Arquivo salvo</string>
+    <string name="about">Sobre</string>
+    <string name="close">Fechar</string>
+    <string name="about_text">As mesmas PCells do KLayout Lithography Toolbox para Linux, desenhadas pelo motor do KLayout (0.30.14, versão reduzida).\n\nPort do CNST Nanolithography Toolbox do NIST. Não oficial: sem vínculo com o NIST ou o KLayout.\n\nO KLayout é software livre sob a GNU GPL, versão 3 ou posterior, e este app também: https://www.klayout.de\nPython para Android: Chaquopy (MIT).</string>
+</resources>

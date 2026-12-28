@@ -35,6 +35,9 @@ def regions(header, data):
                 n, i = ints[i], i + 1
                 pts = [pya.Point(ints[i + 2 * k], ints[i + 2 * k + 1]) for k in range(n)]
                 i += 2 * n
+                # The app fills with the winding rule: holes must run against the hull
+                area2 = sum(p.x * q.y - q.x * p.y for p, q in zip(pts, pts[1:] + pts[:1]))
+                check((area2 < 0) == (c == 0), f"layer {layer} has a contour in the wrong direction")
                 if c == 0:
                     poly = pya.Polygon(pts, True)
                 else:

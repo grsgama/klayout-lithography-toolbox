@@ -1,0 +1,23 @@
+--- a/src/tl/tl/tlThreads.cc
++++ b/src/tl/tl/tlThreads.cc
+@@ -329,9 +329,11 @@
+ 
+ void Thread::terminate ()
+ {
++#if !defined(__ANDROID__)   //  Android has no pthread_cancel: the thread runs to its end
+   if (isRunning () && pthread_cancel (mp_data->pthread) != 0) {
+     tl::error << tr ("Failed to terminate thread");
+   }
++#endif
+ }
+ 
+ bool Thread::wait (unsigned long time)
+@@ -352,7 +354,7 @@
+       end_time.tv_sec += 1;
+     }
+ 
+-#if defined(_WIN32) || defined(__APPLE__)
++#if defined(_WIN32) || defined(__APPLE__) || defined(__ANDROID__)
+ 
+     //  wait if the thread terminated or the timeout has expired
+     while (isRunning ()) {
