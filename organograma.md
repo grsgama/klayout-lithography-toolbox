@@ -1,7 +1,7 @@
 # Organograma do projeto
 
 > Leia este arquivo antes de começar qualquer tarefa e atualize-o ao terminar.
-> Última atualização: 2026-12-27
+> Última atualização: 2026-12-28
 
 ## Objetivo
 
@@ -26,11 +26,34 @@ grain.xml                   metadados do pacote (versão 0.0.1)
 Para adicionar uma PCell: função de desenho em `cnst_extended.py` → classe em
 `cnst_extended_pcells.py` → `register_pcell(...)` em `register_library.py`.
 
+## App para Android (branch `feature/app-android`)
+
+Objetivo: app nativo com a **mesma geometria do Linux**, sem reescrever as PCells.
+
+```
+android/
+├── python/app_bridge.py        catálogo, parâmetros, geometria para a tela, exportação GDS/OASIS
+└── python/test_app_bridge.py   confere a ponte com o KLayout nas 166 PCells
+```
+
+- [x] Ponte em Python testada no Linux
+- [x] Pesquisa do que já existe (não foi achado nenhum app com PCells, nem o KLayout empacotado para Android):
+      `dormail/gds-viewer-android` (Kotlin, MIT; referência para a tela, só visualiza), `matanco64/klayout-wasm`
+      (GPL-3; mostra que o motor do KLayout compila fora do desktop), `s910324/KLayoutOnAndroid` (KLayout completo
+      no Termux, via VNC)
+- [ ] Compilar o pacote `klayout` 0.30.14 com o NDK (arm64-v8a e x86_64), contra o Python do Chaquopy. Maior risco.
+      Precisa de `expat`; `curl` e `png` são opcionais no código. Exige acesso a `dl.google.com` (SDK/NDK)
+- [ ] Tela em Kotlin: lista com busca, parâmetros, desenho com zoom, camadas, régua, exportar e compartilhar
+- [ ] APK, e teste em aparelho real (sem `/dev/kvm` aqui, o emulador é lento ou inviável)
+- [ ] Licença: o app embute o KLayout, então precisa ser compatível com a GPL-3
+
 ## Como testar
 
 Com o KLayout: `klayout -b -r python/test_all_pcells.py`
 
 Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
+
+Ponte do app Android: `python android/python/test_app_bridge.py`
 
 ## Feito
 
