@@ -32,6 +32,8 @@ Objetivo: app nativo com a **mesma geometria do Linux**, sem reescrever as PCell
 
 ```
 android/
+├── app/                        app em Kotlin (Compose) + Chaquopy; usa os arquivos de `python/` da raiz
+├── klayout/                    receita que compila o motor do KLayout para Android
 ├── python/app_bridge.py        catálogo, parâmetros, geometria para a tela, exportação GDS/OASIS
 └── python/test_app_bridge.py   confere a ponte com o KLayout nas 166 PCells
 ```
@@ -41,11 +43,31 @@ android/
       `dormail/gds-viewer-android` (Kotlin, MIT; referência para a tela, só visualiza), `matanco64/klayout-wasm`
       (GPL-3; mostra que o motor do KLayout compila fora do desktop), `s910324/KLayoutOnAndroid` (KLayout completo
       no Termux, via VNC)
-- [ ] Compilar o pacote `klayout` 0.30.14 com o NDK (arm64-v8a e x86_64), contra o Python do Chaquopy. Maior risco.
-      Precisa de `expat`; `curl` e `png` são opcionais no código. Exige acesso a `dl.google.com` (SDK/NDK)
-- [ ] Tela em Kotlin: lista com busca, parâmetros, desenho com zoom, camadas, régua, exportar e compartilhar
-- [ ] APK, e teste em aparelho real (sem `/dev/kvm` aqui, o emulador é lento ou inviável)
-- [ ] Licença: o app embute o KLayout, então precisa ser compatível com a GPL-3
+- [x] Motor do KLayout 0.30.14 compilado para `arm64-v8a` e `x86_64` (`android/klayout/build.py`). Nas duas versões:
+      200 testes da biblioteca aprovados e 664 desenhos (166 PCells em 4 escalas) idênticos aos do Linux.
+      A ARM foi testada com `qemu`, não em celular
+- [x] Tela em Kotlin: lista com busca, parâmetros, zoom, camadas, régua que gruda nos vértices, salvar GDS/OASIS
+- [x] APK testado no emulador (Android 8, x86_64): busca, edição, erro, régua, tela deitada; GDS e OASIS salvos
+      iguais aos do Linux
+- [x] Licença: `android/LICENSE` (GPL-3, exigida pelo KLayout embutido)
+- [ ] Testar o APK ARM em **celular real** (gesto de pinça, desempenho, compartilhar, textos em português)
+- [ ] Chave de assinatura própria: hoje o APK usa a chave de depuração da máquina que o montou, então instalar
+      uma versão montada em outra máquina exige desinstalar a anterior
+- [ ] O repositório não tem licença na raiz: decidir qual (o dono decide)
+- [ ] Possível próxima etapa: juntar várias PCells em um layout (hoje é uma por vez)
+
+### Como montar o APK
+
+Precisa do Android SDK (platform 36, build-tools 36.0.0, NDK 28.2.13676358), JDK 17+, Python 3.13, CMake e Ninja.
+
+```bash
+cd android
+ANDROID_HOME=... python3 klayout/build.py --abi arm64-v8a --out klayout/wheels   # demora; só na primeira vez
+./gradlew -Pabis=arm64-v8a :app:testReleaseUnitTest :app:assembleRelease
+# app/build/outputs/apk/release/app-release.apk
+```
+
+Cuidado: uma função Python sem retorno chega ao Kotlin como `null` (ver `Bridge.run`).
 
 ## Como testar
 
