@@ -15,6 +15,7 @@ import pya
 from klayout.lay import ButtonState, LayoutView, ObjectInstPath
 
 import app_bridge
+import dxf
 
 LEFT = ButtonState.LeftButton
 SHIFT = ButtonState.ShiftKey
@@ -116,12 +117,23 @@ class Editor:
         self.view.resize(*self.size)
         self.view.zoom_box(pya.DBox(-50, -50, 50, 50))
 
-    def open(self, path):
-        # Read apart, so that a bad file does not take the place of the layout being edited
-        pya.Layout().read(path)
-        self.view.clear_annotations()
-        self.view.clear_layers()
-        self.view.load_layout(path, False)
+    def import_fields(self, path):
+        """JSON list of what has to be asked before opening a file: only DXF needs it."""
+        if not dxf.is_dxf(path):
+            return "[]"
+        choices = dxf.unit_choices(path)
+        unit = _field("unit", "Unit of the drawing", "double", dxf.unit(path))
+        return json.dumps([dict(unit, choices=choices), _field("join", "Join loose lines into polygons", "bool", False)])
+
+    def open(self, path, options_json="{}"):
+        """Any format KLayout knows, found by the content. The options are those of import_fields."""
+        with dxf.readable(path) as source:
+            options = dxf.load_options(json.loads(options_json))
+            # Read apart, so that a bad file does not take the place of the layout being edited
+            pya.Layout().read(source, options)
+            self.view.clear_annotations()
+            self.view.clear_layers()
+            self.view.load_layout(source, options, "", False)
         tops = self.layout.top_cells()
         if not tops:
             self.view.active_cellview().cell = self.layout.create_cell("TOP")
@@ -131,9 +143,9 @@ class Editor:
         self.view.zoom_fit()
 
     def save(self, path):
-        """The format is given by the extension. PCells are kept as such for KLayout."""
+        """The format is given by the extension. GDS and OASIS keep the PCells; DXF and CIF only their shapes."""
         options = pya.SaveLayoutOptions()
-        if os.path.splitext(path)[1].lower() not in (".gds", ".oas"):
+        if os.path.splitext(path)[1].lower() not in (".gds", ".oas", ".dxf", ".cif"):
             raise ValueError(f"Unknown format: {os.path.basename(path)}")
         options.set_format_from_filename(path)
         self.layout.write(path, options)

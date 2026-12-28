@@ -158,6 +158,13 @@ private fun MenuBar(
     val saveOas = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
         uri?.let { model.saveAs(it, "oas", saved) }
     }
+    val exported = stringResource(R.string.exported)
+    val exportDxf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+        uri?.let { model.export(it, "dxf", exported) }
+    }
+    val exportCif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+        uri?.let { model.export(it, "cif", exported) }
+    }
     val base = model.fileName.substringBeforeLast('.')
     fun ifSaved(action: () -> Unit) = if (state.changed) dialog(Dialog.Discard(action)) else action()
 
@@ -169,6 +176,8 @@ private fun MenuBar(
                 item(R.string.save, true) { if (!model.save(saved)) saveGds.launch("$base.gds") }
                 item(R.string.save_gds, true) { saveGds.launch("$base.gds") }
                 item(R.string.save_oas, true) { saveOas.launch("$base.oas") }
+                item(R.string.export_dxf, true) { exportDxf.launch("$base.dxf") }
+                item(R.string.export_cif, true) { exportCif.launch("$base.cif") }
                 item(R.string.share, true) { model.share { share(context, it) } }
             }
             Menu(R.string.menu_edit) { item ->
@@ -319,9 +328,9 @@ private fun StatusBar(model: EditorModel, dialog: (Dialog) -> Unit) {
             }.padding(vertical = 8.dp),
             color = MaterialTheme.colorScheme.primary, style = style,
         )
-        Text(stringResource(R.string.selected, state.selected), style = style)
+        Text(stringResource(R.string.selected_count, state.selected), style = style, maxLines = 1, softWrap = false)
         if (state.mode == "instance" && state.pcell != null) Text(stringResource(R.string.placing, state.pcell), style = style)
-        Text(state.position, style = style, maxLines = 1)
+        Text(state.position, style = style, maxLines = 1, softWrap = false)
     }
 }
 

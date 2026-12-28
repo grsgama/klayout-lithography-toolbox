@@ -71,10 +71,27 @@ eventos de mouse e refaz as ações que o KLayout só tem em janelas do Qt (apag
 - [x] Editor testado no emulador (tablet 1280x800): desenho, PCell com prévia, propriedades, união, salvar e abrir
       GDS (o arquivo abre no Linux com as PCells editáveis), zoom com dois dedos, recuperação ao reabrir, português
 - [x] Motor arm64-v8a: mesmos testes aprovados com `qemu`; APK 0.2.0 (46 MB) montado e enviado ao usuário
-- [ ] Resposta do usuário sobre a 0.2.0 no tablet
+- [x] Usuário confirmou que a 0.2.0 funciona no tablet
 - [ ] Não testado na tela: caminho, texto, parcial, girar, arredondar, células, compartilhar (só pelo `test_editor.py`,
       exceto compartilhar)
-- [ ] Fora do escopo por enquanto: abrir DXF/CIF, DRC/LVS, scripts, visão 3D
+- [ ] Fora do escopo por enquanto: DRC/LVS, scripts, visão 3D
+
+#### Versão 0.3: DXF e CIF (pedido do usuário)
+
+- [x] Leitores e gravadores do próprio KLayout compilados no motor (x86_64 e arm64-v8a)
+- [x] `android/python/dxf.py`: o que o KLayout deixa para o usuário. Ele ignora a unidade gravada no DXF
+      (`$INSUNITS`) e recusa arquivo sem a seção `HEADER`; o app lê a unidade, mostra o tamanho em cada uma e
+      deixa trocar
+- [x] "Unir linhas soltas em polígonos" (modo 3 do KLayout) fica desligado por padrão: ele abre buracos onde
+      polígonos se sobrepõem, e o modo automático já fecha contornos quando o arquivo só tem linhas
+- [x] DXF e CIF são **exportação**: não guardam PCells, então o layout continua marcado como não salvo
+- [x] Testes: 586 camadas (166 PCells em DXF e CIF) relidas com diferença de até 1 nm por borda; editor e 200 da
+      biblioteca aprovados no Android x86_64 e no ARM (`qemu`); abrir e exportar testados na tela do emulador
+- [x] Corrigido: em português do Brasil a barra não mostrava quantos itens estão selecionados (nome de texto igual
+      ao de uma biblioteca do Android; não usar nomes genéricos em `strings.xml`)
+- [ ] Testar com DXF e CIF **reais** de outros programas (só foram usados arquivos feitos para o teste)
+- [ ] Limites dos formatos: CIF grava camadas em maiúsculas e tira símbolos dos nomes de células; acentos em textos
+      se perdem nos dois
 
 ### Como montar o APK
 

@@ -11,6 +11,12 @@
     <string name="open">Abrir…</string>
     <string name="save">Salvar</string>
     <string name="save_gds">Salvar como GDS…</string>
+    <string name="export_dxf">Exportar como DXF (µm)…</string>
+    <string name="export_cif">Exportar como CIF…</string>
+    <string name="exported">Exportado. DXF e CIF não guardam as PCells: salve também em GDS ou OASIS</string>
+    <string name="dxf_unit">Unidade e tamanho do desenho</string>
+    <string name="dxf_join">Unir linhas soltas em polígonos</string>
+    <string name="open_file">Abrir</string>
     <string name="save_oas">Salvar como OASIS…</string>
     <string name="share">Compartilhar…</string>
     <string name="saved">Arquivo salvo</string>
@@ -71,7 +77,7 @@
     <string name="text">Texto</string>
     <string name="grid">Grade (µm)</string>
     <string name="grid_value">Grade %1$s µm</string>
-    <string name="selected">Selecionados: %1$d</string>
+    <string name="selected_count">Selecionados: %1$d</string>
     <string name="placing">Toque para inserir %1$s</string>
     <string name="cells">Células</string>
     <string name="cell_name">Nome da célula</string>

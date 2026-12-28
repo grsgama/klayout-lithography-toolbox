@@ -306,6 +306,102 @@ def test_files():
         raises("unknown format", "Unknown format", other.save, os.path.join(folder, "a.xyz"))
 
 
+def _dxf(*entities, header=((0, "SECTION"), (2, "HEADER"), (0, "ENDSEC"))):
+    pairs = [*header, (0, "SECTION"), (2, "ENTITIES"), *(p for e in entities for p in e), (0, "ENDSEC"), (0, "EOF")]
+    return "".join(f"{code}\n{value}\n" for code, value in pairs)
+
+
+def _polyline(layer, *points):
+    return [(0, "LWPOLYLINE"), (8, layer), (90, len(points)), (70, 1), *(v for x, y in points for v in ((10, x), (20, y)))]
+
+
+def _line(layer, x1, y1, x2, y2):
+    return [(0, "LINE"), (8, layer), (10, x1), (20, y1), (11, x2), (21, y2)]
+
+
+def _region(layout, layer):
+    index = layout.find_layer(layer)
+    return pya.Region() if index is None else pya.Region(layout.top_cell().begin_shapes_rec(index))
+
+
+def test_dxf_import():
+    square = _polyline("7", (0, 0), (10, 0), (10, 10), (0, 10))
+    outline = [_line("cut", 20, 0, 30, 0), _line("cut", 30, 0, 30, 5), _line("cut", 30, 5, 20, 0), _line("cut", 0, 50, 9, 50)]
+    millimeters = ((0, "SECTION"), (2, "HEADER"), (9, "$INSUNITS"), (70, 4), (0, "ENDSEC"))
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "open.bin")  # the app does not keep the name
+
+        def write(text):
+            pathlib.Path(path).write_bytes(text.encode())
+
+        def questions(e):
+            return {f["name"]: f for f in json.loads(e.import_fields(path))}
+
+        e = fresh()
+        write(_dxf(square, header=millimeters))
+        fields = questions(e)
+        check("unit of the file", fields["unit"]["default"], 1000.0)
+        check("size in each unit", [t for t, v in fields["unit"]["choices"] if v in (1.0, 1000.0)],
+              ["µm  (10 µm × 10 µm)", "mm  (10 mm × 10 mm)"])
+        e.open(path, json.dumps({"unit": "1000.0", "join": "false"}))
+        check("mm", (e.cell.dbbox().width(), state(e)["changed"]), (10000, False))
+        e.open(path, json.dumps({"unit": "1.0"}))
+        check("µm", str(_region(e.layout, pya.LayerInfo(7, 0))), "(0,0;0,10000;10000,10000;10000,0)")
+
+        write(_dxf(square, *outline))
+        check("no unit in the file", questions(e)["unit"]["default"], 1.0)
+        cut = pya.LayerInfo("cut")
+        e.open(path, json.dumps({"unit": "1.0", "join": "false"}))
+        check("lines", _region(e.layout, cut).area(), 0)
+        e.open(path, json.dumps({"unit": "1.0", "join": "true"}))
+        check("joined lines", _region(e.layout, cut).area(), 25 * 10**6)
+        shapes = e.cell.shapes(e.layout.find_layer(cut))
+        check("open line kept", sorted(s.is_path() for s in shapes.each()), [False, True])
+
+        for name, text in (("no header", _dxf(square, header=())), ("comment", "999\nmade by x\n" + _dxf(square, header=())),
+                           ("CRLF", _dxf(square, header=millimeters).replace("\n", "\r\n"))):
+            write(text)
+            check(name, list(questions(e)), ["unit", "join"])
+            e.open(path, json.dumps({"unit": "1.0"}))
+            check(name + " read", e.cell.dbbox().width(), 10)
+            check(name + " leaves nothing behind", os.listdir(folder), ["open.bin"])
+        write(_dxf(_line("cut", 0, 0, 1e7, 0)))
+        check("too large in µm", questions(e)["unit"]["choices"][1][0], "µm")
+        raises("too large", "overflow", e.open, path, json.dumps({"unit": "1.0"}))
+        check("layout kept", e.cell.dbbox().width(), 10)
+        write(_dxf(square)[:60])
+        raises("cut DXF", "", e.open, path)
+
+
+def test_exchange_formats():
+    """Every PCell must have the same shapes after DXF and CIF, but for the rounding of 1 nm."""
+    count = 0
+    with tempfile.TemporaryDirectory() as folder:
+        for extension in ("dxf", "cif"):
+            path = os.path.join(folder, "a." + extension)
+            e = fresh()
+            box(e, 0, 0, 10, 10)
+            e.save(path)
+            check(extension + " needs questions", e.import_fields(path) != "[]", extension == "dxf")
+            other = fresh()
+            other.open(path)
+            check(extension + " read", str(_region(other.layout, pya.LayerInfo(1, 0)) ^ _region(e.layout, pya.LayerInfo(1, 0))), "")
+            for item in json.loads(app_bridge.catalog()):
+                layout = pya.Layout()
+                cell = layout.create_cell(item["name"], item["library"], {})
+                layout.create_cell("TOP").insert(pya.CellInstArray(cell.cell_index(), pya.Trans(1, False, 1003, 507)))
+                layout.write(path)
+                read = pya.Layout()
+                read.read(path)
+                for info in layout.layer_infos():
+                    a, b = _region(layout, info), _region(read, info)
+                    count += not a.is_empty()
+                    different = (a ^ b).sized(-1)
+                    check(f"{extension} {item['name']} {info}", different.area(), 0)
+    check("shapes compared", count > 300, True)
+    print(count, "layers compared after DXF and CIF")
+
+
 def test_view():
     e = fresh()
     before = e._micron_point(300, 200)

@@ -38,6 +38,8 @@ fun decodeImage(bytes: ByteArray, reuse: Bitmap? = null): Bitmap {
     return bitmap
 }
 
+class Import(val name: String, val uri: Uri, val questions: List<Param>)
+
 class EditorModel(application: Application) : AndroidViewModel(application) {
     // One thread for all Python calls: KLayout's objects must not be used in parallel
     private val python = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
@@ -82,6 +84,11 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     private var autosave: Job? = null
     private var sessionChanges = -1
     private val session = File(application.filesDir, "session.oas")
+    private val incoming = File(application.cacheDir, "open.bin")
+
+    /** A file that can only be opened after some questions to the user. */
+    var importing by mutableStateOf<Import?>(null)
+        private set
     private val preferences = application.getSharedPreferences("session", 0)
 
     init {
@@ -230,23 +237,48 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
             error = null
             try {
                 val name = nameOf(uri)
-                onPython { bridge ->
-                    val file = File(getApplication<Application>().cacheDir, "open.bin")
-                    try {
-                        val stream = getApplication<Application>().contentResolver.openInputStream(uri)
-                        checkNotNull(stream) { uri.toString() }.use { input -> file.outputStream().use { input.copyTo(it) } }
-                        bridge.run("open", file.path)
-                    } finally {
-                        file.delete()
-                    }
-                    session.delete()
+                val questions = onPython { bridge ->
+                    val stream = getApplication<Application>().contentResolver.openInputStream(uri)
+                    checkNotNull(stream) { uri.toString() }.use { input -> incoming.outputStream().use { input.copyTo(it) } }
+                    parseParams(bridge.text("import_fields", incoming.path))
                 }
-                forgetSession(name, uri)
+                if (questions.isEmpty()) read(name, uri, emptyMap()) else importing = Import(name, uri, questions)
             } finally {
                 busy = false
                 draw()
             }
         }
+    }
+
+    /** Opens the file for which [importing] had questions. */
+    fun finishImport(import: Import, values: Map<String, String>) {
+        importing = null
+        launchSafely {
+            busy = true
+            try {
+                read(import.name, import.uri, values)
+            } finally {
+                busy = false
+                draw()
+            }
+        }
+    }
+
+    fun cancelImport() {
+        importing = null
+        incoming.delete()
+    }
+
+    private suspend fun read(name: String, uri: Uri, values: Map<String, String>) {
+        onPython { bridge ->
+            try {
+                bridge.run("open", incoming.path, JSONObject(values).toString())
+            } finally {
+                incoming.delete()
+            }
+            session.delete()
+        }
+        forgetSession(name, uri)
     }
 
     private fun nameOf(uri: Uri): String =
@@ -286,6 +318,23 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Writes a copy in a format that does not keep everything: the layout still counts as not saved. */
+    fun export(uri: Uri, format: String, done: String) = launchSafely {
+        busy = true
+        error = null
+        try {
+            val file = write("export.$format")
+            onPython {
+                val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                checkNotNull(stream) { uri.toString() }.use { out -> file.inputStream().use { it.copyTo(out) } }
+            }
+            message = done
+        } finally {
+            busy = false
+            draw()
+        }
+    }
+
     /** Writes the layout in the cache, where other apps can only read what is shared with them. */
     private suspend fun write(name: String): File = onPython { bridge ->
         val folder = File(getApplication<Application>().cacheDir, "export").apply { mkdirs() }
@@ -293,7 +342,7 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun share(onReady: (File) -> Unit) {
-        launchSafely { onReady(write(if (extension(fileName) == null) "layout.gds" else fileName)) }
+        launchSafely { onReady(write(if (extension(fileName) == null) fileName.substringBeforeLast('.') + ".gds" else fileName)) }
     }
 
     private fun extension(name: String) = name.substringAfterLast('.', "").lowercase().takeIf { it == "gds" || it == "oas" }

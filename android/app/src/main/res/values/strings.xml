@@ -11,6 +11,12 @@
     <string name="open">Open…</string>
     <string name="save">Save</string>
     <string name="save_gds">Save as GDS…</string>
+    <string name="export_dxf">Export as DXF (µm)…</string>
+    <string name="export_cif">Export as CIF…</string>
+    <string name="exported">Exported. DXF and CIF do not keep the PCells: also save as GDS or OASIS</string>
+    <string name="dxf_unit">Unit and size of the drawing</string>
+    <string name="dxf_join">Join loose lines into polygons</string>
+    <string name="open_file">Open</string>
     <string name="save_oas">Save as OASIS…</string>
     <string name="share">Share…</string>
     <string name="saved">File saved</string>
@@ -71,7 +77,7 @@
     <string name="text">Text</string>
     <string name="grid">Grid (µm)</string>
     <string name="grid_value">Grid %1$s µm</string>
-    <string name="selected">Selected: %1$d</string>
+    <string name="selected_count">Selected: %1$d</string>
     <string name="placing">Tap to place %1$s</string>
     <string name="cells">Cells</string>
     <string name="cell_name">Name of the cell</string>

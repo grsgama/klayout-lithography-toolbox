@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun Dialogs(model: EditorModel, dialog: Dialog, show: (Dialog) -> Unit) {
     val close = { show(Dialog.None) }
+    model.importing?.let { ImportDialog(model, it) }
     when (dialog) {
         Dialog.None -> Unit
         Dialog.PCells -> PCellDialog(model, close)
@@ -153,6 +154,26 @@ private fun PropertiesDialog(model: EditorModel, close: () -> Unit) {
         ErrorText(error)
         ParameterList(params, values)
     }
+}
+
+@Composable
+private fun ImportDialog(model: EditorModel, import: Import) {
+    val labels = mapOf("unit" to stringResource(R.string.dxf_unit), "join" to stringResource(R.string.dxf_join))
+    val values = remember(import) { mutableStateMapOf<String, String>().apply { putAll(import.questions.map { it.name to it.default }) } }
+    AlertDialog(
+        onDismissRequest = model::cancelImport,
+        title = { Text(import.name, style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                import.questions.forEach { param ->
+                    val shown = param.copy(description = labels[param.name] ?: param.description)
+                    ParameterField(shown, values[param.name] ?: param.default) { values[param.name] = it }
+                }
+            }
+        },
+        confirmButton = { TextButton({ model.finishImport(import, values.toMap()) }) { Text(stringResource(R.string.open_file)) } },
+        dismissButton = { TextButton(model::cancelImport) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
