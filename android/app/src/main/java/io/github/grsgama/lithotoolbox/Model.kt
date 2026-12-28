@@ -60,6 +60,26 @@ inline fun forEachContour(data: IntArray, layer: LayerInfo, contour: (start: Int
     check(i == layer.start + layer.count) { "Geometry of layer ${layer.layer}/${layer.datatype} is damaged" }
 }
 
+/** The vertex closest to x, y in the visible layers, if there is one within [radius]. */
+fun nearestVertex(drawing: Drawing, hidden: List<Pair<Int, Int>>, x: Double, y: Double, radius: Double): Pair<Int, Int>? {
+    var best = radius * radius
+    var found: Pair<Int, Int>? = null
+    for (layer in drawing.layers) {
+        if ((layer.layer to layer.datatype) in hidden) continue
+        forEachContour(drawing.data, layer) { start, points ->
+            for (i in start until start + 2 * points step 2) {
+                val dx = drawing.data[i] - x
+                val dy = drawing.data[i + 1] - y
+                if (dx * dx + dy * dy <= best) {
+                    best = dx * dx + dy * dy
+                    found = drawing.data[i] to drawing.data[i + 1]
+                }
+            }
+        }
+    }
+    return found
+}
+
 /** What part of the layout is on screen: [scale] in pixels per database unit, y up. */
 data class Viewport(val centerX: Double, val centerY: Double, val scale: Double) {
     fun toLayoutX(x: Float, width: Float) = centerX + (x - width / 2) / scale

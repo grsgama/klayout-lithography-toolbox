@@ -55,10 +55,14 @@ class Bridge(context: Context) {
     }
 
     fun export(cell: PCell, values: Map<String, String>, file: File) {
-        call("export", cell.library, cell.name, JSONObject(values).toString(), file.path)
+        run("export", cell.library, cell.name, JSONObject(values).toString(), file.path)
     }
 
     private fun call(function: String, vararg args: Any): PyObject =
+        checkNotNull(run(function, *args)) { "$function returned nothing" }
+
+    /** The result is null when the Python function returns None. */
+    private fun run(function: String, vararg args: Any): PyObject? =
         try {
             module.callAttr(function, *args)
         } catch (e: PyException) {

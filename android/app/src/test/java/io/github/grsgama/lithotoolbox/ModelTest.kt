@@ -53,6 +53,15 @@ class ModelTest {
     }
 
     @Test
+    fun rulerSnapsToTheNearestVisibleVertex() {
+        val drawing = Drawing(0.001, emptyList(), listOf(LayerInfo(1, 0, 2, 0, data.size)), Box(-5.0, 0.0, 9.0, 9.0), data)
+        assertEquals(9 to 9, nearestVertex(drawing, emptyList(), 8.0, 8.5, 2.0))
+        assertEquals(3 to 6, nearestVertex(drawing, emptyList(), 3.4, 5.8, 2.0)) // on the hole
+        assertEquals(null, nearestVertex(drawing, emptyList(), 20.0, 20.0, 2.0))
+        assertEquals(null, nearestVertex(drawing, listOf(1 to 0), 8.0, 8.5, 2.0))
+    }
+
+    @Test
     fun lengthsAreReadable() {
         assertEquals(20.0, niceLength(49.0), 1e-9)
         assertEquals(0.05, niceLength(0.05), 1e-9)

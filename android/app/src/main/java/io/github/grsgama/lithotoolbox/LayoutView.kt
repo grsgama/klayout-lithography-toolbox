@@ -5,8 +5,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,20 +67,30 @@ fun LayoutView(
     val paths = remember(drawing) { buildPaths(drawing, box) }
     var size by remember { mutableStateOf(Size.Zero) }
     // Ends of the ruler, in database units
-    var measure by remember(ruler) { mutableStateOf<Pair<Offset, Offset>?>(null) }
+    var measure by remember(ruler, drawing) { mutableStateOf<Pair<Offset, Offset>?>(null) }
     val current by rememberUpdatedState(viewport ?: Viewport.fit(box, size.width, size.height))
     val report by rememberUpdatedState(onViewport)
     val slop = LocalViewConfiguration.current.touchSlop
 
     val gestures = if (ruler) {
-        Modifier.pointerInput(true) {
-            fun layout(p: Offset) = Offset(
-                current.toLayoutX(p.x, size.width).toFloat(), current.toLayoutY(p.y, size.height).toFloat(),
-            )
-            detectDragGestures(
-                onDragStart = { measure = layout(it) to layout(it) },
-                onDrag = { change, _ -> measure = measure?.copy(second = layout(change.position)) },
-            )
+        Modifier.pointerInput(drawing) {
+            fun layout(p: Offset): Offset {
+                val x = current.toLayoutX(p.x, size.width)
+                val y = current.toLayoutY(p.y, size.height)
+                // Snaps to a vertex near the finger
+                val vertex = nearestVertex(drawing, hidden, x, y, 16.dp.toPx() / current.scale)
+                return if (vertex != null) Offset(vertex.first.toFloat(), vertex.second.toFloat()) else Offset(x.toFloat(), y.toFloat())
+            }
+            // Not detectDragGestures, which only starts after the finger has moved a little
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val start = layout(down.position)
+                measure = start to start
+                drag(down.id) {
+                    measure = start to layout(it.position)
+                    it.consume()
+                }
+            }
         }
     } else {
         Modifier.pointerInput(false) {
