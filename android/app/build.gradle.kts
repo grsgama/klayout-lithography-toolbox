@@ -76,3 +76,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     testImplementation("junit:junit:4.13.2")
 }
+
+// Chaquopy does not see that a wheel has changed if its name is the same
+tasks.matching { it.name.endsWith("PythonRequirements") }.configureEach {
+    inputs.dir(wheels)
+}

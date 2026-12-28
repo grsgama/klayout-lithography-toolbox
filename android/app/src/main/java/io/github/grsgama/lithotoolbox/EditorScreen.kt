@@ -14,16 +14,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -73,7 +76,7 @@ private const val MIME = "application/octet-stream"
 @Composable
 fun EditorScreen(model: EditorModel) {
     var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
         val wide = maxWidth >= 700.dp
         var showCells by rememberSaveable { mutableStateOf(wide) }
         var showLayers by rememberSaveable { mutableStateOf(wide) }
@@ -91,7 +94,9 @@ fun EditorScreen(model: EditorModel) {
                     EditorCanvas(model, Modifier.fillMaxSize()) {
                         if (model.state.selected == 1) dialog = Dialog.Properties
                     }
-                    if (!model.ready || model.busy) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    if (!model.ready || model.busy) {
+                        Text(stringResource(R.string.loading), Modifier.align(Alignment.Center), color = Color.Gray)
+                    }
                     ErrorText(model.error, Modifier.align(Alignment.BottomCenter)) { model.error = null }
                 }
                 if (showLayers) {

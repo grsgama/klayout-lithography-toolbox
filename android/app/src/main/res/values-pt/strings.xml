@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Litho Toolbox</string>
+    <string name="loading">Carregando…</string>
     <string name="menu_file">Arquivo</string>
     <string name="menu_edit">Editar</string>
     <string name="menu_selection">Seleção</string>

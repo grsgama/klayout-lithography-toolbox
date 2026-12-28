@@ -678,13 +678,12 @@ class Editor:
             _field("by", "Row pitch (µm)", "double", _micron(instance.b.y * dbu)),
         ]
         if instance.is_pcell():
-            library = cell.library()
-            values = instance.pcell_parameters_by_name()
+            own, values = [], instance.pcell_parameters_by_name()
             for field in self._pcell_fields(instance.pcell_declaration()):
                 value = values.get(field["name"][2:])
                 field["default"] = value.to_s() if isinstance(value, pya.LayerInfo) else value
-                fields.append(field)
-            fields[0]["library"] = library.name() if library else ""
+                own.append(field)
+            fields[1:1] = own  # first, what is most often changed
         return fields
 
     @staticmethod

@@ -3,6 +3,7 @@ package io.github.grsgama.lithotoolbox
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,7 +115,10 @@ private fun AskDialog(dialog: Dialog.Ask, close: () -> Unit) {
 private fun FormWindow(title: String, close: () -> Unit, accept: Int?, onAccept: () -> Unit, content: @Composable () -> Unit) =
     Window(close, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(12.dp).imePadding().widthIn(max = 820.dp).fillMaxWidth().fillMaxHeight(), MaterialTheme.shapes.medium) {
-            Column(Modifier.fillMaxSize()) {
+            // Takes the focus, or the first field would, and the keyboard would hide the others
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Column(Modifier.fillMaxSize().focusRequester(focus).focusable()) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     TextButton(close) { Text(stringResource(R.string.cancel)) }
