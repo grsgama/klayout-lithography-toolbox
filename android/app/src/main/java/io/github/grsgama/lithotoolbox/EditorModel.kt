@@ -55,6 +55,8 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         private set
     var frame by mutableStateOf<Frame?>(null)
         private set
+    var drc by mutableStateOf<Drc?>(null)
+        private set
     var catalog by mutableStateOf<List<PCell>>(emptyList())
         private set
     var error by mutableStateOf<String?>(null)
@@ -84,6 +86,7 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     private var autosave: Job? = null
     private var sessionChanges = -1
     private val session = File(application.filesDir, "session.oas")
+    private val rulesFile = File(application.filesDir, "rules.drc")
     private val incoming = File(application.cacheDir, "open.bin")
 
     /** A file that can only be opened after some questions to the user. */
@@ -104,6 +107,16 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (session.exists()) fileName = preferences.getString("name", null) ?: fileName
+            if (rulesFile.exists()) {
+                try {
+                    rules = onPython { bridge ->
+                        bridge.run("drc_load", rulesFile.path)
+                        parseRules(bridge.text("drc_rules"))
+                    }
+                } catch (_: IllegalArgumentException) {
+                    // Incomplete file: starts without rules
+                }
+            }
             catalog = parseCatalog(onPython { it.catalog() })
             ready = true
             draw()
@@ -191,7 +204,8 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     private fun show(next: EditorState) {
         next.layers?.let { layers = it }
         next.cells?.let { cells = it }
-        state = next.copy(layers = null, cells = null)
+        next.drc?.let { drc = it }
+        state = next.copy(layers = null, cells = null, drc = null)
         if (next.changed && next.changes != sessionChanges && autosave?.isActive != true) saveSession(3000)
     }
 
@@ -319,11 +333,14 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Writes a copy in a format that does not keep everything: the layout still counts as not saved. */
-    fun export(uri: Uri, format: String, done: String) = launchSafely {
+    fun export(uri: Uri, format: String, done: String) = writeWith("save", uri, "export.$format", done)
+
+    /** [function] of editor.py writes a file, which goes to the place chosen by the user. */
+    private fun writeWith(function: String, uri: Uri, name: String, done: String) = launchSafely {
         busy = true
         error = null
         try {
-            val file = write("export.$format")
+            val file = write(name, function)
             onPython {
                 val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
                 checkNotNull(stream) { uri.toString() }.use { out -> file.inputStream().use { it.copyTo(out) } }
@@ -336,9 +353,9 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Writes the layout in the cache, where other apps can only read what is shared with them. */
-    private suspend fun write(name: String): File = onPython { bridge ->
+    private suspend fun write(name: String, function: String = "save"): File = onPython { bridge ->
         val folder = File(getApplication<Application>().cacheDir, "export").apply { mkdirs() }
-        File(folder, File(name).name).also { bridge.run("save", it.path) }
+        File(folder, File(name).name).also { bridge.run(function, it.path) }
     }
 
     fun share(onReady: (File) -> Unit) {
@@ -346,6 +363,73 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun extension(name: String) = name.substringAfterLast('.', "").lowercase().takeIf { it == "gds" || it == "oas" }
+
+    // -- Design rules
+
+    var rules by mutableStateOf<List<DrcRule>>(emptyList())
+        private set
+
+    /** Number of rules already checked, while the check runs. */
+    var checking by mutableStateOf<Int?>(null)
+        private set
+    private var checkJob: Job? = null
+
+    /** Changes the rules, shows and keeps them. Fails with IllegalArgumentException if they are not valid. */
+    private suspend fun changeRules(block: (Bridge) -> Unit) {
+        rules = onPython { bridge ->
+            block(bridge)
+            bridge.run("drc_save", rulesFile.path)
+            parseRules(bridge.text("drc_rules"))
+        }
+        draw()
+    }
+
+    suspend fun setRule(index: Int, rule: DrcRule) = changeRules { it.run("drc_set_rule", index, rule.toJson()) }
+
+    fun deleteRule(index: Int) = launchSafely { changeRules { it.run("drc_delete_rule", index) } }
+
+    fun openRules(uri: Uri) = launchSafely {
+        error = null
+        changeRules { bridge ->
+            val file = File(getApplication<Application>().cacheDir, "rules.drc")
+            try {
+                val stream = getApplication<Application>().contentResolver.openInputStream(uri)
+                checkNotNull(stream) { uri.toString() }.use { input -> file.outputStream().use { input.copyTo(it) } }
+                bridge.run("drc_load", file.path)
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    fun saveRules(uri: Uri, done: String) = writeWith("drc_save", uri, "rules.drc", done)
+
+    fun exportErrors(uri: Uri, done: String) = writeWith("drc_export", uri, "errors.lyrdb", done)
+
+    fun check() {
+        if (checking != null) return
+        checking = 0
+        checkJob = launchSafely {
+            error = null
+            var finished = false
+            try {
+                onPython { it.run("drc_start") }
+                for (i in rules.indices) {
+                    checking = i
+                    onPython { it.run("drc_step") }
+                }
+                finished = true
+            } finally {
+                checking = null
+                if (!finished) act { it.run("drc_clear") } else draw()
+            }
+        }
+    }
+
+    /** Stops after the rule being checked, which cannot be interrupted. */
+    fun stopCheck() {
+        checkJob?.cancel()
+    }
 
     // -- Dialogs
 

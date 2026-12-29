@@ -31,7 +31,7 @@ foreach(dir tl/tl gsi/gsi db/db lib/lib pya/pya
             plugins/streamers/gds2/db_plugin plugins/streamers/gds2/db_plugin/contrib
             plugins/streamers/oasis/db_plugin plugins/streamers/dxf/db_plugin plugins/streamers/cif/db_plugin
             rbastub rdb/rdb lym/lym laybasic/laybasic layview/layview ant/ant edt/edt img/img
-            pymod/tl pymod/db pymod/lib pymod/lay)
+            pymod/tl pymod/db pymod/lib pymod/rdb pymod/lay)
   file(GLOB files ${KLAYOUT_SRC}/src/${dir}/*.cc)
   if(NOT files)
     message(FATAL_ERROR "No sources in ${dir}")

@@ -74,7 +74,7 @@ eventos de mouse e refaz as ações que o KLayout só tem em janelas do Qt (apag
 - [x] Usuário confirmou que a 0.2.0 funciona no tablet
 - [ ] Não testado na tela: caminho, texto, parcial, girar, arredondar, células, compartilhar (só pelo `test_editor.py`,
       exceto compartilhar)
-- [ ] Fora do escopo por enquanto: DRC/LVS, scripts, visão 3D
+- [ ] Fora do escopo por enquanto: LVS, scripts, visão 3D
 
 #### Versão 0.3: DXF e CIF (pedido do usuário)
 
@@ -92,6 +92,25 @@ eventos de mouse e refaz as ações que o KLayout só tem em janelas do Qt (apag
 - [ ] Testar com DXF e CIF **reais** de outros programas (só foram usados arquivos feitos para o teste)
 - [ ] Limites dos formatos: CIF grava camadas em maiúsculas e tira símbolos dos nomes de células; acentos em textos
       se perdem nos dois
+
+#### Versão 0.4: DRC (pedido do usuário)
+
+O usuário confirmou que a 0.3 funciona. O DRC do KLayout roda em Ruby, que o app não tem; `android/python/drc.py` usa as
+mesmas funções do motor (`width_check` etc.).
+
+- [x] Nove verificações: largura, espaço, espaço entre camadas, margem, sobreposição, área, grade, dentro de, não sobrepor
+- [x] Regras guardadas em um script `.drc` que o KLayout do computador também executa. O app só lê esse subconjunto
+      (uma regra por linha) e recusa o arquivo, dizendo a linha, se houver algo que não entende
+- [x] Erros marcados no desenho, com navegação e medida; exportação em `.lyrdb` (Marker Browser do KLayout)
+- [x] Conferido com o DRC do KLayout 0.28.16 (Ubuntu) sobre 163 PCells e 13 regras: 457 mil erros idênticos quando
+      `drc.py` roda no mesmo motor. Entre a 0.28 e a 0.30 (a do app) o próprio KLayout muda até 1% em curvas
+- [x] Testes do editor e 200 da biblioteca aprovados no Android x86_64 e no ARM (`qemu`); criar regra, verificar, ir ao
+      erro, salvar regras, exportar erros e reabrir o app testados no emulador
+- [ ] Desempenho: uma regra grande demais para o desenho (3 µm no `Photonic_Crystal`: 148 mil erros) leva 35 s no
+      computador. O app mostra o progresso e cancela entre regras, não no meio de uma
+- [ ] Não testado: executar o `.drc` e abrir o `.lyrdb` na janela do KLayout (só pela linha de comando); botão
+      Cancelar da verificação; "Abrir regras" pela tela
+- [ ] Mensagens de erro do Python aparecem em inglês
 
 ### Como montar o APK
 

@@ -15,7 +15,9 @@ sys.path[:0] = [str(HERE), str(HERE.parent.parent / "python")]
 import pya  # noqa: E402
 
 import app_bridge  # noqa: E402
+import drc  # noqa: E402
 from editor import Editor  # noqa: E402
+from klayout.rdb import ReportDatabase  # noqa: E402
 
 failures = 0
 
@@ -400,6 +402,98 @@ def test_exchange_formats():
                     check(f"{extension} {item['name']} {info}", different.area(), 0)
     check("shapes compared", count > 300, True)
     print(count, "layers compared after DXF and CIF")
+
+
+def _run(e, *rules):
+    e.drc.set_rules([])
+    for check_name, layer, other, value in rules:
+        e.drc_set_rule(-1, json.dumps({"check": check_name, "layer": layer, "other": other, "value": value}))
+    e.drc_start()
+    for _ in rules:
+        e.drc_step()
+    return [r["count"] for r in state(e)["drc"]["rules"]]
+
+
+def test_drc():
+    e = fresh()
+    metal, via = (e.cell.shapes(e.layout.layer(n, 0)) for n in (1, 2))
+    metal.insert(pya.DBox(0, 0, 0.4, 10))
+    metal.insert(pya.DBox(0.7, 0, 5, 10))
+    via.insert(pya.DBox(1, 1, 2, 2))
+    via.insert(pya.DBox(4, 4, 6, 6.0005))
+    e.cell.shapes(e.layout.layer(3, 0)).insert(pya.DBox(5.5, 0, 6, 1))
+    for rule, count in ((("width", "1/0", "", "0.5"), 1), (("width", "1/0", "", "0,4"), 0), (("space", "1/0", "", "0.31"), 1),
+                        (("space", "1/0", "", "0.3"), 0), (("separation", "3/0", "1/0", "1"), 1), (("separation", "3/0", "1/0", "0.5"), 0), (("enclosing", "1/0", "2/0", "0.31"), 1),
+                        (("overlap", "2/0", "1/0", "1.1"), 1), (("with_area", "1/0", "", "4.1"), 1), (("ongrid", "2/0", "", "0.005"), 2),
+                        (("not", "2/0", "1/0", ""), 1), (("and", "1/0", "2/0", ""), 2), (("width", "9/0", "", "1"), 0)):
+        check(f"DRC {rule}", _run(e, rule), [count])
+    check("missing layer", state(fresh())["drc"]["rules"], None)
+    check("missing layer", e.drc.state()["rules"][0]["missing"], ["9/0"])
+
+    clean = e.frame()
+    _run(e, ("width", "1/0", "", "0.5"), ("with_area", "1/0", "", "4.1"))
+    check("marks", e.frame() != clean)
+    e.drc_go(0, 0)
+    result = state(e)["drc"]
+    check("error shown", (result["rule"], result["index"], result["text"], result["outdated"]), (0, 0, "0.4 µm", False))
+    check("zoom to the error", e.view.box().contains(pya.DPoint(0.2, 5)) and e.view.box().width() < 200)
+    e.drc_go(1, 0)
+    check("area", state(e)["drc"]["text"], "4 µm²")
+    check("not an edit", (state(e)["undo"], state(e)["changed"]), (None, False))
+    e.action("new_layer", "7/0")
+    check("outdated", state(e)["drc"]["outdated"])
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "r")
+        e.drc_export(path)
+        base = ReportDatabase("")
+        base.load(path)
+        check("report", sorted(c.name() for c in base.each_category()), ["Area of 1/0 < 4.1 µm²", "Width of 1/0 < 0.5 µm"])
+        check("report items", base.num_items(), 2)
+        rules = e.drc_rules()
+        e.drc_save(path)
+        other = fresh()
+        other.drc_load(path)
+        check("rules read", other.drc_rules(), rules)
+        pathlib.Path(path).write_text("flat\n")
+        raises("bad rules", "Line 1: not supported", other.drc_load, path)
+        check("rules kept", other.drc_rules(), rules)
+
+    e.drc_start()
+    e.drc_step()
+    e.drc_clear()
+    check("given up", (state(e)["drc"]["rules"], e.drc.markers), (None, []))
+    e.drc_delete_rule(0)
+    check("rule deleted", len(json.loads(e.drc_rules())), 1)
+    raises("repeated name", "already a rule", e.drc_set_rule, -1, json.dumps({"check": "width", "layer": "1", "value": 1, "name": "Area of 1/0 < 4.1 µm²"}))
+    raises("same layer", "different", e.drc_set_rule, -1, json.dumps({"check": "and", "layer": "1/0", "other": "1"}))
+    raises("value", "positive", e.drc_set_rule, -1, json.dumps({"check": "width", "layer": "1/0", "value": "-1"}))
+    raises("no rules", "no rules", fresh().drc_start)
+
+
+def test_drc_script():
+    text = """# comment
+report("My rules")
+m1 = input(1, 0)
+via = polygons("VIA") # the "via"
+m1.width(0.5).output("a # \\"b\\"", "Description")
+m1.space(500.nm).output('c')
+input(3).enclosing(via, 0.2.um).output("d")
+m1.with_area(0, 2.5).output("e")
+(m1).width(1.0).output("f")
+"""
+    raises("unknown line", "Line 9", drc.parse, text)
+    rules = drc.parse("\n".join(text.splitlines()[:8]))
+    check("script", [tuple(r.values()) for r in rules], [
+        ('a # "b"', "width", "1/0", "", "0.5"), ("c", "space", "1/0", "", "0.5"),
+        ("d", "enclosing", "3/0", "VIA", "0.2"), ("e", "with_area", "1/0", "", "2.5")])
+    check("written and read", drc.parse(drc.script(rules)), rules)
+    raises("integer", "write 2.0", drc.parse, 'input(1).width(2).output("x")')
+    raises("option", "not supported", drc.parse, 'input(1).width(2.0, projection).output("x")')
+    raises("no name", "unknown name 'm2'", drc.parse, 'm2.width(2.0).output("x")')
+    odd = [drc.check_rule({"check": "width", "layer": "1/0", "value": "1000", "name": "#{exit} \\ \"q\" µ\u00e7"})]
+    check("quotes", drc.parse(drc.script(odd)), odd)
+    check("quoted", "\\#{exit}" in drc.script(odd))
 
 
 def test_view():

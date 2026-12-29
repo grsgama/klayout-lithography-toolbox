@@ -63,10 +63,12 @@ import kotlinx.coroutines.launch
 fun Dialogs(model: EditorModel, dialog: Dialog, show: (Dialog) -> Unit) {
     val close = { show(Dialog.None) }
     model.importing?.let { ImportDialog(model, it) }
+    model.checking?.let { CheckingDialog(model, it) }
     when (dialog) {
         Dialog.None -> Unit
         Dialog.PCells -> PCellDialog(model, close)
         Dialog.Properties -> PropertiesDialog(model, close)
+        Dialog.Rules -> RulesDialog(model, close)
         Dialog.About -> Message(R.string.app_name, R.string.about_text, close)
         Dialog.Help -> Message(R.string.help, R.string.help_text, close)
         is Dialog.Discard -> AlertDialog(
@@ -113,7 +115,7 @@ private fun AskDialog(dialog: Dialog.Ask, close: () -> Unit) {
 
 /** A window that uses the whole height, for lists and forms. */
 @Composable
-private fun FormWindow(title: String, close: () -> Unit, accept: Int?, onAccept: () -> Unit, content: @Composable () -> Unit) =
+internal fun FormWindow(title: String, close: () -> Unit, accept: Int?, onAccept: () -> Unit, content: @Composable () -> Unit) =
     Window(close, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(12.dp).imePadding().widthIn(max = 820.dp).fillMaxWidth().fillMaxHeight(), MaterialTheme.shapes.medium) {
             // Takes the focus, or the first field would, and the keyboard would hide the others
@@ -243,7 +245,7 @@ private fun ParameterList(params: List<Param>, values: MutableMap<String, String
 }
 
 @Composable
-private fun ParameterField(param: Param, value: String, onChange: (String) -> Unit) {
+internal fun ParameterField(param: Param, value: String, onChange: (String) -> Unit) {
     val label = param.description + if (param.unit.isEmpty()) "" else " (${param.unit})"
     when {
         param.choices.isNotEmpty() -> {

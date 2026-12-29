@@ -106,7 +106,7 @@ def make_wheel(abi, platform, version, library, work, out):
         f"klayout/tlcore.cpython-{version.replace('.', '')}-{platform}.so": library,
         f"klayout-{KLAYOUT}.dist-info/licenses/LICENSE": source / "LICENSE",
     }
-    for module in ("tl", "db", "lib", "lay"):
+    for module in ("tl", "db", "lib", "rdb", "lay"):
         files[f"klayout/{module}/__init__.py"] = modules / module / "__init__.py"
     content = {name: path.read_bytes() for name, path in files.items()}
 

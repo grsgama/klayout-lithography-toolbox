@@ -26,7 +26,18 @@ data class Cell(val index: Int, val name: String, val fromLibrary: Boolean, val 
 
 data class Cells(val current: Int, val top: List<Int>, val all: Map<Int, Cell>)
 
-/** What editor.py says after each action. Layers and cells are null if they have not changed. */
+/** A design rule. [value] and [other], the second layer, are empty if the check has no use for them. */
+data class DrcRule(val name: String = "", val check: String = "width", val layer: String = "", val other: String = "", val value: String = "") {
+    fun toJson() = JSONObject(mapOf("name" to name, "check" to check, "layer" to layer, "other" to other, "value" to value)).toString()
+}
+
+/** Of one rule. Only the first [listed] errors can be shown. [missing]: layers that the layout does not have. */
+data class DrcResult(val name: String, val count: Int, val listed: Int, val missing: List<String>)
+
+/** [rule] and [index] are those of the error being shown, or -1. [text]: its measure. */
+data class Drc(val results: List<DrcResult>, val rule: Int, val index: Int, val text: String, val outdated: Boolean)
+
+/** What editor.py says after each action. Layers, cells and [drc] are null if they have not changed. */
 data class EditorState(
     val mode: String = "select",
     val undo: String? = null,
@@ -43,6 +54,7 @@ data class EditorState(
     val position: String = "",
     val layers: List<Layer>? = null,
     val cells: Cells? = null,
+    val drc: Drc? = null,
 )
 
 fun parseState(text: String, decode: (String) -> ByteArray): EditorState {
@@ -74,7 +86,19 @@ fun parseState(text: String, decode: (String) -> ByteArray): EditorState {
                 }.associateBy { it.index },
             )
         },
+        drc = json.optJSONObject("drc")?.let { drc ->
+            Drc(
+                drc.optJSONArray("rules")?.objects().orEmpty().map {
+                    DrcResult(it.getString("name"), it.getInt("count"), it.getInt("listed"), it.getJSONArray("missing").strings())
+                },
+                drc.getInt("rule"), drc.getInt("index"), drc.getString("text"), drc.getBoolean("outdated"),
+            )
+        },
     )
+}
+
+fun parseRules(text: String): List<DrcRule> = JSONArray(text).objects().map {
+    DrcRule(it.getString("name"), it.getString("check"), it.getString("layer"), it.getString("other"), it.getString("value"))
 }
 
 fun parseParams(text: String): List<Param> = JSONArray(text).objects().map { p ->
@@ -97,6 +121,7 @@ fun parseCatalog(text: String): List<PCell> =
     JSONArray(text).objects().map { PCell(it.getString("library"), it.getString("name")) }
 
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+private fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
 private fun JSONArray.ints(): List<Int> = (0 until length()).map { getInt(it) }
 
 /** A cell in the tree, with its depth. [path] tells apart the places where the same cell is used. */

@@ -15,6 +15,7 @@ import pya
 from klayout.lay import ButtonState, LayoutView, ObjectInstPath
 
 import app_bridge
+import drc
 import dxf
 
 LEFT = ButtonState.LeftButton
@@ -84,6 +85,8 @@ class Editor:
         self.saved = 0
         self.changes = 0
         self.sent = {}
+        self.drc = drc.Checker(self.view)
+        self.drc_changes = 0  # self.changes when the rules were checked
         self.new()
 
     # -- Files
@@ -97,6 +100,7 @@ class Editor:
         return self.view.active_cellview().cell
 
     def _reset(self):
+        self.drc.clear()
         self.set_mode("select")
         self.view.max_hier_levels = 1000
         self._update_layers()
@@ -178,10 +182,13 @@ class Editor:
             "pcell": self.pcell[1] if self.pcell else None,
             "position": self._position(),
         }
-        for name, value in (("layers", self._layers()), ("cells", self._cells())):
+        for name, value in (("layers", self._layers()), ("cells", self._cells()), ("drc", self._drc_state())):
             if self.sent.get(name) != value:
                 self.sent[name] = result[name] = value
         return json.dumps(result)
+
+    def _drc_state(self):
+        return dict(self.drc.state(), outdated=self.drc_changes != self.changes)
 
     def _position(self):
         p = self._micron_point(*self.last)
@@ -835,6 +842,7 @@ class Editor:
     def show_cell(self, index):
         self.set_mode("select")
         self.view.clear_selection()
+        self.drc.clear()
         self.view.active_cellview().cell = self.layout.cell(index)
         self.fit()
 
@@ -908,6 +916,47 @@ class Editor:
         if index >= 0:
             self.layout.delete_layer(index)
         self.view.delete_layer(it)
+
+    # -- Design rules
+
+    def drc_rules(self):
+        return json.dumps(self.drc.rules)
+
+    def drc_set_rule(self, index, rule_json):
+        """Changes a rule, or adds it if the index is -1."""
+        self.drc.set_rule(index, json.loads(rule_json))
+
+    def drc_delete_rule(self, index):
+        self.drc.delete_rule(index)
+
+    def drc_load(self, path):
+        with open(path, encoding="utf-8-sig") as f:
+            self.drc.set_rules(drc.parse(f.read()))
+
+    def drc_save(self, path):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(drc.script(self.drc.rules))
+
+    def drc_start(self):
+        """Then drc_step has to be called for each rule, or drc_clear to give up."""
+        self.view.clear_selection()
+        self.drc.start()
+        self.drc_changes = self.changes
+
+    def drc_step(self):
+        self.drc.step(self.cell)
+
+    def drc_clear(self):
+        self.drc.clear()
+
+    def drc_go(self, rule, index):
+        """Shows one of the errors."""
+        box = self.drc.select(rule, index)
+        size = max(box.width(), box.height(), 10 * self.layout.dbu)
+        self.view.zoom_box(box.enlarged(3 * size, 3 * size))
+
+    def drc_export(self, path):
+        self.drc.export(path, self.cell)
 
     # -- Options
 

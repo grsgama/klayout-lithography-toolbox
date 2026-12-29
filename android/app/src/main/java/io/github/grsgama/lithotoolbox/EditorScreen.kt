@@ -58,6 +58,7 @@ sealed interface Dialog {
     data object None : Dialog
     data object PCells : Dialog
     data object Properties : Dialog
+    data object Rules : Dialog
     data object About : Dialog
     data object Help : Dialog
     /** Asks before losing changes. */
@@ -104,6 +105,7 @@ fun EditorScreen(model: EditorModel) {
                     LayersPanel(model, { dialog = it }, Modifier.width(if (wide) 190.dp else 130.dp).fillMaxHeight())
                 }
             }
+            DrcPanel(model, Modifier.fillMaxWidth().height(if (wide) 170.dp else 190.dp))
             HorizontalDivider()
             StatusBar(model) { dialog = it }
         }
@@ -165,6 +167,13 @@ private fun MenuBar(
     val exportCif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
         uri?.let { model.export(it, "cif", exported) }
     }
+    val openRules = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::openRules) }
+    val saveRules = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+        uri?.let { model.saveRules(it, saved) }
+    }
+    val exportErrors = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+        uri?.let { model.exportErrors(it, saved) }
+    }
     val base = model.fileName.substringBeforeLast('.')
     fun ifSaved(action: () -> Unit) = if (state.changed) dialog(Dialog.Discard(action)) else action()
 
@@ -222,6 +231,15 @@ private fun MenuBar(
                 HorizontalDivider()
                 item(if (showCells) R.string.hide_cells else R.string.show_cells, true) { onCells(!showCells) }
                 item(if (showLayers) R.string.hide_layers else R.string.show_layers, true) { onLayers(!showLayers) }
+            }
+            Menu(R.string.menu_drc) { item ->
+                item(R.string.drc_rules, true) { dialog(Dialog.Rules) }
+                item(R.string.drc_run, model.rules.isNotEmpty()) { model.check() }
+                item(R.string.drc_clear, model.drc?.results?.isNotEmpty() == true) { model.act { it.run("drc_clear") } }
+                HorizontalDivider()
+                item(R.string.drc_open, true) { openRules.launch(arrayOf("*/*")) }
+                item(R.string.drc_save, model.rules.isNotEmpty()) { saveRules.launch("rules.drc") }
+                item(R.string.drc_export, model.drc?.results?.isNotEmpty() == true) { exportErrors.launch("$base.lyrdb") }
             }
             Menu(R.string.menu_help) { item ->
                 item(R.string.help, true) { dialog(Dialog.Help) }
