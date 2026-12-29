@@ -257,9 +257,9 @@ Editor do app Android: `python android/python/test_editor.py`
 
 ## A fazer
 
-- [ ] Revisar e juntar o PR #1, de `claude/wizardly-meitner-kn2bok` para a `main`
-- [ ] Revisar o PR #2 (rascunho), do app: `feature/app-android` para a branch do PR #1. Depois de juntar o #1, trocar a
-      base do #2 para a `main`
+- [ ] Revisar o PR #2 (rascunho), do app: `feature/app-android` para a `main`
+- [ ] Conferir no programa KLayout (o PR #1 foi juntado à `main` em 29/12/2026, commit `c2ab6cb`): arrays com `Ring_Disk` e
+      período de 0,600 µm dos acopladores de grade. Não há registro de que essas conferências foram feitas
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`
