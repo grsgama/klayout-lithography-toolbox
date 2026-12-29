@@ -1,7 +1,7 @@
 # Organograma do projeto
 
 > Leia este arquivo antes de começar qualquer tarefa e atualize-o ao terminar.
-> Última atualização: 2026-12-27
+> Última atualização: 2026-12-28
 
 ## Objetivo
 
@@ -26,11 +26,191 @@ grain.xml                   metadados do pacote (versão 0.0.1)
 Para adicionar uma PCell: função de desenho em `cnst_extended.py` → classe em
 `cnst_extended_pcells.py` → `register_pcell(...)` em `register_library.py`.
 
+## App para Android (branch `feature/app-android`)
+
+Objetivo: app nativo com a **mesma geometria do Linux**, sem reescrever as PCells.
+
+```
+android/
+├── app/                        app em Kotlin (Compose) + Chaquopy; usa os arquivos de `python/` da raiz
+├── klayout/                    receita que compila o motor do KLayout para Android
+├── python/editor.py            o editor: traduz toques e ações para a tela do KLayout
+├── python/app_bridge.py        lista das PCells e seus parâmetros
+└── python/test_editor.py       testa o editor no Linux, com as 166 PCells
+```
+
+- [x] Ponte em Python testada no Linux
+- [x] Pesquisa do que já existe (não foi achado nenhum app com PCells, nem o KLayout empacotado para Android):
+      `dormail/gds-viewer-android` (Kotlin, MIT; referência para a tela, só visualiza), `matanco64/klayout-wasm`
+      (GPL-3; mostra que o motor do KLayout compila fora do desktop), `s910324/KLayoutOnAndroid` (KLayout completo
+      no Termux, via VNC)
+- [x] Motor do KLayout 0.30.14 compilado para `arm64-v8a` e `x86_64` (`android/klayout/build.py`). Nas duas versões:
+      200 testes da biblioteca aprovados e 664 desenhos (166 PCells em 4 escalas) idênticos aos do Linux.
+      A ARM foi testada com `qemu`, não em celular
+- [x] Tela em Kotlin: lista com busca, parâmetros, zoom, camadas, régua que gruda nos vértices, salvar GDS/OASIS
+- [x] APK testado no emulador (Android 8, x86_64): busca, edição, erro, régua, tela deitada; GDS e OASIS salvos
+      iguais aos do Linux
+- [x] Licença: `android/LICENSE` (GPL-3, exigida pelo KLayout embutido)
+- [ ] Testar o APK ARM em **celular real** (gesto de pinça, desempenho, compartilhar, textos em português)
+- [x] Chave de assinatura própria desde a 0.5.1 (certificado SHA-256 `17:DB:12:D2…42:D4:4A`). **Fora do repositório:** o dono
+      recebeu `litho-toolbox.p12` e `signing.properties`; peça os dois a ele para montar uma atualização. Trocar da 0.5.0
+      ou anterior para a 0.5.1 exige desinstalar uma vez
+- [x] Licença na raiz GPL-3 ou posterior, aprovada pelo usuário
+
+#### Versão 0.2: editor de layout (pedido do usuário: "algo bem parecido com o KLayout ou LayoutEditor")
+
+A versão 0.1 funcionou no tablet do usuário. A 0.2 troca a tela de PCell única por um editor completo.
+Decisão: não imitar o KLayout, e sim **usar a própria tela dele** (`klayout.lay.LayoutView`, que compila sem Qt):
+desenho, seleção, ferramentas, réguas e desfazer são os originais. `android/python/editor.py` traduz os toques em
+eventos de mouse e refaz as ações que o KLayout só tem em janelas do Qt (apagar, girar, expandir, propriedades...).
+
+- [x] `editor.py` testado no Linux (`android/python/test_editor.py`): desenho, seleção, booleanas, propriedades,
+      células, camadas, arquivos e as 166 PCells inseridas por toque
+- [x] Tela em Kotlin (menus, ferramentas, células, camadas, propriedades, PCells com prévia): compila
+- [x] Motor com `laybasic`, `layview`, `edt`, `ant` e `img` compilado para x86_64: testes do editor e 200 da
+      biblioteca aprovados dentro do Android
+- [x] Editor testado no emulador (tablet 1280x800): desenho, PCell com prévia, propriedades, união, salvar e abrir
+      GDS (o arquivo abre no Linux com as PCells editáveis), zoom com dois dedos, recuperação ao reabrir, português
+- [x] Motor arm64-v8a: mesmos testes aprovados com `qemu`; APK 0.2.0 (46 MB) montado e enviado ao usuário
+- [x] Usuário confirmou que a 0.2.0 funciona no tablet
+- [ ] Não testado na tela: caminho, texto, parcial, girar, arredondar, células, compartilhar (só pelo `test_editor.py`,
+      exceto compartilhar)
+- [ ] Fora do escopo por enquanto: LVS, scripts, visão 3D
+
+#### Versão 0.3: DXF e CIF (pedido do usuário)
+
+- [x] Leitores e gravadores do próprio KLayout compilados no motor (x86_64 e arm64-v8a)
+- [x] `android/python/dxf.py`: o que o KLayout deixa para o usuário. Ele ignora a unidade gravada no DXF
+      (`$INSUNITS`) e recusa arquivo sem a seção `HEADER`; o app lê a unidade, mostra o tamanho em cada uma e
+      deixa trocar
+- [x] "Unir linhas soltas em polígonos" (modo 3 do KLayout) fica desligado por padrão: ele abre buracos onde
+      polígonos se sobrepõem, e o modo automático já fecha contornos quando o arquivo só tem linhas
+- [x] DXF e CIF são **exportação**: não guardam PCells, então o layout continua marcado como não salvo
+- [x] Testes: 586 camadas (166 PCells em DXF e CIF) relidas com diferença de até 1 nm por borda; editor e 200 da
+      biblioteca aprovados no Android x86_64 e no ARM (`qemu`); abrir e exportar testados na tela do emulador
+- [x] Corrigido: em português do Brasil a barra não mostrava quantos itens estão selecionados (nome de texto igual
+      ao de uma biblioteca do Android; não usar nomes genéricos em `strings.xml`)
+- [ ] Testar com DXF e CIF **reais** de outros programas (só foram usados arquivos feitos para o teste)
+- [ ] Limites dos formatos: CIF grava camadas em maiúsculas e tira símbolos dos nomes de células; acentos em textos
+      se perdem nos dois
+
+#### Versão 0.4: DRC (pedido do usuário)
+
+O usuário confirmou que a 0.3 funciona. O DRC do KLayout roda em Ruby, que o app não tem; `android/python/drc.py` usa as
+mesmas funções do motor (`width_check` etc.).
+
+- [x] Nove verificações: largura, espaço, espaço entre camadas, margem, sobreposição, área, grade, dentro de, não sobrepor
+- [x] Regras guardadas em um script `.drc` que o KLayout do computador também executa. O app só lê esse subconjunto
+      (uma regra por linha) e recusa o arquivo, dizendo a linha, se houver algo que não entende
+- [x] Erros marcados no desenho, com navegação e medida; exportação em `.lyrdb` (Marker Browser do KLayout)
+- [x] Conferido com o DRC do KLayout 0.28.16 (Ubuntu) sobre 163 PCells e 13 regras: 457 mil erros idênticos quando
+      `drc.py` roda no mesmo motor. Entre a 0.28 e a 0.30 (a do app) o próprio KLayout muda até 1% em curvas
+- [x] Testes do editor e 200 da biblioteca aprovados no Android x86_64 e no ARM (`qemu`); criar regra, verificar, ir ao
+      erro, salvar regras, exportar erros e reabrir o app testados no emulador
+- [ ] Desempenho: uma regra grande demais para o desenho (3 µm no `Photonic_Crystal`: 148 mil erros) leva 35 s no
+      computador. O app mostra o progresso e cancela entre regras, não no meio de uma
+- [x] O `.drc` salvo pelo app roda sem alteração na janela do KLayout 0.28.16, com um layout aberto
+- [ ] Não testado: abrir o `.lyrdb` no Marker Browser; botão Cancelar da verificação e "Abrir regras" pela tela
+- [ ] Mensagens de erro do Python aparecem em inglês
+
+#### Versão 0.5: ferramentas do KLayout e do LayoutEditor (pedido do usuário: "todas")
+
+`android/python/tools.py` é um catálogo: cada ferramenta declara a categoria, o título (inglês e português) e os campos; a
+tela (`Tools.kt`) monta o menu, a busca e o formulário a partir dele. **Para acrescentar uma ferramenta basta uma função
+com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferramenta sem teste.
+
+- [x] Desenhar: círculo, elipse, anel, arco/setor, polígono regular, caixa com cantos, cruz, espiral, Bézier, texto em polígonos
+- [x] Seleção: mover, girar por ângulo, escala, matriz, cópias em torno de um ponto, alinhar, distribuir, chanfro, contorno,
+      furos, simplificar, ajustar à grade, trapézios, cortar, XOR, separar, trocar camada, desfazer matriz, PCell em comum
+- [x] Camadas: booleanas, unir, expandir, copiar, esvaziar, renumerar, apagar vazias, preenchimento
+- [x] Células: copiar, trocar, achatar, esvaziar, origem, transformar, recortar, apagar não usadas
+- [x] Análise: estatísticas, área, densidade, buscar formas e textos, seguir conexão (net)
+- [x] Exibição: ir para posição, níveis de hierarquia, tipos de régua, vistas guardadas (só enquanto o app está aberto)
+- [x] Arquivos: importar como célula, comparar (XOR), salvar uma célula, cores `.lyp`, imagem PNG, imagem de fundo (não é salva)
+- [x] Scripts em Python com `pya` (macros `.py`; param após 60 s). Uma ferramenta que falha não deixa mudanças pela metade
+- [x] 79 ferramentas. Corrigido no motor (`android/klayout/android.patch`): imagem com um canal de cor constante saía com
+      cores erradas no ARM (0/0 em `tlDataMapping.cc`; defeito do KLayout 0.30.14). O motor do app não tem libpng:
+      `tools.py` grava o PNG
+- [x] Testado na tela do emulador: anel, área, script, salvar PNG, imagem de fundo, busca de ferramenta e de formas. As
+      outras ferramentas foram testadas só pelo editor (Linux, Android x86_64 e ARM em `qemu`), não pela tela
+- [ ] **Falta do KLayout:** LVS e extração de netlist, Gerber e LEF/DEF, tecnologias, propriedades de usuário,
+      várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
+- [ ] **Falta do LayoutEditor:** editor de esquemas, macros em C++, vetorizar imagem.
+      Inventário feito só pela documentação pública: o programa não foi instalado
+- [ ] Se um salvamento falhar, fica no aparelho o arquivo vazio que o Android criou
+- Atenção: os testes no Android extraído usam uma **cópia** de `android/python` e `python`; atualize-a antes de rodar
+
+#### Versão 0.6: visão 3D das camadas (pedido do usuário)
+
+`android/python/view3d.py` faz de cada camada um sólido (triângulos do topo, da base e das paredes); `View3d.kt` desenha com
+OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a geometria.
+
+- [x] Exibir → Visão 3D: girar, mover e zoom com os dedos; vistas 3D, Topo e Lado; mostrar e ocultar camadas
+- [x] Base e espessura por camada (padrão: 1 µm, uma sobre a outra), guardadas no app **por número de camada**, e valem
+      para todos os layouts; ampliação das alturas, porque filmes finos somem na escala real
+- [x] Só a área visível, para desenhos com mais de 300 mil triângulos (nenhuma das 166 PCells chega a isso)
+- [x] Conferido: volume e área do topo iguais aos do KLayout, normais para fora. Na tela do emulador: giro, alturas,
+      vistas, ocultar, voltar ao app e `Bolometer`
+- [ ] Não testado: gesto de dois dedos na visão 3D (o emulador não simula) e desempenho no tablet
+- [ ] Possíveis próximos passos: exportar STL, ler o script 2.5D (`.lyd25`) do KLayout
+
+#### Versão 0.7: corte transversal (pedido do usuário)
+
+- [x] Exibir → Corte transversal: a próxima régua é a linha do corte; o perfil abre no lugar do editor (`Section.kt`)
+- [x] Mesmas alturas da visão 3D; tocar em uma peça mostra largura, espessura e posição; zoom, ampliação das alturas,
+      ocultar camadas, traçar outra linha
+- [x] Cálculo em `view3d.section`, com inteiros para decidir o lado de cada vértice (um canto nunca conta duas vezes).
+      Conferido com o KLayout (`Edges.inside_part`) em linhas retas e inclinadas; e na tela do emulador
+- [ ] Onde as alturas de duas camadas se sobrepõem, a de base mais alta cobre a outra: não simula relevo nem corrosão
+- [ ] Não testado: gesto de dois dedos no perfil e uso em um tablet real
+- [ ] Possíveis próximos passos: ver a versão 0.8
+
+#### Versão 0.8: salvar a visão 3D e o corte como imagem (pedido do usuário)
+
+- [x] Botão "Salvar imagem…" nas duas telas (`Picture.kt`): PNG com fundo branco e, embaixo, legenda com as camadas
+      visíveis, as alturas e a ampliação usada
+- [x] O corte é redesenhado com até o dobro de pontos da tela; a 3D sai com os pontos da tela (lida do OpenGL)
+- [x] Conferido no emulador: as duas imagens salvas e abertas
+- [ ] Não testado: tablet real
+- [ ] Possíveis próximos passos: imagem 3D com mais pontos, simular deposição e corrosão
+
+#### Versão 0.9: códigos de barras (pedido do usuário)
+
+- [x] Ferramentas → Desenhar formas → "Código de barras, QR ou Data Matrix" e "Série numerada de códigos" (`barcodes.py`,
+      `tools.py`): Data Matrix, QR e Code 128; texto legível embaixo; versão invertida (desenha o fundo)
+- [x] Cada código é uma célula `CODE_...`; a série troca `###` pelo número e recusa códigos encostados
+- [x] QR vem do `segno` (BSD) e Data Matrix do `ppf.datamatrix` (MIT): Python puro, baixados com hash por `klayout/build.py`
+      (`--pure` baixa só eles)
+- [x] Conferido com um leitor independente (`pip install zxing-cpp numpy`; sem ele o teste pula a leitura): os três tipos,
+      normais e invertidos. Na tela do emulador: série Data Matrix e QR
+- [ ] Data Matrix e Code 128 não aceitam acentos (o QR aceita; o texto embaixo depende da fonte do KLayout)
+- [ ] Quadrados na diagonal se tocam só pelo canto: pode virar erro em DRC ou no processo. Não há opção de folga
+- [ ] Não testado: tablet real, leitura de um código fabricado
+
+### Como montar o APK
+
+Precisa do Android SDK (platform 36, build-tools 36.0.0, NDK 28.2.13676358), JDK 17+, Python 3.13, CMake e Ninja.
+
+```bash
+cd android
+ANDROID_HOME=... python3 klayout/build.py --abi arm64-v8a --out klayout/wheels   # demora; só na primeira vez
+./gradlew -Pabis=arm64-v8a :app:testReleaseUnitTest :app:assembleRelease
+# app/build/outputs/apk/release/app-release.apk
+```
+
+Para assinar com a chave do app, copie `litho-toolbox.p12` e `signing.properties` para `android/` (o Git os ignora). Sem eles
+o APK sai com a chave de depuração da máquina e o Android não o aceita como atualização. Confira com
+`apksigner verify --print-certs`.
+
+Cuidado: uma função Python sem retorno chega ao Kotlin como `null` (ver `Bridge.run`).
+
 ## Como testar
 
 Com o KLayout: `klayout -b -r python/test_all_pcells.py`
 
 Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
+
+Editor do app Android: `python android/python/test_editor.py`
 
 ## Feito
 
@@ -77,7 +257,14 @@ Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
 
 ## A fazer
 
-- [ ] Revisar e juntar o pull request de `claude/wizardly-meitner-kn2bok` para a `main`
+- [x] PR #2, do app, juntado à `main` a pedido do usuário, sem teste da versão 0.9.0 em tablet real
+- [ ] Testar a 0.9.0 no tablet: visão 3D e corte com dois dedos, salvar imagem, códigos de barras
+- [x] PR #1 juntado à `main` em 29/12/2026 (commit `c2ab6cb`). Conferido depois, pela IA, no programa KLayout 0.28.16 com a
+      `main` instalada pelo `install.sh`: `Rectangular_Array` de `Ring_Disk` mostra 25 anéis, e os dentes dos dois acopladores
+      de grade saem a cada 0,600 µm. **O usuário não fez essas conferências**. Ele não fabricou nada com a
+      versão antiga (0,629 µm) e não sabe se 0,600 µm serve: definir o período no projeto do acoplador, antes de fabricar
+- [x] Licença aprovada pelo usuário: GPL-3 ou posterior no repositório todo (`LICENSE`, `grain.xml`, READMEs; antes o
+      `grain.xml` dizia "Public Domain"). Domínio público do original segundo a busca na web; a página do NIST não abriu daqui
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`

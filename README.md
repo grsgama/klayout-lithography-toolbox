@@ -55,6 +55,11 @@ This project is a direct Python port of the geometric layouts and algorithms fro
 *   **Original Source:** [NIST CNST Nanolithography Toolbox](https://www.nist.gov/cnst/co-shared-nanofabrication-project/cnst-nanolithography-toolbox)
 *   **Documentation & Reference Code:** The behavior and parameters of the PCells were based on the original Java implementation of the toolbox.
 
+## License
+This repository is free software under the [GNU General Public License](LICENSE), version 3 or later. The Android app includes KLayout, which uses that license.
+
+NIST places the original toolbox in the public domain in the United States (17 U.S.C. § 105), without warranty, and asks users to acknowledge it. That does not change: the license above covers this port, not the original. This project is not affiliated with or endorsed by NIST.
+
 ## AI Model Used
 All code porting, refactoring, geometry bug fixing, duplicate cleaning, automated testing, and repository structuring were created and executed by:
 *   **AI Agent:** Antigravity (an autonomous software engineering AI agent designed by the Google DeepMind team).

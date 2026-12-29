@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.kotlin/
+*.apk
+# The key that signs the app: never in the repository
+signing.properties
+*.jks
+*.p12
+*.keystore

@@ -5,5 +5,5 @@
  <title>Lithography Toolbox PCell Library</title>
  <description>A port of NIST Nanolithography Toolbox shapes as KLayout PCells.</description>
  <author>grsgama</author>
- <license>Public Domain</license>
+ <license>GPL-3.0-or-later</license>
 </salt-grain>

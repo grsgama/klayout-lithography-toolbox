@@ -55,6 +55,11 @@ Este projeto é uma portabilidade direta em Python das estruturas geométricas e
 *   **Fonte Original:** [NIST CNST Nanolithography Toolbox](https://www.nist.gov/cnst/co-shared-nanofabrication-project/cnst-nanolithography-toolbox)
 *   **Documentação e Código de Referência:** O comportamento e parâmetros das PCells foram baseados na versão Java original do toolbox.
 
+## Licença
+Este repositório é software livre sob a [GNU General Public License](LICENSE), versão 3 ou posterior. O app para Android inclui o KLayout, que usa essa licença.
+
+O NIST coloca o toolbox original em domínio público nos Estados Unidos (17 U.S.C. § 105), sem garantia, e pede que o uso seja citado. Isso não muda: a licença acima vale para esta portabilidade, e não para o original. Este projeto não tem vínculo com o NIST nem é endossado por ele.
+
 ## Modelo de Inteligência Artificial Utilizado
 Toda a codificação da portabilidade, refatoração de código, correções de geometria, remoção de duplicatas, testes automatizados e estruturação deste repositório foram criados e executados por:
 *   **Assistente de IA:** Antigravity (um assistente de IA agente de codificação projetado pela equipe do Google DeepMind).
