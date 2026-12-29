@@ -154,7 +154,11 @@ fun DrcPanel(model: EditorModel, modifier: Modifier) {
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val title = if (total == 0) stringResource(R.string.drc_none) else stringResource(R.string.drc_errors, total)
+            val title = when {
+                !drc.check -> stringResource(R.string.results_found, total)
+                total == 0 -> stringResource(R.string.drc_none)
+                else -> stringResource(R.string.drc_errors, total)
+            }
             Text(
                 if (drc.outdated) title + " · " + stringResource(R.string.drc_outdated) else title, Modifier.weight(1f),
                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -184,8 +188,8 @@ fun DrcPanel(model: EditorModel, modifier: Modifier) {
                         }
                     }
                     Text(
-                        if (result.count == 0) "✓" else result.count.toString(), fontWeight = FontWeight.Bold,
-                        color = if (result.count == 0) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
+                        if (result.count == 0 && drc.check) "✓" else result.count.toString(), fontWeight = FontWeight.Bold,
+                        color = if (!drc.check) MaterialTheme.colorScheme.onSurface else if (result.count == 0) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
                     )
                 }
                 HorizontalDivider()

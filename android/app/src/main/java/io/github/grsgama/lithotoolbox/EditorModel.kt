@@ -2,6 +2,7 @@ package io.github.grsgama.lithotoolbox
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -13,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -27,16 +29,21 @@ import org.json.JSONObject
 class Frame(val bitmap: Bitmap, val number: Int)
 
 /** Pixels as in Editor.frame: width, height, then ARGB, all little-endian int32. */
-fun decodeImage(bytes: ByteArray, reuse: Bitmap? = null): Bitmap {
+fun decodeImage(bytes: ByteArray, reuse: Bitmap? = null, opaque: Boolean = false): Bitmap {
     val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()
     val width = buffer.get()
     val height = buffer.get()
     val pixels = IntArray(width * height).also { buffer.get(it) }
+    // KLayout leaves the background images without the opacity
+    if (opaque) for (i in pixels.indices) pixels[i] = pixels[i] or 0xFF000000.toInt()
     val bitmap = reuse?.takeIf { it.width == width && it.height == height }
         ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
     return bitmap
 }
+
+/** Of the background images, in pixels. */
+private const val MAX_IMAGE = 1000
 
 class Import(val name: String, val uri: Uri, val questions: List<Param>)
 
@@ -117,6 +124,10 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
                     // Incomplete file: starts without rules
                 }
             }
+            tools = parseTools(onPython { bridge ->
+                bridge.run("set_language", Locale.getDefault().language)
+                bridge.text("tools")
+            })
             catalog = parseCatalog(onPython { it.catalog() })
             ready = true
             draw()
@@ -191,7 +202,7 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
                     bridge.run("transform_view", done.x / pixelSize / s, done.y / pixelSize / s, s, 0, 0)
                 }
                 // Three images: the one on the screen may still be in use
-                val bitmap = decodeImage(bridge.bytes("frame"), bitmaps[number % 3])
+                val bitmap = decodeImage(bridge.bytes("frame"), bitmaps[number % 3], opaque = true)
                 bitmaps[number % 3] = bitmap
                 bitmap to parseState(bridge.text("state")) { Base64.decode(it, Base64.DEFAULT) }
             }
@@ -429,6 +440,80 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     /** Stops after the rule being checked, which cannot be interrupted. */
     fun stopCheck() {
         checkJob?.cancel()
+    }
+
+    // -- Tools
+
+    var tools by mutableStateOf(Tools())
+        private set
+
+    /** The tool that was chosen, while its values are asked. */
+    var tool by mutableStateOf<Tool?>(null)
+
+    /** The tool that runs when its file is chosen, and its values. */
+    var toolWaiting: Pair<Tool, Map<String, String>>? = null
+
+    /** Title and text of what the last tool said. */
+    var toolResult by mutableStateOf<Pair<String, String>?>(null)
+
+    suspend fun toolFields(tool: Tool): List<Param> = parseParams(onPython { it.text("tool_fields", tool.id) })
+
+    fun toolFile(uri: Uri?) {
+        val (tool, values) = toolWaiting ?: return
+        toolWaiting = null
+        if (uri != null) launchSafely { runTool(tool, values, uri) }
+    }
+
+    /** Fails with IllegalArgumentException if the values are not valid. */
+    suspend fun runTool(tool: Tool, values: Map<String, String>, uri: Uri? = null) {
+        busy = true
+        error = null
+        hand = false
+        try {
+            val text = onPython { bridge ->
+                if (uri == null) return@onPython bridge.text("run_tool", tool.id, JSONObject(values).toString())
+                val file = File(getApplication<Application>().cacheDir, "tool.bin")
+                val resolver = getApplication<Application>().contentResolver
+                try {
+                    when (tool.file) {
+                        "open" -> checkNotNull(resolver.openInputStream(uri)) { uri.toString() }
+                            .use { input -> file.outputStream().use { input.copyTo(it) } }
+                        "open_image" -> writeImage(uri, file)
+                    }
+                    val result = bridge.text("run_tool", tool.id, JSONObject(values + ("path" to file.path)).toString())
+                    if (tool.file == "save" || tool.file == "save_image") {
+                        checkNotNull(resolver.openOutputStream(uri, "wt")) { uri.toString() }
+                            .use { out -> file.inputStream().use { it.copyTo(out) } }
+                    }
+                    result
+                } finally {
+                    file.delete()
+                }
+            }
+            if (text.isNotEmpty()) toolResult = tool.title to text
+        } finally {
+            busy = false
+            draw()
+        }
+    }
+
+    /** The pixels of an image, as the tool "image" of tools.py reads them. Large images are reduced. */
+    private fun writeImage(uri: Uri, file: File) {
+        val resolver = getApplication<Application>().contentResolver
+        fun decode(options: BitmapFactory.Options) =
+            checkNotNull(resolver.openInputStream(uri)) { uri.toString() }.use { BitmapFactory.decodeStream(it, null, options) }
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        decode(options)
+        val size = maxOf(options.outWidth, options.outHeight)
+        while (size / options.inSampleSize.coerceAtLeast(1) > MAX_IMAGE) options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
+        options.inJustDecodeBounds = false
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888
+        val bitmap = requireNotNull(decode(options)) { getApplication<Application>().getString(R.string.not_an_image) }
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val buffer = ByteBuffer.allocate(4 * pixels.size + 8).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.asIntBuffer().put(bitmap.width).put(bitmap.height).put(pixels)
+        file.writeBytes(buffer.array())
     }
 
     // -- Dialogs

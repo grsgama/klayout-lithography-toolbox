@@ -242,13 +242,20 @@ class Checker:
         self.pending.append((rule, found, self._listed(rule, found, cell.layout().dbu), missing))
         if len(self.pending) < len(self.rules):
             return True
-        results = self.pending
+        self._show(self.pending)
+        return False
+
+    def _show(self, results):
         self.clear()
         self.results = results
         for _, _, listed, _ in results:
             for shape, _ in listed[:MAX_MARKERS - len(self.markers)]:
                 self.markers.append(self._marker(shape, 1))
-        return False
+
+    def show(self, results, dbu):
+        """For other tools that find places in the layout. results: pairs of name and region."""
+        rules = [({"name": name, "check": ""}, found) for name, found in results]
+        self._show([(rule, found, self._listed(rule, found, dbu), []) for rule, found in rules])
 
     @staticmethod
     def _listed(rule, found, dbu):
@@ -290,8 +297,9 @@ class Checker:
 
     def state(self):
         """None in "rules" if the check was not run."""
-        state = {"rules": None, "rule": -1, "index": -1, "text": ""}
+        state = {"check": True, "rules": None, "rule": -1, "index": -1, "text": ""}
         if self.results is not None:
+            state["check"] = any(rule["check"] for rule, _, _, _ in self.results)
             state["rules"] = [{"name": rule["name"], "count": found.count(), "listed": len(listed), "missing": missing}
                               for rule, found, listed, missing in self.results]
         if self.position:

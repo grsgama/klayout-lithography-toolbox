@@ -59,6 +59,7 @@ sealed interface Dialog {
     data object PCells : Dialog
     data object Properties : Dialog
     data object Rules : Dialog
+    data class Tools(val category: String?) : Dialog
     data object About : Dialog
     data object Help : Dialog
     /** Asks before losing changes. */
@@ -232,6 +233,7 @@ private fun MenuBar(
                 item(if (showCells) R.string.hide_cells else R.string.show_cells, true) { onCells(!showCells) }
                 item(if (showLayers) R.string.hide_layers else R.string.show_layers, true) { onLayers(!showLayers) }
             }
+            ToolsMenu(model, dialog)
             Menu(R.string.menu_drc) { item ->
                 item(R.string.drc_rules, true) { dialog(Dialog.Rules) }
                 item(R.string.drc_run, model.rules.isNotEmpty()) { model.check() }

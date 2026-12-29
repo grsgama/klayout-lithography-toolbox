@@ -17,6 +17,7 @@ from klayout.lay import ButtonState, LayoutView, ObjectInstPath
 import app_bridge
 import drc
 import dxf
+import tools
 
 LEFT = ButtonState.LeftButton
 SHIFT = ButtonState.ShiftKey
@@ -86,6 +87,8 @@ class Editor:
         self.changes = 0
         self.sent = {}
         self.drc = drc.Checker(self.view)
+        self.bookmarks = {}  # name: cell, box
+        self.script = ""
         self.drc_changes = 0  # self.changes when the rules were checked
         self.new()
 
@@ -101,6 +104,7 @@ class Editor:
 
     def _reset(self):
         self.drc.clear()
+        self.bookmarks = {}
         self.set_mode("select")
         self.view.max_hier_levels = 1000
         self._update_layers()
@@ -304,11 +308,14 @@ class Editor:
 
     def _check_layer(self):
         if self.mode in ("box", "polygon", "path", "text"):
-            it = self.view.current_layer
-            if it.is_null():
-                raise ValueError("Choose a layer first")
-            if not it.current().visible:
-                raise ValueError("The current layer is hidden")
+            self._check_visible_layer()
+
+    def _check_visible_layer(self):
+        it = self.view.current_layer
+        if it.is_null():
+            raise ValueError("Choose a layer first")
+        if not it.current().visible:
+            raise ValueError("The current layer is hidden")
 
     def tap(self, x, y, add=False):
         self.last = (x, y)
@@ -957,6 +964,61 @@ class Editor:
 
     def drc_export(self, path):
         self.drc.export(path, self.cell)
+
+    # -- The tools of tools.py
+
+    def set_language(self, language):
+        tools.language = "pt" if language.startswith("pt") else "en"
+
+    def tools(self):
+        return json.dumps(tools.catalog())
+
+    def tool_fields(self, name):
+        """What has to be asked before the tool can run, in the format of app_bridge.parameters."""
+        return json.dumps(tools.fields(self, name))
+
+    def run_tool(self, name, values_json="{}"):
+        """The text to be shown, or an empty one. If the tool fails, the layout stays as it was."""
+        tool = tools.TOOLS[name]
+        values = tools.values(name, json.loads(values_json))
+        result = []
+        if not tool["edits"]:
+            self._guard(lambda: result.append(tool["run"](self, values)), edits=False)
+            return result[0] or ""
+        if self.points or self.drag:
+            self.set_mode(self.mode)  # also clears the selection
+        title = tools._(*tool["titles"])
+        before = self.manager.transaction_for_undo() if self.manager.has_undo() else None
+        if title == before:
+            title += "\u200b"  # so that the two can be told apart below
+
+        def run():
+            self.view.transaction(title)
+            try:
+                result.append(tool["run"](self, values))
+                # Now, so that one undo takes back the layout and the list of layers
+                self._update_layers()
+            except BaseException:
+                self.view.clear_object_selection()
+                self.view.commit()
+                # KLayout keeps no transaction that has changed nothing
+                if self.manager.has_undo() and self.manager.transaction_for_undo() == title:
+                    self.manager.undo()
+                raise
+            finally:
+                if self.view.is_transacting():
+                    self.view.commit()
+                if not self.layout.is_valid_cell_index(self.view.active_cellview().cell_index):
+                    tops = self.layout.top_cells()
+                    self.view.active_cellview().cell = tops[0] if tops else self.layout.create_cell("TOP")
+        self._guard(run)
+        return result[0] or ""
+
+    def _show_results(self, results):
+        """Marks regions in the drawing, as the errors of the DRC. results: pairs of name and region."""
+        self.view.clear_selection()
+        self.drc.show(results, self.layout.dbu)
+        self.drc_changes = self.changes
 
     # -- Options
 

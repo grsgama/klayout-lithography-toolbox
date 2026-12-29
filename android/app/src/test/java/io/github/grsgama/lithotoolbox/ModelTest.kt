@@ -37,4 +37,7 @@ class ModelTest {
         assertEquals(all.apply(7f, 9f), rest.apply(x, y))
         assertEquals(Movement(), all.after(all))
     }
+
+    @Test
+    fun searchIgnoresAccents() = assertEquals("circulo e selecao", plain("Círculo e Seleção"))
 }

@@ -21,3 +21,17 @@
  
      //  wait if the thread terminated or the timeout has expired
      while (isRunning ()) {
+--- a/src/tl/tl/tlDataMapping.cc
++++ b/src/tl/tl/tlDataMapping.cc
+@@ -380,6 +380,11 @@
+     mp_c = 0;
+   }
+ 
++  //  A constant color channel: 0/0 steps below would give an empty table on ARM
++  if (! (xmax > xmin)) {
++    xmax = xmin + 1.0;
++  }
++
+   std::vector< std::pair<double, double> > table;
+ 
+   if (mp_dm) {

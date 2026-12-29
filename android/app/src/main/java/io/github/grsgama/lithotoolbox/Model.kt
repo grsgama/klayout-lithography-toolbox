@@ -1,11 +1,12 @@
 package io.github.grsgama.lithotoolbox
 
+import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
 
 data class PCell(val library: String, val name: String)
 
-enum class ParamType { INT, DOUBLE, STRING, BOOL, LAYER }
+enum class ParamType { INT, DOUBLE, STRING, BOOL, LAYER, CODE }
 
 data class Param(
     val name: String,
@@ -18,6 +19,12 @@ data class Param(
     /** Description and value of each choice, or empty. */
     val choices: List<Pair<String, String>>,
 )
+
+/** One of tools.py. [file]: null, open, open_image, save or save_image. */
+data class Tool(val id: String, val category: String, val title: String, val hasFields: Boolean, val file: String?, val fileName: String)
+
+/** [categories]: id and title. */
+data class Tools(val categories: List<Pair<String, String>> = emptyList(), val all: List<Tool> = emptyList())
 
 /** [icon]: ARGB pixels, as KLayout draws the layer in its list. */
 class Layer(val source: String, val visible: Boolean, val current: Boolean, val icon: ByteArray)
@@ -34,8 +41,11 @@ data class DrcRule(val name: String = "", val check: String = "width", val layer
 /** Of one rule. Only the first [listed] errors can be shown. [missing]: layers that the layout does not have. */
 data class DrcResult(val name: String, val count: Int, val listed: Int, val missing: List<String>)
 
-/** [rule] and [index] are those of the error being shown, or -1. [text]: its measure. */
-data class Drc(val results: List<DrcResult>, val rule: Int, val index: Int, val text: String, val outdated: Boolean)
+/**
+ * [rule] and [index] are those of the error being shown, or -1. [text]: its measure.
+ * [check] is false if these are the places found by some tool, not errors.
+ */
+data class Drc(val check: Boolean, val results: List<DrcResult>, val rule: Int, val index: Int, val text: String, val outdated: Boolean)
 
 /** What editor.py says after each action. Layers, cells and [drc] are null if they have not changed. */
 data class EditorState(
@@ -88,6 +98,7 @@ fun parseState(text: String, decode: (String) -> ByteArray): EditorState {
         },
         drc = json.optJSONObject("drc")?.let { drc ->
             Drc(
+                drc.getBoolean("check"),
                 drc.optJSONArray("rules")?.objects().orEmpty().map {
                     DrcResult(it.getString("name"), it.getInt("count"), it.getInt("listed"), it.getJSONArray("missing").strings())
                 },
@@ -116,6 +127,22 @@ fun parseParams(text: String): List<Param> = JSONArray(text).objects().map { p -
         },
     )
 }
+
+fun parseTools(text: String): Tools {
+    val json = JSONObject(text)
+    return Tools(
+        json.getJSONArray("categories").objects().map { it.getString("id") to it.getString("title") },
+        json.getJSONArray("tools").objects().map {
+            Tool(
+                it.getString("id"), it.getString("category"), it.getString("title"), it.getBoolean("fields"),
+                if (it.isNull("file")) null else it.getString("file"), it.getString("file_name"),
+            )
+        },
+    )
+}
+
+/** Without accents and capitals, to search. */
+fun plain(text: String): String = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filter { it.category != CharCategory.NON_SPACING_MARK }
 
 fun parseCatalog(text: String): List<PCell> =
     JSONArray(text).objects().map { PCell(it.getString("library"), it.getString("name")) }

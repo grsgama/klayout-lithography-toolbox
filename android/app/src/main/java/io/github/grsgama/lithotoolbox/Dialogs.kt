@@ -26,6 +26,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -50,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -64,10 +66,12 @@ fun Dialogs(model: EditorModel, dialog: Dialog, show: (Dialog) -> Unit) {
     val close = { show(Dialog.None) }
     model.importing?.let { ImportDialog(model, it) }
     model.checking?.let { CheckingDialog(model, it) }
+    ToolRunner(model)
     when (dialog) {
         Dialog.None -> Unit
         Dialog.PCells -> PCellDialog(model, close)
         Dialog.Properties -> PropertiesDialog(model, close)
+        is Dialog.Tools -> ToolsDialog(model, dialog.category, close)
         Dialog.Rules -> RulesDialog(model, close)
         Dialog.About -> Message(R.string.app_name, R.string.about_text, close)
         Dialog.Help -> Message(R.string.help, R.string.help_text, close)
@@ -230,7 +234,7 @@ private fun PCellDialog(model: EditorModel, close: () -> Unit) {
 }
 
 @Composable
-private fun ParameterList(params: List<Param>, values: MutableMap<String, String>) {
+internal fun ParameterList(params: List<Param>, values: MutableMap<String, String>) {
     // Not a LazyColumn, which would drop the field being edited when it is scrolled away
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -271,11 +275,19 @@ internal fun ParameterField(param: Param, value: String, onChange: (String) -> U
             OutlinedTextField(
                 value = value,
                 onValueChange = onChange,
-                singleLine = true,
+                singleLine = param.type != ParamType.CODE,
+                minLines = if (param.type == ParamType.CODE) 12 else 1,
+                textStyle = if (param.type == ParamType.CODE) LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace) else LocalTextStyle.current,
                 enabled = !param.readonly,
                 // The numeric keyboard of some devices has no minus sign or slash
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (param.type == ParamType.STRING) KeyboardType.Text else KeyboardType.Phone,
+                    // Without the changes that keyboards make to words, which would break a script
+                    autoCorrectEnabled = param.type != ParamType.CODE,
+                    keyboardType = when (param.type) {
+                        ParamType.STRING -> KeyboardType.Text
+                        ParamType.CODE -> KeyboardType.Ascii
+                        else -> KeyboardType.Phone
+                    },
                 ),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             )

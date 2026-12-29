@@ -1,6 +1,7 @@
 """Tests editor.py with the touches and actions used by the app.
 
     python3 android/python/test_editor.py      (needs the "klayout" package)
+    python3 android/python/test_editor.py tools   only the tests with names that start so
 """
 import json
 import os
@@ -8,6 +9,8 @@ import pathlib
 import struct
 import sys
 import tempfile
+import traceback
+import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent.parent / "python")]
@@ -16,7 +19,9 @@ import pya  # noqa: E402
 
 import app_bridge  # noqa: E402
 import drc  # noqa: E402
+import tools  # noqa: E402
 from editor import Editor  # noqa: E402
+from klayout.lay import PixelBuffer  # noqa: E402
 from klayout.rdb import ReportDatabase  # noqa: E402
 
 failures = 0
@@ -29,9 +34,9 @@ def check(name, actual, expected=True):
         print(f"FAILED {name}: {actual!r}, expected {expected!r}")
 
 
-def raises(name, text, function, *args):
+def raises(name, text, function, *args, **values):
     try:
-        function(*args)
+        function(*args, **values)
     except Exception as e:
         check(name, text in str(e) and "\n" not in str(e) or str(e))
     else:
@@ -496,6 +501,373 @@ m1.with_area(0, 2.5).output("e")
     check("quoted", "\\#{exit}" in drc.script(odd))
 
 
+def run(e, tool, **values):
+    """As the app: the fields that are not given keep their defaults."""
+    given = {f["name"]: str(f["default"]) for f in json.loads(e.tool_fields(tool))}
+    used.add(tool)
+    given.update({k: str(v) for k, v in values.items()})
+    return e.run_tool(tool, json.dumps(given))
+
+
+def area(e, layer=1):
+    index = e.layout.find_layer(layer, 0)
+    return pya.Region(e.cell.begin_shapes_rec(index)).merged().area() / 1e6
+
+
+def drawn(*boxes, layer=0):
+    e = fresh()
+    index = e.layout.layer_indexes()[layer]
+    for box in boxes:
+        e.cell.shapes(index).insert(pya.DBox(*box))
+    e.action("select_all")
+    return e
+
+
+def near(name, value, expected, tolerance=0.01):
+    check(name, abs(value - expected) <= tolerance * max(1, abs(expected)) or value)
+
+
+used = set()
+
+
+def test_tools_shapes():
+    pi = 3.14159265
+    for tool, values, expected in (
+            ("circle", {"r": 10}, pi * 100), ("ellipse", {"rx": 20, "ry": 10}, pi * 200), ("ring", {}, pi * 36),
+            ("sector", {}, pi * 9), ("sector", {"ri": 0}, pi * 25), ("regular_polygon", {"n": 4}, 200),
+            ("rounded_box", {}, 200 - (4 - pi) * 4), ("rounded_box", {"r": 0}, 200), ("rounded_box", {"r": 5}, 200 - (4 - pi) * 25),
+            ("cross", {}, 56), ("spiral", {"t": 1, "r": 10, "p": 0, "w": 2}, 40 * pi),
+            ("bezier", {"points": "0,0; 5,0; 10,0", "w": 2}, 20)):
+        e = fresh()
+        run(e, tool, **values)
+        near(tool, area(e), expected)
+        check(tool + " selected", state(e)["selected"], 1)
+        e.action("undo")
+        check(tool + " undone", shapes(e), [])
+    e = fresh()
+    run(e, "text_polygons", text="AB", h=20, x=5, y=5)
+    box = e.cell.dbbox()
+    check("text size", (round(box.height(), 1), (box.center() - pya.DPoint(5, 5)).abs() < 0.001), (20.0, True))
+    run(fresh(), "circle", r="2,5")
+    raises("bad number", "invalid value 'x'", run, fresh(), "circle", r="x")
+    raises("negative", "positive", run, fresh(), "circle", r=-1)
+    raises("bad point", "invalid value '1'", run, fresh(), "bezier", points="0,0; 1")
+
+
+def test_tools_selection():
+    e = drawn((0, 0, 10, 5))
+    run(e, "move_by", dx=1, dy=2)
+    check("move by", shapes(e), ["box (1000,2000;11000,7000)"])
+    run(e, "move_by", dx=20, copy=True)
+    check("copy by", len(shapes(e)), 2)
+    e = drawn((0, 0, 10, 5))
+    run(e, "move_to", x=0, y=0)
+    check("move to center", shapes(e), ["box (-5000,-2500;5000,2500)"])
+    run(e, "move_to", x=1, y=1, ref="corner")
+    check("move to corner", shapes(e), ["box (1000,1000;11000,6000)"])
+    run(e, "rotate_by", a=45)
+    near("rotate area", area(e), 50)
+    check("rotate center", e.cell.dbbox().center().to_s(), "6,3.5")
+    run(e, "scale", f=2)
+    near("scale", area(e), 200)
+
+    e = drawn((0, 0, 1, 1))
+    run(e, "array", nx=3, ny=2, px=5, py=4)
+    check("array", (len(shapes(e)), e.cell.dbbox().to_s()), (6, "(0,0;11,5)"))
+    e = drawn((0, 0, 1, 1))
+    e.action("make_cell", "A")
+    run(e, "array", nx=3, ny=2, px=5, py=4)
+    check("array of a cell", ([i.is_regular_array() for i in e.cell.each_inst()], e.cell.dbbox().to_s()), ([True], "(0,0;11,5)"))
+    run(e, "resolve_arrays")
+    check("resolved", ([i.is_regular_array() for i in e.cell.each_inst()], e.cell.dbbox().to_s()), ([False] * 6, "(0,0;11,5)"))
+    check("resolved selected", state(e)["selected"], 6)
+    run(e, "move_up")
+    check("move up", (len(shapes(e)), area(e)), (6, 6.0))
+    e = drawn((10, -1, 12, 1))
+    run(e, "polar_array", x=0, y=0, n=4, a=90)
+    check("polar", (len(shapes(e)), e.cell.dbbox().to_s()), (4, "(-12,-12;12,12)"))
+
+    boxes = ((0, 0, 2, 2), (5, 3, 6, 9), (20, 1, 24, 2))
+    for to, get in (("left", lambda b: b.left), ("right", lambda b: b.right), ("top", lambda b: b.top), ("bottom", lambda b: b.bottom),
+                    ("center", lambda b: b.center().x), ("middle", lambda b: b.center().y)):
+        e = drawn(*boxes)
+        run(e, "align", to=to)
+        check("align " + to, len({get(s.dbbox()) for s in e.cell.shapes(0).each()}), 1)
+    e = drawn(*boxes)
+    run(e, "distribute")
+    spread = sorted((s.dbbox() for s in e.cell.shapes(0).each()), key=lambda b: b.left)
+    check("distribute", [(b.left, b.right) for b in spread], [(0, 2), (10.5, 11.5), (20, 24)])
+    run(e, "distribute", gap=1)
+    spread = sorted((s.dbbox() for s in e.cell.shapes(0).each()), key=lambda b: b.left)
+    check("distribute by gap", [b.left for b in spread], [0, 3, 5])
+
+    for tool, values, expected in (
+            ("size_xy", {"dx": 1, "dy": 0}, 60), ("chamfer", {"d": 1}, 48), ("outline", {"w": 1}, 26),
+            ("outline", {"w": 1, "side": "out"}, 34), ("bounding_box", {}, 50), ("snap", {"g": 4}, 48),
+            ("simplify", {}, 50), ("fill_holes", {}, 50), ("trapezoids", {}, 50), ("cut_at", {"at": 3}, 50)):
+        e = drawn((0, 0, 10, 5))
+        run(e, tool, **values)
+        near(tool, area(e), expected)
+    check("cut", shapes(e), ["box (0,0;3000,5000)", "box (3000,0;10000,5000)"])
+    e = fresh()
+    run(e, "ring")
+    run(e, "fill_holes")
+    near("holes filled", area(e), 314.16)
+    e = drawn((0, 0, 10, 10), (5, 5, 14, 14))
+    run(e, "xor_selection")
+    check("xor", area(e), 131.0)
+    e = drawn((0, 0, 10, 10), (5, 5, 14, 14))
+    run(e, "separate")
+    check("separate", (area(e), len(shapes(e))), (100.0, 2))
+    e = drawn((0, 0, 1, 1))
+    run(e, "change_layer", layer="2/0", copy=True)
+    check("copy to layer", (len(shapes(e)), len(shapes(e, 2))), (1, 1))
+    run(e, "change_layer", layer="3/0")
+    check("to layer", (len(shapes(e, 2)), len(shapes(e, 3))), (0, 1))
+    raises("nothing selected", "Nothing is selected", run, fresh(), "move_by", dx=1)
+    raises("one to align", "two or more", run, drawn((0, 0, 1, 1)), "align")
+
+    e = fresh()
+    e.choose_pcell("NIST_LithoToolbox", "Ring_Disk")
+    e.tap(500, 500)
+    e.set_mode("select")
+    e.action("select_all")
+    run(e, "to_static")
+    check("static", [i.cell.is_proxy() for i in e.cell.each_inst()], [False])
+    e.action("undo")
+    check("static undone", [i.cell.is_proxy() for i in e.cell.each_inst()], [True])
+
+
+def test_tools_layers():
+    e = drawn((0, 0, 10, 10))
+    e.cell.shapes(e.layout.find_layer(2, 0)).insert(pya.DBox(5, 0, 15, 10))
+    for op, expected in (("and", 50), ("not", 50), ("xor", 100), ("or", 150)):
+        text = run(e, "layer_boolean", a="1/0", b="2/0", op=op, result="9/0")
+        check("boolean " + op, area(e, 9), float(expected))
+        check("boolean text", str(expected) in text)
+        e.action("undo")
+        check("boolean undone", e.layout.find_layer(9, 0) is None or shapes(e, 9) == [])
+    run(e, "layer_size", layer="1/0", d=1, result="9/0")
+    check("layer size", area(e, 9), 144.0)
+    run(e, "layer_copy", layer="9/0", result="10/0")
+    check("layer copy", area(e, 10), 144.0)
+    run(e, "layer_merge", layer="9/0", result="11/0")
+    check("layer merge", area(e, 11), 144.0)
+    run(e, "layer_clear", layer="9/0")
+    check("layer clear", shapes(e, 9), [])
+    run(e, "layer_edit", layer="10/0", new="metal (20/5)")
+    state(e)
+    check("layer edit", "metal 20/5" in [node.source.split("@")[0] for node in e.view.each_layer()], True)
+    raises("existing layer", "already exists", run, e, "layer_edit", layer="1/0", new="2/0")
+    check("empty layers", run(e, "layers_unused"), "Layers deleted: 2")
+    check("layers left", [i.layer for i in e.layout.layer_infos()], [1, 2, 20, 11])
+    check("listed layers", len(e._layers()), 4)
+    e.action("undo")
+
+    e = drawn((0, 0, 21, 11))
+    check("fill", run(e, "fill", area="1/0", w=1, h=1, s=1, m=1, result="5/0"), "Boxes placed: 50")
+    check("fill area", area(e, 5), 50.0)
+    check("fill margin", e.cell.dbbox(e.layout.find_layer(5, 0)).inside(pya.DBox(1, 1, 20, 10)))
+    raises("fill too large", "do not fit", run, e, "fill", area="1/0", w=100, h=100, result="6/0")
+
+
+def test_tools_cells():
+    e = drawn((0, 0, 10, 10))
+    e.action("make_cell", "A")
+    run(e, "cell_copy", cell="A", name="B")
+    check("copy", e.layout.cell("B").dbbox().to_s(), "(0,0;10,10)")
+    e.layout.cell("B").shapes(0).insert(pya.DBox(0, 0, 20, 20))
+    check("replace", run(e, "cell_replace", cell="A", by="B"), "Instances changed: 1")
+    check("replaced", e.cell.dbbox().to_s(), "(0,0;20,20)")
+    raises("recursive", "inside itself", run, e, "cell_replace", cell="B", by="TOP")
+    check("not changed", e.cell.dbbox().to_s(), "(0,0;20,20)")
+    check("unused", run(e, "cells_unused"), "Cells deleted: 1")
+    e.action("undo")
+    e.show_cell(e.layout.cell("B").cell_index())
+    run(e, "cell_origin", to="center")
+    check("origin", (e.cell.dbbox().to_s(), e.layout.cell("TOP").dbbox().to_s()), ("(-10,-10;10,10)", "(0,0;20,20)"))
+    run(e, "cell_transform", a=90, dx=5)
+    check("transform", e.cell.dbbox().to_s(), "(-5,-10;15,10)")
+    e.show_cell(e.layout.cell("TOP").cell_index())
+    run(e, "cell_clip", name="C", x1=0, y1=0, x2=10, y2=5)
+    check("clip", e.layout.cell("C").dbbox().to_s(), "(5,0;10,5)")
+    run(e, "cell_flatten", cell="TOP")
+    check("flatten", (len(list(e.cell.each_inst())), len(shapes(e))), (0, 2))
+    run(e, "cell_clear", cell="TOP")
+    check("clear", e.cell.is_empty())
+
+    e = fresh()
+    e.choose_pcell("NIST_LithoToolbox", "Ring_Disk")
+    e.tap(500, 500)
+    before = e.cell.dbbox().to_s()
+    check("all static", run(e, "cells_static"), "PCells converted: 1")
+    check("no proxies", (any(c.is_proxy() for c in e.layout.each_cell()), e.cell.dbbox().to_s()), (False, before))
+
+
+def test_tools_analysis():
+    e = drawn((0, 0, 10, 5), (20, 0, 21, 1))
+    e.cell.shapes(0).insert(pya.DText("label", 1, 1))
+    check("stats", "1/0: shapes: 3" in run(e, "stats"))
+    text = run(e, "area_selection")
+    check("area", "polygons: 2, area 51 µm², perimeter 34 µm" in text or text)
+    check("area of layers", "area 51 µm²" in run(e, "area_layers"))
+    text = run(e, "density", layer="1/0", w=10)
+    check("density", "Highest: 100.0%" in text and "Whole cell: 48.6%" in text or text)
+    run(e, "search", layer="1/0", by="area", min=1, max=1)
+    result = state(e)["drc"]
+    check("search", (result["check"], result["rules"][0]["count"]), (False, 1))
+    e.drc_go(0, 0)
+    check("search shown", state(e)["drc"]["text"], "1 µm²")
+    run(e, "search_text", text="lab*")
+    check("text", state(e)["drc"]["rules"][0]["count"], 1)
+    run(e, "clear_results")
+    check("cleared", state(e)["drc"]["rules"], None)
+
+    e = drawn((0, 0, 10, 1), (0, 5, 10, 6))
+    e.cell.shapes(e.layout.find_layer(2, 0)).insert(pya.DBox(9, 0, 10, 1))
+    e.cell.shapes(e.layout.find_layer(3, 0)).insert(pya.DBox(9, 0, 10, 20))
+    e.view.clear_selection()
+    e.set_mode("select")
+    e.tap(510, 495)
+    check("net picked", state(e)["selected"], 1)
+    run(e, "trace_net", stack="1/0, 2/0, 3/0")
+    check("net", [r["count"] for r in state(e)["drc"]["rules"]], [1, 1, 1])
+
+
+def test_tools_view():
+    e = drawn((0, 0, 10, 5))
+    run(e, "goto", x=5, y=2, w=10)
+    check("goto", (round(e.view.box().width(), 6), e.view.box().center().to_s()), (10.0, "5,2"))
+    run(e, "bookmark", name="here")
+    run(e, "zoom_in")
+    check("zoom in", round(e.view.box().width(), 6), 5.0)
+    run(e, "zoom_out")
+    e.fit()
+    run(e, "bookmark_goto", name="here")
+    check("bookmark", round(e.view.box().width(), 6), 10.0)
+    run(e, "levels", n="1")
+    check("levels", e.view.max_hier_levels, 1)
+    run(e, "levels", n="1000")
+    for tool in ("show_texts", "show_grid", "show_frames", "no_stipple"):
+        first = e.frame()
+        run(e, tool)
+        run(e, tool)
+        check(tool, e.frame() == first)
+    run(e, "no_stipple")
+    check("stipple changes the image", e.frame() != first)
+    for kind in ("box", "ellipse", "cross", "arrow", "measure", "ruler"):
+        run(e, "ruler_style", kind=kind)
+        e.action("clear_rulers")
+        drag(e, (100, 100), (200, 300))
+        found = list(e.view.each_annotation())
+        check("ruler " + kind, len(found), 1)
+        check("ruler style " + kind, (found[0].fmt, found[0].outline) == (tools.RULERS[kind][2], getattr(tools.Annotation, tools.RULERS[kind][4])))
+
+
+def test_tools_files():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "a.gds")
+        other = pya.Layout()
+        other.dbu = 0.005
+        cell = other.create_cell("TOP")
+        cell.shapes(other.layer(1, 0)).insert(pya.DBox(0, 0, 10, 10))
+        other.write(path)
+        e = drawn((0, 0, 10, 10))
+        run(e, "compare", path=path)
+        check("equal", sum(r["count"] for r in state(e)["drc"]["rules"]), 0)
+        e.cell.shapes(0).insert(pya.DBox(20, 0, 21, 1))
+        run(e, "compare", path=path)
+        check("different", sum(r["count"] for r in state(e)["drc"]["rules"]), 1)
+        run(e, "import_cell", path=path, x=100, y=0)
+        check("import", (e.cell.dbbox().to_s(), state(e)["selected"]), ("(0,0;110,10)", 1))
+        e.action("undo")
+        check("import undone", e.cell.dbbox().to_s(), "(0,0;21,10)")
+        run(e, "save_cell", path=os.path.join(folder, "cell.gds"), cell="TOP")
+        saved = pya.Layout()
+        saved.read(os.path.join(folder, "cell.gds"))
+        check("save cell", saved.top_cell().dbbox().to_s(), "(0,0;21,10)")
+        path = os.path.join(folder, "a.lyp")
+        e.set_layer_color(0, 0x123456)
+        run(e, "lyp_save", path=path)
+        e.set_layer_color(0, 0xFFFFFF)
+        run(e, "lyp_load", path=path)
+        check("lyp", next(e.view.each_layer()).fill_color & 0xFFFFFF, 0x123456)
+        path = os.path.join(folder, "a.png")
+        run(e, "screenshot", path=path, w=400)
+        with open(path, "rb") as f:
+            header = f.read(24)
+        check("png", (header[:4], struct.unpack(">II", header[16:])), (b"\x89PNG", (400, 400)))
+        path = os.path.join(folder, "image")
+        with open(path, "wb") as f:  # red over green
+            f.write(struct.pack("<II", 1, 2) + struct.pack("<II", 0xFFFF0000, 0xFF00FF00))
+        e = fresh()
+        e.view.set_config("grid-visible", "false")
+        run(e, "image", path=path, x=0, y=0, w=20)
+        frame = e.frame()
+        pixel = [hex(struct.unpack_from("<I", frame, 8 + 4 * (1000 * y + 500))[0]) for y in (450, 550)]
+        check("image", pixel, ["0xfe0000", "0xfe00"])  # the app makes them opaque
+        path = os.path.join(folder, "b.png")
+        run(e, "screenshot", path=path, w=100)
+        with open(path, "rb") as f:
+            png = f.read()
+        start = png.index(b"IDAT") + 4
+        rows = zlib.decompress(png[start:start + struct.unpack(">I", png[start - 8:start - 4])[0]])
+        check("image saved", [rows[301 * y + 1 + 150:][:3].hex() for y in (45, 55)], ["fe0000", "00fe00"])
+        try:
+            read = PixelBuffer.from_png_data(png)
+        except RuntimeError:  # built without PNG, as in the app
+            read = None
+        check("png is valid", read is None or (read.width(), hex(read.pixel(50, 45) & 0xFFFFFF)) == (100, "0xfe0000"))
+        run(e, "images_clear")
+        check("no image", len(list(e.view.each_image())), 0)
+
+
+def test_tools_scripts():
+    e = fresh()
+    check("example", run(e, "script"), "Shapes: 5")
+    check("shapes", len(shapes(e)), 5)
+    e.action("undo")
+    check("undone", shapes(e), [])
+    raises("line", "Line 3: ZeroDivisionError", run, e, "script", code="cell.shapes(0).insert(pya.DBox(0, 0, 1, 1))\n\n1 / 0")
+    check("nothing left", shapes(e), [])
+    raises("syntax", "Line 2: SyntaxError", run, e, "script", code="a = 1\nif:")
+    check("macro", run(e, "script", code="view = pya.Application.instance().main_window().current_view()\nprint(view.active_cellview().cell.name)"), "TOP")
+    check("macro view", run(e, "script", code="print(pya.LayoutView.current().active_cellview().layout().dbu, pya.CellView.active().cell.name)"), "0.001 TOP")
+    limit, tools.SCRIPT_SECONDS = tools.SCRIPT_SECONDS, 0.5
+    raises("endless", "Stopped after", run, e, "script", code="while True:\n    pass")
+    tools.SCRIPT_SECONDS = limit
+    run(e, "script", code="cell.delete()")
+    check("cell deleted", state(e)["cells"]["top"] != [])
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "a.py")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("print('µ')")
+        check("file", run(e, "script_file", path=path), "µ")
+
+
+def test_tools_failure():
+    """A tool that fails after changing something leaves nothing behind, and undoes only itself."""
+    e = drawn((0, 0, 1, 1))
+    bad = "cell.shapes(0).insert(pya.DBox(5, 5, 6, 6))\nraise ValueError('x')"
+    run(e, "script", code="cell.shapes(0).insert(pya.DBox(2, 2, 3, 3))")
+    for _ in range(2):
+        raises("fails", "ValueError: x", run, e, "script", code=bad)
+        raises("fails early", "ValueError: y", run, e, "script", code="raise ValueError('y')")
+    check("kept", len(shapes(e)), 2)
+    e.set_language("pt-BR")
+    titles = [t["title"] for t in json.loads(e.tools())["tools"]]
+    check("portuguese", "Círculo" in titles)
+    e.set_language("en-US")
+    check("english", "Circle" in [t["title"] for t in json.loads(e.tools())["tools"]])
+    # Every tool can at least describe its fields, even with nothing in the layout
+    e = fresh()
+    e.action("select_all")
+    for name in tools.TOOLS:
+        json.loads(e.tool_fields(name))
+    missing = sorted(set(tools.TOOLS) - used)
+    check("all tools tested", missing, [])
+
+
 def test_view():
     e = fresh()
     before = e._micron_point(300, 200)
@@ -513,7 +885,11 @@ def test_view():
 
 
 for name, test in list(globals().items()):
-    if name.startswith("test_"):
-        test()
+    if name.startswith("test_" + "".join(sys.argv[1:])):
+        try:
+            test()
+        except Exception as e:
+            traceback.print_exc()
+            check(name, repr(e), "")
 print("Failures:", failures)
 sys.exit(1 if failures else 0)

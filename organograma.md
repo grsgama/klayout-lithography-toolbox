@@ -112,6 +112,33 @@ mesmas funções do motor (`width_check` etc.).
 - [ ] Não testado: abrir o `.lyrdb` no Marker Browser; botão Cancelar da verificação e "Abrir regras" pela tela
 - [ ] Mensagens de erro do Python aparecem em inglês
 
+#### Versão 0.5: ferramentas do KLayout e do LayoutEditor (pedido do usuário: "todas")
+
+`android/python/tools.py` é um catálogo: cada ferramenta declara a categoria, o título (inglês e português) e os campos; a
+tela (`Tools.kt`) monta o menu, a busca e o formulário a partir dele. **Para acrescentar uma ferramenta basta uma função
+com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferramenta sem teste.
+
+- [x] Desenhar: círculo, elipse, anel, arco/setor, polígono regular, caixa com cantos, cruz, espiral, Bézier, texto em polígonos
+- [x] Seleção: mover, girar por ângulo, escala, matriz, cópias em torno de um ponto, alinhar, distribuir, chanfro, contorno,
+      furos, simplificar, ajustar à grade, trapézios, cortar, XOR, separar, trocar camada, desfazer matriz, PCell em comum
+- [x] Camadas: booleanas, unir, expandir, copiar, esvaziar, renumerar, apagar vazias, preenchimento
+- [x] Células: copiar, trocar, achatar, esvaziar, origem, transformar, recortar, apagar não usadas
+- [x] Análise: estatísticas, área, densidade, buscar formas e textos, seguir conexão (net)
+- [x] Exibição: ir para posição, níveis de hierarquia, tipos de régua, vistas guardadas (só enquanto o app está aberto)
+- [x] Arquivos: importar como célula, comparar (XOR), salvar uma célula, cores `.lyp`, imagem PNG, imagem de fundo (não é salva)
+- [x] Scripts em Python com `pya` (macros `.py`; param após 60 s). Uma ferramenta que falha não deixa mudanças pela metade
+- [x] 79 ferramentas. Corrigido no motor (`android/klayout/android.patch`): imagem com um canal de cor constante saía com
+      cores erradas no ARM (0/0 em `tlDataMapping.cc`; defeito do KLayout 0.30.14). O motor do app não tem libpng:
+      `tools.py` grava o PNG
+- [x] Testado na tela do emulador: anel, área, script, salvar PNG, imagem de fundo, busca de ferramenta e de formas. As
+      outras ferramentas foram testadas só pelo editor (Linux, Android x86_64 e ARM em `qemu`), não pela tela
+- [ ] **Falta do KLayout:** LVS e extração de netlist, visão 2.5D, Gerber e LEF/DEF, tecnologias, propriedades de usuário,
+      várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
+- [ ] **Falta do LayoutEditor:** visão 3D, códigos de barras, editor de esquemas, macros em C++, vetorizar imagem.
+      Inventário feito só pela documentação pública: o programa não foi instalado
+- [ ] Se um salvamento falhar, fica no aparelho o arquivo vazio que o Android criou
+- Atenção: os testes no Android extraído usam uma **cópia** de `android/python` e `python`; atualize-a antes de rodar
+
 ### Como montar o APK
 
 Precisa do Android SDK (platform 36, build-tools 36.0.0, NDK 28.2.13676358), JDK 17+, Python 3.13, CMake e Ninja.
