@@ -108,8 +108,8 @@ mesmas funções do motor (`width_check` etc.).
       erro, salvar regras, exportar erros e reabrir o app testados no emulador
 - [ ] Desempenho: uma regra grande demais para o desenho (3 µm no `Photonic_Crystal`: 148 mil erros) leva 35 s no
       computador. O app mostra o progresso e cancela entre regras, não no meio de uma
-- [ ] Não testado: executar o `.drc` e abrir o `.lyrdb` na janela do KLayout (só pela linha de comando); botão
-      Cancelar da verificação; "Abrir regras" pela tela
+- [x] O `.drc` salvo pelo app roda sem alteração na janela do KLayout 0.28.16, com um layout aberto
+- [ ] Não testado: abrir o `.lyrdb` no Marker Browser; botão Cancelar da verificação e "Abrir regras" pela tela
 - [ ] Mensagens de erro do Python aparecem em inglês
 
 ### Como montar o APK
