@@ -34,6 +34,7 @@ class Bridge(context: Context) {
             block()
         } catch (e: PyException) {
             // "ValueError: message" -> "message"
-            throw IllegalArgumentException(e.message?.substringAfter(": ") ?: e.toString(), e)
+            val message = e.message?.substringAfter(": ") ?: e.toString()
+            throw IllegalArgumentException(editor.callAttr("translate", message).toString(), e)
         }
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.compose.runtime.getValue
@@ -337,10 +338,13 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         busy = true
         error = null
         try {
-            val file = write(name)
+            withContext(Dispatchers.IO) {
+                removingEmpty(uri) {
+                    val file = write(name)
+                    onPython { copyTo(uri, file) }
+                }
+            }
             onPython { bridge ->
-                val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-                checkNotNull(stream) { uri.toString() }.use { out -> file.inputStream().use { it.copyTo(out) } }
                 bridge.run("mark_saved")
                 session.delete()
             }
@@ -352,6 +356,31 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun copyTo(uri: Uri, file: File) {
+        val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+        checkNotNull(stream) { uri.toString() }.use { out -> file.inputStream().use { it.copyTo(out) } }
+    }
+
+    /**
+     * Android creates the file before the app writes it. If [write] fails, removes the file, but only
+     * if it was empty before: never one that already had something. Slow: not on the main thread.
+     */
+    private inline fun <T> removingEmpty(uri: Uri, write: () -> T): T {
+        val empty = sizeOf(uri) == 0L
+        try {
+            return write()
+        } catch (e: Exception) {
+            if (empty) runCatching { DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, uri) }
+            throw e
+        }
+    }
+
+    /** Null if unknown. */
+    private fun sizeOf(uri: Uri): Long? = runCatching {
+        getApplication<Application>().contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+    }.getOrNull()
+
     /** Writes a copy in a format that does not keep everything: the layout still counts as not saved. */
     fun export(uri: Uri, format: String, done: String) = writeWith("save", uri, "export.$format", done)
 
@@ -360,10 +389,11 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         busy = true
         error = null
         try {
-            val file = write(name, function)
-            onPython {
-                val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-                checkNotNull(stream) { uri.toString() }.use { out -> file.inputStream().use { it.copyTo(out) } }
+            withContext(Dispatchers.IO) {
+                removingEmpty(uri) {
+                    val file = write(name, function)
+                    onPython { copyTo(uri, file) }
+                }
             }
             message = done
         } finally {
@@ -494,8 +524,10 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         val bitmap = checkNotNull(picture)
         picture = null
         withContext(Dispatchers.IO) {
-            checkNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt")) { uri.toString() }
-                .use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { uri.toString() } }
+            removingEmpty(uri) {
+                checkNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt")) { uri.toString() }
+                    .use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { uri.toString() } }
+            }
         }
         message = done
     }
@@ -532,18 +564,18 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
                 if (uri == null) return@onPython bridge.text("run_tool", tool.id, JSONObject(values).toString())
                 val file = File(getApplication<Application>().cacheDir, "tool.bin")
                 val resolver = getApplication<Application>().contentResolver
-                try {
+                fun run(): String {
                     when (tool.file) {
                         "open" -> checkNotNull(resolver.openInputStream(uri)) { uri.toString() }
                             .use { input -> file.outputStream().use { input.copyTo(it) } }
                         "open_image" -> writeImage(uri, file)
                     }
                     val result = bridge.text("run_tool", tool.id, JSONObject(values + ("path" to file.path)).toString())
-                    if (tool.file == "save" || tool.file == "save_image") {
-                        checkNotNull(resolver.openOutputStream(uri, "wt")) { uri.toString() }
-                            .use { out -> file.inputStream().use { it.copyTo(out) } }
-                    }
-                    result
+                    if (tool.file == "save" || tool.file == "save_image") copyTo(uri, file)
+                    return result
+                }
+                try {
+                    if (tool.file?.startsWith("save") == true) removingEmpty(uri) { run() } else run()
                 } finally {
                     file.delete()
                 }
