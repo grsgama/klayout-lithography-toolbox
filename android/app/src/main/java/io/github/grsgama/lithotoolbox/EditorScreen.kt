@@ -59,6 +59,8 @@ sealed interface Dialog {
     data object PCells : Dialog
     data object Properties : Dialog
     data object Rules : Dialog
+    /** Not a window: takes the place of the editor. */
+    data object View3d : Dialog
     data class Tools(val category: String?) : Dialog
     data object About : Dialog
     data object Help : Dialog
@@ -82,6 +84,10 @@ fun EditorScreen(model: EditorModel) {
         val wide = maxWidth >= 700.dp
         var showCells by rememberSaveable { mutableStateOf(wide) }
         var showLayers by rememberSaveable { mutableStateOf(wide) }
+        if (dialog == Dialog.View3d) {
+            View3dScreen(model) { dialog = Dialog.None }
+            return@BoxWithConstraints
+        }
         Column(Modifier.fillMaxSize()) {
             MenuBar(model, { dialog = it }, showCells, { showCells = it }, showLayers, { showLayers = it })
             HorizontalDivider()
@@ -224,6 +230,7 @@ private fun MenuBar(
             Menu(R.string.menu_view) { item ->
                 item(R.string.fit, true) { model.act { it.run("fit") } }
                 item(R.string.fit_selection, some) { model.act { it.run("fit_selection") } }
+                item(R.string.view_3d_open, true) { dialog(Dialog.View3d) }
                 item(R.string.clear_rulers, true) { model.action("clear_rulers") }
                 item(R.string.background, true) {
                     val next = if (state.background == "#000000") "#ffffff" else "#000000"

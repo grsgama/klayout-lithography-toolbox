@@ -68,7 +68,7 @@ fun Dialogs(model: EditorModel, dialog: Dialog, show: (Dialog) -> Unit) {
     model.checking?.let { CheckingDialog(model, it) }
     ToolRunner(model)
     when (dialog) {
-        Dialog.None -> Unit
+        Dialog.None, Dialog.View3d -> Unit
         Dialog.PCells -> PCellDialog(model, close)
         Dialog.Properties -> PropertiesDialog(model, close)
         is Dialog.Tools -> ToolsDialog(model, dialog.category, close)

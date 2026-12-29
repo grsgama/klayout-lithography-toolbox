@@ -112,6 +112,10 @@ fun parseRules(text: String): List<DrcRule> = JSONArray(text).objects().map {
     DrcRule(it.getString("name"), it.getString("check"), it.getString("layer"), it.getString("other"), it.getString("value"))
 }
 
+fun parseStack(text: String): List<StackLayer> = JSONArray(text).objects().map {
+    StackLayer(it.getString("name"), it.getInt("color"), it.getDouble("base").toFloat(), it.getDouble("height").toFloat())
+}
+
 fun parseParams(text: String): List<Param> = JSONArray(text).objects().map { p ->
     val choices = p.getJSONArray("choices")
     Param(

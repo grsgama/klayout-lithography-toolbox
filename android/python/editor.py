@@ -18,6 +18,7 @@ import app_bridge
 import drc
 import dxf
 import tools
+import view3d
 
 LEFT = ButtonState.LeftButton
 SHIFT = ButtonState.ShiftKey
@@ -87,6 +88,7 @@ class Editor:
         self.changes = 0
         self.sent = {}
         self.drc = drc.Checker(self.view)
+        self.stack = view3d.Stack()
         self.bookmarks = {}  # name: cell, box
         self.script = ""
         self.drc_changes = 0  # self.changes when the rules were checked
@@ -964,6 +966,27 @@ class Editor:
 
     def drc_export(self, path):
         self.drc.export(path, self.cell)
+
+    # -- 3D view
+
+    def stack_layers(self):
+        """The layers of the mesh, from view3d.py, with their heights."""
+        layers = view3d.used_layers(self.view, self.cell)
+        self.stack.complete([name for name, _, _ in layers])
+        return json.dumps([{"name": name, "color": color, "base": self.stack.heights[name][0],
+                            "height": self.stack.heights[name][1]} for name, _, color in layers])
+
+    def stack_set(self, name, base, height):
+        self.stack.set(name, _number("Base", base), _number("Thickness", height))
+
+    def stack_load(self, path):
+        self.stack.load(path)
+
+    def stack_save(self, path):
+        self.stack.save(path)
+
+    def mesh(self, visible_only):
+        return view3d.mesh(self.view, self.cell, self.view.box() if visible_only else None)
 
     # -- The tools of tools.py
 

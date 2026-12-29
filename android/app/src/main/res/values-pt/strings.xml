@@ -6,6 +6,15 @@
     <string name="menu_edit">Editar</string>
     <string name="menu_selection">Seleção</string>
     <string name="menu_view">Exibir</string>
+    <string name="view_3d">Visão 3D</string>
+    <string name="view_3d_open">Visão 3D…</string>
+    <string name="view_top">Topo</string>
+    <string name="view_side">Lado</string>
+    <string name="zoom_z">Alturas × %1$s</string>
+    <string name="visible_area_only">Só a área que estava visível</string>
+    <string name="view_3d_hint">Toque em uma camada para definir as alturas. Um dedo gira; dois movem e dão zoom.</string>
+    <string name="layer_base">Base</string>
+    <string name="layer_height">Espessura</string>
     <string name="menu_tools">Ferramentas</string>
     <string name="tools_all">Todas, com busca…</string>
     <string name="run_tool">Executar</string>

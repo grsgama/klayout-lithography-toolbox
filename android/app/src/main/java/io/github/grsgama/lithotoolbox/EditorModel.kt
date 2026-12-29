@@ -94,6 +94,7 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     private var sessionChanges = -1
     private val session = File(application.filesDir, "session.oas")
     private val rulesFile = File(application.filesDir, "rules.drc")
+    private val stackFile = File(application.filesDir, "stack.json")
     private val incoming = File(application.cacheDir, "open.bin")
 
     /** A file that can only be opened after some questions to the user. */
@@ -122,6 +123,13 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
                     }
                 } catch (_: IllegalArgumentException) {
                     // Incomplete file: starts without rules
+                }
+            }
+            if (stackFile.exists()) {
+                try {
+                    onPython { it.run("stack_load", stackFile.path) }
+                } catch (_: IllegalArgumentException) {
+                    // Incomplete file: starts with the default heights
                 }
             }
             tools = parseTools(onPython { bridge ->
@@ -440,6 +448,19 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     /** Stops after the rule being checked, which cannot be interrupted. */
     fun stopCheck() {
         checkJob?.cancel()
+    }
+
+    // -- 3D view
+
+    /** The layers with shapes and their solids, in the same order. */
+    suspend fun mesh(visibleOnly: Boolean): Pair<List<StackLayer>, Mesh> = onPython { bridge ->
+        parseStack(bridge.text("stack_layers")) to parseMesh(bridge.bytes("mesh", visibleOnly))
+    }
+
+    suspend fun setHeight(layer: String, base: String, height: String): List<StackLayer> = onPython { bridge ->
+        bridge.run("stack_set", layer, base, height)
+        bridge.run("stack_save", stackFile.path)
+        parseStack(bridge.text("stack_layers"))
     }
 
     // -- Tools

@@ -6,6 +6,15 @@
     <string name="menu_edit">Edit</string>
     <string name="menu_selection">Selection</string>
     <string name="menu_view">View</string>
+    <string name="view_3d">3D view</string>
+    <string name="view_3d_open">3D view…</string>
+    <string name="view_top">Top</string>
+    <string name="view_side">Side</string>
+    <string name="zoom_z">Heights × %1$s</string>
+    <string name="visible_area_only">Only the area that was visible</string>
+    <string name="view_3d_hint">Tap a layer to set its heights. One finger turns; two move and zoom.</string>
+    <string name="layer_base">Base</string>
+    <string name="layer_height">Thickness</string>
     <string name="menu_tools">Tools</string>
     <string name="tools_all">All tools, with search…</string>
     <string name="run_tool">Run</string>

@@ -133,12 +133,26 @@ com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferrame
       `tools.py` grava o PNG
 - [x] Testado na tela do emulador: anel, área, script, salvar PNG, imagem de fundo, busca de ferramenta e de formas. As
       outras ferramentas foram testadas só pelo editor (Linux, Android x86_64 e ARM em `qemu`), não pela tela
-- [ ] **Falta do KLayout:** LVS e extração de netlist, visão 2.5D, Gerber e LEF/DEF, tecnologias, propriedades de usuário,
+- [ ] **Falta do KLayout:** LVS e extração de netlist, Gerber e LEF/DEF, tecnologias, propriedades de usuário,
       várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
-- [ ] **Falta do LayoutEditor:** visão 3D, códigos de barras, editor de esquemas, macros em C++, vetorizar imagem.
+- [ ] **Falta do LayoutEditor:** códigos de barras, editor de esquemas, macros em C++, vetorizar imagem.
       Inventário feito só pela documentação pública: o programa não foi instalado
 - [ ] Se um salvamento falhar, fica no aparelho o arquivo vazio que o Android criou
 - Atenção: os testes no Android extraído usam uma **cópia** de `android/python` e `python`; atualize-a antes de rodar
+
+#### Versão 0.6: visão 3D das camadas (pedido do usuário)
+
+`android/python/view3d.py` faz de cada camada um sólido (triângulos do topo, da base e das paredes); `View3d.kt` desenha com
+OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a geometria.
+
+- [x] Exibir → Visão 3D: girar, mover e zoom com os dedos; vistas 3D, Topo e Lado; mostrar e ocultar camadas
+- [x] Base e espessura por camada (padrão: 1 µm, uma sobre a outra), guardadas no app **por número de camada**, e valem
+      para todos os layouts; ampliação das alturas, porque filmes finos somem na escala real
+- [x] Só a área visível, para desenhos com mais de 300 mil triângulos (nenhuma das 166 PCells chega a isso)
+- [x] Conferido: volume e área do topo iguais aos do KLayout, normais para fora. Na tela do emulador: giro, alturas,
+      vistas, ocultar, voltar ao app e `Bolometer`
+- [ ] Não testado: gesto de dois dedos na visão 3D (o emulador não simula) e desempenho no tablet
+- [ ] Possíveis próximos passos: corte transversal, salvar a imagem 3D, exportar STL, ler o script 2.5D (`.lyd25`) do KLayout
 
 ### Como montar o APK
 

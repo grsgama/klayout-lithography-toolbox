@@ -20,6 +20,7 @@ import pya  # noqa: E402
 import app_bridge  # noqa: E402
 import drc  # noqa: E402
 import tools  # noqa: E402
+import view3d  # noqa: E402
 from editor import Editor  # noqa: E402
 from klayout.lay import PixelBuffer  # noqa: E402
 from klayout.rdb import ReportDatabase  # noqa: E402
@@ -866,6 +867,73 @@ def test_tools_failure():
         json.loads(e.tool_fields(name))
     missing = sorted(set(tools.TOOLS) - used)
     check("all tools tested", missing, [])
+
+
+def solids(data):
+    """Size of the scene, and volume and area of the top of each layer, for a thickness of 1 µm."""
+    width, height, layers = struct.unpack_from("<ffi", data)
+    at, result = 12, []
+    for _ in range(layers):
+        points, = struct.unpack_from("<i", data, at)
+        at += 4
+        volume = top = 0
+        for i in range(0, points, 3):
+            t = [struct.unpack_from("<6f", data, at + 24 * (i + j)) for j in range(3)]
+            (ax, ay, az), (bx, by, bz), (cx, cy, cz) = (p[:3] for p in t)
+            volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6
+            nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay)
+            ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+            nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+            if nx * t[0][3] + ny * t[0][4] + nz * t[0][5] <= 0:
+                raise ValueError("a normal points inwards")
+            top += nz / 2 if t[0][5] == 1 else 0
+        result.append((volume, top))
+        at += 24 * points
+    check("mesh length", at, len(data))
+    return (width, height), result
+
+
+def test_3d():
+    e = drawn((0, 0, 10, 10), (5, 5, 20, 10))
+    ring = pya.DPolygon([pya.DPoint(30, 0), pya.DPoint(30, 10), pya.DPoint(40, 10), pya.DPoint(40, 0)])
+    ring.insert_hole([pya.DPoint(33, 3), pya.DPoint(33, 7), pya.DPoint(37, 7), pya.DPoint(37, 3)])
+    e.cell.shapes(e.layout.find_layer(3, 0)).insert(ring)
+    layers = json.loads(e.stack_layers())
+    check("layers with shapes", [(l["name"], l["base"], l["height"]) for l in layers], [("1/0", 0.0, 1.0), ("3/0", 1.0, 1.0)])
+    size, found = solids(e.mesh(False))
+    check("size", size, (40.0, 10.0))
+    for (volume, top), expected in zip(found, (150, 84)):
+        near("volume", volume, expected, 1e-5)
+        near("top", top, expected, 1e-5)
+    e.view.zoom_box(pya.DBox(0, 0, 5, 5))
+    size, found = solids(e.mesh(True))
+    check("visible size", size, (5.0, 5.0))
+    near("visible volume", found[0][0], 25, 1e-5)
+    check("nothing of the other layer", found[1], (0, 0))
+    e.stack_set("3/0", "-0,5", "0.25")
+    raises("thickness", "positive", e.stack_set, "3/0", "0", "0")
+    raises("base", "invalid value", e.stack_set, "3/0", "x", "1")
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "stack.json")
+        e.stack_save(path)
+        other = drawn((0, 0, 1, 1), layer=2)
+        other.stack_load(path)
+        check("heights kept", [json.loads(other.stack_layers())[0][k] for k in ("base", "height")], [-0.5, 0.25])
+    raises("empty", "nothing to show", fresh().mesh, False)
+
+    # Curves and slanted lines, against the area of KLayout
+    for library, name in (("LithoToolbox", "Ring_Disk"), ("LithoToolbox", "Grating_Coupler"), ("MEMS_NEMS", "Bolometer")):
+        e = fresh()
+        e.choose_pcell("NIST_" + library, name)
+        e.tap(500, 500)
+        _, found = solids(e.mesh(False))
+        for (volume, top), (_, index, _) in zip(found, view3d.used_layers(e.view, e.cell)):
+            expected = pya.Region(e.cell.begin_shapes_rec(index)).merged().area() * 1e-6
+            near(name + " volume", volume, expected, 1e-4)
+            near(name + " top", top, expected, 1e-4)
+    limit, view3d.MAX_TRIANGLES = view3d.MAX_TRIANGLES, 100
+    raises("too much", "visible area", e.mesh, False)
+    view3d.MAX_TRIANGLES = limit
 
 
 def test_view():
