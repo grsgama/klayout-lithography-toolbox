@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,6 +13,10 @@ require(wheels.listFiles().orEmpty().any { it.name.startsWith("klayout-") }) {
     "No KLayout wheels in $wheels: run klayout/build.py first"
 }
 
+// The key is not in the repository. Without it, the APK cannot update one that was signed with it.
+val signing = rootProject.file("signing.properties").takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
+
 android {
     namespace = "io.github.grsgama.lithotoolbox"
     compileSdk = 36
@@ -20,17 +26,25 @@ android {
         applicationId = "io.github.grsgama.lithotoolbox"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.5.1"
         ndk {
             // arm64-v8a: phones and tablets. x86_64: emulator.
             abiFilters += (findProperty("abis") as String? ?: "arm64-v8a,x86_64").split(",")
         }
     }
+    if (signing != null) {
+        signingConfigs.create("release") {
+            storeFile = rootProject.file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("password")
+            keyAlias = signing.getProperty("alias")
+            keyPassword = signing.getProperty("password")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (signing != null) "release" else "debug")
         }
     }
     compileOptions {

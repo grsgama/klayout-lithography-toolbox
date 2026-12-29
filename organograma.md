@@ -52,8 +52,9 @@ android/
       iguais aos do Linux
 - [x] Licença: `android/LICENSE` (GPL-3, exigida pelo KLayout embutido)
 - [ ] Testar o APK ARM em **celular real** (gesto de pinça, desempenho, compartilhar, textos em português)
-- [ ] Chave de assinatura própria: hoje o APK usa a chave de depuração da máquina que o montou, então instalar
-      uma versão montada em outra máquina exige desinstalar a anterior
+- [x] Chave de assinatura própria desde a 0.5.1 (certificado SHA-256 `17:DB:12:D2…42:D4:4A`). **Fora do repositório:** o dono
+      recebeu `litho-toolbox.p12` e `signing.properties`; peça os dois a ele para montar uma atualização. Trocar da 0.5.0
+      ou anterior para a 0.5.1 exige desinstalar uma vez
 - [ ] O repositório não tem licença na raiz: decidir qual (o dono decide)
 
 #### Versão 0.2: editor de layout (pedido do usuário: "algo bem parecido com o KLayout ou LayoutEditor")
@@ -149,6 +150,10 @@ ANDROID_HOME=... python3 klayout/build.py --abi arm64-v8a --out klayout/wheels  
 ./gradlew -Pabis=arm64-v8a :app:testReleaseUnitTest :app:assembleRelease
 # app/build/outputs/apk/release/app-release.apk
 ```
+
+Para assinar com a chave do app, copie `litho-toolbox.p12` e `signing.properties` para `android/` (o Git os ignora). Sem eles
+o APK sai com a chave de depuração da máquina e o Android não o aceita como atualização. Confira com
+`apksigner verify --print-certs`.
 
 Cuidado: uma função Python sem retorno chega ao Kotlin como `null` (ver `Bridge.run`).
 
