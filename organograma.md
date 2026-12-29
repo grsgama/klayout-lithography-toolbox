@@ -195,6 +195,8 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Se um salvamento falha, o app apaga o arquivo vazio que o Android criou. Só apaga se ele já estava com 0 bytes antes de
       gravar: um arquivo com conteúdo nunca é apagado (`removingEmpty`, em `EditorModel.kt`)
 - [x] Testes do editor e da biblioteca: Linux, Android x86_64 e ARM simulado, sem falhas
+- [x] Na tela do emulador: salvamento de imagem que falha não deixa arquivo, salvamentos válidos (PNG e GDS) saem completos,
+      e o erro de célula repetida aparece em português
 
 ### Como montar o APK
 
@@ -267,7 +269,7 @@ Editor do app Android: `python android/python/test_editor.py`
 ## A fazer
 
 - [x] PR #2, do app, juntado à `main` a pedido do usuário, sem teste da versão 0.9.0 em tablet real
-- [ ] Testar a 0.9.0 no tablet: visão 3D e corte com dois dedos, salvar imagem, códigos de barras
+- [ ] Testar a 0.9.1 no tablet: visão 3D e corte com dois dedos, salvar imagem, códigos de barras
 - [x] PR #1 juntado à `main` em 29/12/2026 (commit `c2ab6cb`). Conferido depois, pela IA, no programa KLayout 0.28.16 com a
       `main` instalada pelo `install.sh`: `Rectangular_Array` de `Ring_Disk` mostra 25 anéis, e os dentes dos dois acopladores
       de grade saem a cada 0,600 µm. **O usuário não fez essas conferências**. Ele não fabricou nada com a
