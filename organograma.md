@@ -152,7 +152,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Conferido: volume e área do topo iguais aos do KLayout, normais para fora. Na tela do emulador: giro, alturas,
       vistas, ocultar, voltar ao app e `Bolometer`
 - [ ] Não testado: gesto de dois dedos na visão 3D (o emulador não simula) e desempenho no tablet
-- [ ] Possíveis próximos passos: salvar a imagem 3D, exportar STL, ler o script 2.5D (`.lyd25`) do KLayout
+- [ ] Possíveis próximos passos: exportar STL, ler o script 2.5D (`.lyd25`) do KLayout
 
 #### Versão 0.7: corte transversal (pedido do usuário)
 
@@ -163,7 +163,16 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       Conferido com o KLayout (`Edges.inside_part`) em linhas retas e inclinadas; e na tela do emulador
 - [ ] Onde as alturas de duas camadas se sobrepõem, a de base mais alta cobre a outra: não simula relevo nem corrosão
 - [ ] Não testado: gesto de dois dedos no perfil e uso em um tablet real
-- [ ] Possíveis próximos passos: salvar o perfil como imagem, simular deposição e corrosão, códigos de barras
+- [ ] Possíveis próximos passos: ver a versão 0.8
+
+#### Versão 0.8: salvar a visão 3D e o corte como imagem (pedido do usuário)
+
+- [x] Botão "Salvar imagem…" nas duas telas (`Picture.kt`): PNG com fundo branco e, embaixo, legenda com as camadas
+      visíveis, as alturas e a ampliação usada
+- [x] O corte é redesenhado com até o dobro de pontos da tela; a 3D sai com os pontos da tela (lida do OpenGL)
+- [x] Conferido no emulador: as duas imagens salvas e abertas
+- [ ] Não testado: tablet real
+- [ ] Possíveis próximos passos: imagem 3D com mais pontos, simular deposição e corrosão, códigos de barras
 
 ### Como montar o APK
 

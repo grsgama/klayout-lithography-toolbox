@@ -2,6 +2,7 @@ package io.github.grsgama.lithotoolbox
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -54,6 +55,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tan
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 
 /** A layer as a solid. Heights in µm. */
@@ -123,6 +125,8 @@ class Mesh3dRenderer : GLSurfaceView.Renderer {
     private var stale = true
     private var program = 0
     private var aspect = 1f
+    private var width = 1
+    private var height = 1
 
     @Volatile
     var stack: List<StackLayer> = emptyList()
@@ -159,6 +163,8 @@ class Mesh3dRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
+        this.width = width
+        this.height = height.coerceAtLeast(1)
         aspect = width.toFloat() / height.coerceAtLeast(1)
     }
 
@@ -173,8 +179,31 @@ class Mesh3dRenderer : GLSurfaceView.Renderer {
         stale = false
     }
 
+    /** Gets the next image, with a white background. */
+    @Volatile
+    var capture: ((Bitmap) -> Unit)? = null
+
     override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClearColor(0.11f, 0.12f, 0.14f, 1f)
+        val capture = capture
+        if (capture == null) GLES20.glClearColor(0.11f, 0.12f, 0.14f, 1f) else GLES20.glClearColor(1f, 1f, 1f, 1f)
+        drawMesh()
+        if (capture != null) {
+            this.capture = null
+            capture(read())
+        }
+    }
+
+    private fun read(): Bitmap {
+        val pixels = ByteBuffer.allocateDirect(width * height * 4)
+        GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.copyPixelsFromBuffer(pixels)
+        // OpenGL starts at the bottom
+        val flip = android.graphics.Matrix().apply { setScale(1f, -1f) }
+        return Bitmap.createBitmap(bitmap, 0, 0, width, height, flip, false)
+    }
+
+    private fun drawMesh() {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val mesh = mesh ?: return
         val stack = stack
@@ -316,6 +345,13 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
             error = e.message
         }
     }
+    suspend fun take(): Pair<Bitmap, Float> {
+        val view = checkNotNull(view)
+        val picture = CompletableDeferred<Bitmap>()
+        view.renderer.capture = { picture.complete(it) }
+        view.requestRender()
+        return picture.await().also { view.requestRender() } to 1f
+    }
     fun look(yaw: Float, pitch: Float) = view?.run {
         renderer.camera = Camera(yaw, pitch)
         requestRender()
@@ -328,7 +364,7 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
                 // Clipped, or the hole for the 3D surface would take the background of the whole screen with it
                 AndroidView({ context -> Mesh3dView(context).also { view = it } }, Modifier.fillMaxSize().clipToBounds(), onRelease = { it.onPause() })
                 if (mesh == null && error == null) Text(stringResource(R.string.loading), Modifier.align(Alignment.Center), color = Color.Gray)
-                ErrorText(error, Modifier.align(Alignment.BottomCenter))
+                ErrorText(error ?: model.error, Modifier.align(Alignment.BottomCenter))
             }
             VerticalDivider()
             Column(Modifier.width(if (wide) 260.dp else 170.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface)) {
@@ -341,6 +377,7 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
                     TextButton({ look(-90f, 90f) }) { Text(stringResource(R.string.view_top)) }
                     TextButton({ look(-90f, 0f) }) { Text(stringResource(R.string.view_side)) }
                 }
+                SavePicture(model, "3d", mesh != null, stack, zoomZ, ::take)
                 Column(Modifier.padding(horizontal = 12.dp)) {
                     ZoomZ(zoomZ, maxZoomZ) { zoomZ = it }
                     Row(verticalAlignment = Alignment.CenterVertically) {

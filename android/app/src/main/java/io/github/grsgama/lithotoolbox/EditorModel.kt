@@ -18,6 +18,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
@@ -481,6 +482,22 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         } finally {
             draw()
         }
+    }
+
+    // -- Pictures of the 3D view and of the cross section
+
+    /** Taken, while the user chooses the file. */
+    var picture: Bitmap? = null
+
+    fun savePicture(uri: Uri, done: String) = launchSafely {
+        error = null
+        val bitmap = checkNotNull(picture)
+        picture = null
+        withContext(Dispatchers.IO) {
+            checkNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt")) { uri.toString() }
+                .use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { uri.toString() } }
+        }
+        message = done
     }
 
     // -- Tools

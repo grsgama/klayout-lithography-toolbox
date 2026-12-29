@@ -73,6 +73,12 @@ class ModelTest {
     }
 
     @Test
+    fun legendFillsRows() {
+        assertEquals(listOf(0f to 0, 40f to 0, 0f to 1, 0f to 2) to 3, rows(listOf(40f, 50f, 120f, 30f), 100f))
+        assertEquals(0, rows(emptyList(), 100f).second)
+    }
+
+    @Test
     fun stepsAreRound() {
         for ((least, step) in listOf(0.03f to 0.05f, 1f to 1f, 1.1f to 2f, 7f to 10f, 230f to 500f)) assertEquals(step, niceStep(least), step * 1e-5f)
     }

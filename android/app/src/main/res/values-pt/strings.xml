@@ -6,6 +6,8 @@
     <string name="menu_edit">Editar</string>
     <string name="menu_selection">Seleção</string>
     <string name="menu_view">Exibir</string>
+    <string name="save_picture">Salvar imagem…</string>
+    <string name="section_file">corte</string>
     <string name="section">Corte transversal</string>
     <string name="section_open">Corte transversal…</string>
     <string name="section_draw">Trace a linha do corte</string>

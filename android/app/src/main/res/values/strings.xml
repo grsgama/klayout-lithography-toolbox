@@ -6,6 +6,8 @@
     <string name="menu_edit">Edit</string>
     <string name="menu_selection">Selection</string>
     <string name="menu_view">View</string>
+    <string name="save_picture">Save picture…</string>
+    <string name="section_file">section</string>
     <string name="section">Cross section</string>
     <string name="section_open">Cross section…</string>
     <string name="section_draw">Draw the line of the cross section</string>

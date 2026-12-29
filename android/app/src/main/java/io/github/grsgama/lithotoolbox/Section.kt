@@ -1,5 +1,6 @@
 package io.github.grsgama.lithotoolbox
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,7 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,6 +49,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -110,6 +117,18 @@ fun SectionScreen(model: EditorModel, section: Section, again: () -> Unit, close
     val cut = stack.filterIndexed { i, _ -> section.pieces[i].isNotEmpty() }
     val scale by rememberUpdatedState(Scale(section, cut, size, border, zoom, zoomZ, pan))
     val heights by rememberUpdatedState(stack)
+    val density = LocalDensity.current
+    /** What is on the screen, with more pixels and a white background. */
+    fun take(): Pair<Bitmap, Float> {
+        val more = (3000 / maxOf(size.width, size.height)).coerceIn(1f, 2f)
+        val large = Size(floor(size.width * more), floor(size.height * more))
+        val image = ImageBitmap(large.width.toInt(), large.height.toInt())
+        CanvasDrawScope().draw(Density(density.density * more, density.fontScale), LayoutDirection.Ltr, Canvas(image), large) {
+            drawRect(PRINT.background)
+            drawSection(section, stack, Scale(section, cut, large, border * more, zoom, zoomZ, pan * more), texts, PRINT, null)
+        }
+        return image.asAndroidBitmap() to more
+    }
     BackHandler(onBack = close)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -134,9 +153,9 @@ fun SectionScreen(model: EditorModel, section: Section, again: () -> Unit, close
                             }
                         },
                 ) {
-                    drawAxes(scale, section.length, texts)
-                    for (piece in section.drawn(stack)) drawPiece(scale, stack[piece.layer], piece, piece == chosen)
+                    drawSection(section, stack, scale, texts, DARK, chosen)
                 }
+                ErrorText(model.error, Modifier.align(Alignment.BottomCenter)) { model.error = null }
                 val piece = chosen
                 Text(
                     when {
@@ -158,6 +177,7 @@ fun SectionScreen(model: EditorModel, section: Section, again: () -> Unit, close
                 }
                 TextButton(again) { Text(stringResource(R.string.section_again)) }
                 TextButton({ zoom = 1f; pan = Offset.Zero }) { Text(stringResource(R.string.section_fit)) }
+                SavePicture(model, stringResource(R.string.section_file), cut.isNotEmpty(), cut, zoomZ) { take() }
                 Column(Modifier.padding(horizontal = 12.dp)) {
                     Text(stringResource(R.string.section_length, micron(section.length)), style = MaterialTheme.typography.bodySmall)
                     ZoomZ(zoomZ, 10 * suggested) { zoomZ = it }
@@ -172,10 +192,12 @@ fun SectionScreen(model: EditorModel, section: Section, again: () -> Unit, close
     editing?.let { layer -> HeightDialog(model, layer, { editing = null }) { layers -> stack = stack.withHeights(layers) } }
 }
 
+fun zoomText(value: Float) = (if (value < 10) "%.1f" else "%.0f").format(value.coerceAtLeast(1f))
+
 @Composable
 fun ZoomZ(value: Float, most: Float, change: (Float) -> Unit) {
     val shown = value.coerceAtLeast(1f)
-    Text(stringResource(R.string.zoom_z, if (shown < 10) "%.1f".format(shown) else "%.0f".format(shown)), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.zoom_z, zoomText(value)), style = MaterialTheme.typography.bodySmall)
     Slider(log10(shown), { change(10f.pow(it)) }, valueRange = 0f..log10(most))
 }
 
@@ -186,18 +208,28 @@ fun List<StackLayer>.withHeights(layers: List<StackLayer>) = map { old ->
 
 private val BACKGROUND = Color(0xFF1C1F24)
 
-private fun DrawScope.drawPiece(scale: Scale, layer: StackLayer, piece: Piece, chosen: Boolean) {
+private class Colors(val background: Color, val line: Color, val text: Color)
+
+private val DARK = Colors(BACKGROUND, Color(0xFF39404A), Color(0xFFB0B8C0))
+private val PRINT = Colors(Color.White, Color(0xFFD5D9DE), Color(0xFF30363C))
+
+private fun DrawScope.drawSection(section: Section, stack: List<StackLayer>, scale: Scale, texts: TextMeasurer, colors: Colors, chosen: Piece?) {
+    drawAxes(scale, section.length, texts, colors)
+    for (piece in section.drawn(stack)) drawPiece(scale, stack[piece.layer], piece, piece == chosen, colors)
+}
+
+private fun DrawScope.drawPiece(scale: Scale, layer: StackLayer, piece: Piece, chosen: Boolean, colors: Colors) {
     val color = Color(layer.color or 0xFF000000.toInt())
     // Never so thin that it is not seen
     val corner = Offset(scale.left + piece.start * scale.x, scale.zero - layer.top * scale.z)
     val size = Size(((piece.end - piece.start) * scale.x).coerceAtLeast(1f), (layer.height * scale.z).coerceAtLeast(1f))
     drawRect(color, corner, size)
-    drawRect(if (chosen) Color.White else BACKGROUND, corner, size, style = Stroke(if (chosen) 3.dp.toPx() else 0.5.dp.toPx()))
+    drawRect(if (chosen) Color.White else colors.background, corner, size, style = Stroke(if (chosen) 3.dp.toPx() else 0.5.dp.toPx()))
 }
 
-private fun DrawScope.drawAxes(scale: Scale, length: Float, texts: TextMeasurer) {
-    val style = TextStyle(Color(0xFFB0B8C0), 11.sp)
-    val line = Color(0xFF39404A)
+private fun DrawScope.drawAxes(scale: Scale, length: Float, texts: TextMeasurer, colors: Colors) {
+    val style = TextStyle(colors.text, 11.sp)
+    val line = colors.line
     // Each number of a step is exact: added steps would drift
     fun ticks(from: Float, to: Float, step: Float, mark: (Float) -> Unit) {
         for (i in ceil(from / step).toInt()..floor(to / step).toInt()) mark(i * step)
@@ -206,14 +238,14 @@ private fun DrawScope.drawAxes(scale: Scale, length: Float, texts: TextMeasurer)
     ticks((scale.zero - size.height) / scale.z, scale.zero / scale.z, stepZ) { z ->
         val y = scale.zero - z * scale.z
         drawLine(line, Offset(0f, y), Offset(size.width, y))
-        val label = texts.measure(micron(z), style)
+        val label = texts.measure(micron(z), style, density = this)
         drawText(label, topLeft = Offset(4.dp.toPx(), y - label.size.height))
     }
     val stepX = niceStep(80.dp.toPx() / scale.x)
     ticks(maxOf(0f, -scale.left / scale.x), minOf(length, (size.width - scale.left) / scale.x), stepX) { x ->
         val at = scale.left + x * scale.x
         drawLine(line, Offset(at, 0f), Offset(at, size.height))
-        val label = texts.measure(micron(x) + " µm", style)
+        val label = texts.measure(micron(x) + " µm", style, density = this)
         drawText(label, topLeft = Offset(at + 3.dp.toPx(), size.height - label.size.height - 4.dp.toPx()))
     }
 }
