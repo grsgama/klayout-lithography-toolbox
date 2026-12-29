@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,6 +87,11 @@ fun EditorScreen(model: EditorModel) {
         var showLayers by rememberSaveable { mutableStateOf(wide) }
         if (dialog == Dialog.View3d) {
             View3dScreen(model) { dialog = Dialog.None }
+            return@BoxWithConstraints
+        }
+        LaunchedEffect(model.state.section) { if (model.state.section == "ready") model.loadSection() }
+        model.section?.let { section ->
+            SectionScreen(model, section, model::startSection) { model.section = null }
             return@BoxWithConstraints
         }
         Column(Modifier.fillMaxSize()) {
@@ -231,6 +237,7 @@ private fun MenuBar(
                 item(R.string.fit, true) { model.act { it.run("fit") } }
                 item(R.string.fit_selection, some) { model.act { it.run("fit_selection") } }
                 item(R.string.view_3d_open, true) { dialog(Dialog.View3d) }
+                item(R.string.section_open, true) { model.startSection() }
                 item(R.string.clear_rulers, true) { model.action("clear_rulers") }
                 item(R.string.background, true) {
                     val next = if (state.background == "#000000") "#ffffff" else "#000000"
@@ -357,6 +364,7 @@ private fun StatusBar(model: EditorModel, dialog: (Dialog) -> Unit) {
         )
         Text(stringResource(R.string.selected_count, state.selected), style = style, maxLines = 1, softWrap = false)
         if (state.mode == "instance" && state.pcell != null) Text(stringResource(R.string.placing, state.pcell), style = style)
+        if (state.section != null) Text(stringResource(R.string.section_draw), color = MaterialTheme.colorScheme.primary, style = style, maxLines = 1, softWrap = false)
         Text(state.position, style = style, maxLines = 1, softWrap = false)
     }
 }

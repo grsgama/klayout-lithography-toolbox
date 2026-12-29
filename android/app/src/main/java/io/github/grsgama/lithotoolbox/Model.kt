@@ -62,6 +62,8 @@ data class EditorState(
     val background: String = "",
     val pcell: String? = null,
     val position: String = "",
+    /** Of the cross section: "drawing" its line, or "ready". */
+    val section: String? = null,
     val layers: List<Layer>? = null,
     val cells: Cells? = null,
     val drc: Drc? = null,
@@ -84,6 +86,7 @@ fun parseState(text: String, decode: (String) -> ByteArray): EditorState {
         background = json.getString("background"),
         pcell = optional("pcell"),
         position = json.getString("position"),
+        section = optional("section"),
         layers = json.optJSONArray("layers")?.objects()?.map {
             Layer(it.getString("source"), it.getBoolean("visible"), it.getBoolean("current"), decode(it.getString("icon")))
         },
@@ -110,6 +113,15 @@ fun parseState(text: String, decode: (String) -> ByteArray): EditorState {
 
 fun parseRules(text: String): List<DrcRule> = JSONArray(text).objects().map {
     DrcRule(it.getString("name"), it.getString("check"), it.getString("layer"), it.getString("other"), it.getString("value"))
+}
+
+fun parseSection(text: String): Section {
+    val json = JSONObject(text)
+    val pieces = json.getJSONArray("layers").objects().map { layer ->
+        val spans = layer.getJSONArray("spans")
+        List(spans.length()) { spans.getJSONArray(it).run { getDouble(0).toFloat() to getDouble(1).toFloat() } }
+    }
+    return Section(json.getDouble("length").toFloat(), parseStack(json.getJSONArray("layers").toString()), pieces)
 }
 
 fun parseStack(text: String): List<StackLayer> = JSONArray(text).objects().map {

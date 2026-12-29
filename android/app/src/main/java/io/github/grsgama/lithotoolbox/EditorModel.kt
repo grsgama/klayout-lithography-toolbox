@@ -463,6 +463,26 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         parseStack(bridge.text("stack_layers"))
     }
 
+    // -- Cross section
+
+    /** The one on the screen. */
+    var section by mutableStateOf<Section?>(null)
+
+    /** The next ruler is its line. When that is done, the state says so. */
+    fun startSection() {
+        hand = false
+        section = null
+        act { it.run("section_start") }
+    }
+
+    fun loadSection() = launchSafely {
+        try {
+            section = parseSection(onPython { it.text("section") })
+        } finally {
+            draw()
+        }
+    }
+
     // -- Tools
 
     var tools by mutableStateOf(Tools())

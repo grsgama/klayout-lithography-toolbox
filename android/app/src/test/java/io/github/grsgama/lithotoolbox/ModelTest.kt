@@ -61,6 +61,29 @@ class ModelTest {
     }
 
     @Test
+    fun findsThePieceOfTheSection() {
+        val stack = listOf(StackLayer("1/0", 0, 0f, 1f), StackLayer("2/0", 0, 0.5f, 1f), StackLayer("3/0", 0, 5f, 0.01f))
+        val section = Section(20f, stack, listOf(listOf(0f to 10f), listOf(2f to 4f, 6f to 8f), listOf(0f to 20f)))
+        fun at(x: Float, z: Float, shown: List<StackLayer> = stack) = section.pieceAt(shown, x, z, 0.1f, 0.2f)
+        assertEquals(Piece(0, 0f, 10f), at(5f, 0.7f))
+        assertEquals(Piece(1, 6f, 8f), at(7f, 0.7f))
+        assertEquals(Piece(2, 0f, 20f), at(7f, 5.1f))
+        assertEquals(null, at(15f, 1f))
+        assertEquals(Piece(0, 0f, 10f), at(7f, 0.7f, stack.map { it.copy(visible = it.name != "2/0") }))
+    }
+
+    @Test
+    fun stepsAreRound() {
+        for ((least, step) in listOf(0.03f to 0.05f, 1f to 1f, 1.1f to 2f, 7f to 10f, 230f to 500f)) assertEquals(step, niceStep(least), step * 1e-5f)
+    }
+
+    @Test
+    fun newHeightsKeepWhatIsHidden() {
+        val old = listOf(StackLayer("1/0", 7, 0f, 1f, false), StackLayer("2/0", 7, 1f, 1f))
+        assertEquals(listOf(old[0].copy(height = 3f), old[1]), old.withHeights(listOf(StackLayer("1/0", 7, 0f, 3f))))
+    }
+
+    @Test
     fun readsTheMesh() {
         val bytes = java.nio.ByteBuffer.allocate(16 + 24 + 4).order(java.nio.ByteOrder.nativeOrder())
             .putFloat(4f).putFloat(3f).putInt(2).putInt(1).putFloat(7f).also { it.position(40) }.putInt(0).array()

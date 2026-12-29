@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,8 +51,6 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.log10
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tan
@@ -82,8 +79,8 @@ fun parseMesh(bytes: ByteArray): Mesh {
 }
 
 /** How many times the heights have to be enlarged to be seen: thin films are flat at their true scale. */
-fun suggestedZoomZ(size: Float, height: Float): Float =
-    if (height <= 0f || size <= 0f) 1f else (size * 0.15f / height).coerceIn(1f, MAX_ZOOM_Z).let { if (it < 2f) 1f else it.roundToInt().toFloat() }
+fun suggestedZoomZ(size: Float, height: Float, share: Float = 0.15f): Float =
+    if (height <= 0f || size <= 0f) 1f else (size * share / height).coerceIn(1f, MAX_ZOOM_Z).let { if (it < 2f) 1f else it.roundToInt().toFloat() }
 
 const val MAX_ZOOM_Z = 1000f
 
@@ -345,40 +342,21 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
                     TextButton({ look(-90f, 0f) }) { Text(stringResource(R.string.view_side)) }
                 }
                 Column(Modifier.padding(horizontal = 12.dp)) {
-                    Text(stringResource(R.string.zoom_z, if (zoomZ < 10) "%.1f".format(zoomZ.coerceAtLeast(1f)) else zoomZ.roundToInt().toString()), style = MaterialTheme.typography.bodySmall)
-                    Slider(log10(zoomZ.coerceAtLeast(1f)), { zoomZ = 10f.pow(it) }, valueRange = 0f..log10(maxZoomZ))
+                    ZoomZ(zoomZ, maxZoomZ) { zoomZ = it }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.visible_area_only), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         Switch(visibleOnly, { visibleOnly = it })
                     }
                 }
                 HorizontalDivider()
-                LazyColumn(Modifier.weight(1f)) {
-                    // From the top to the bottom, as they are seen
-                    items(stack.sortedByDescending { it.top }, { it.name }) { layer ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { editing = layer }.padding(start = 12.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.size(18.dp).background(Color(layer.color or 0xFF000000.toInt())))
-                            Column(Modifier.weight(1f).padding(8.dp)) {
-                                Text(layer.name, style = MaterialTheme.typography.bodyMedium)
-                                Text("${micron(layer.base)} → ${micron(layer.top)} µm", style = MaterialTheme.typography.bodySmall)
-                            }
-                            Switch(layer.visible, { on -> stack = stack.map { if (it.name == layer.name) it.copy(visible = on) else it } })
-                        }
-                        HorizontalDivider()
-                    }
+                LayerHeights(stack, Modifier.weight(1f), { editing = it }) { name, on ->
+                    stack = stack.map { if (it.name == name) it.copy(visible = on) else it }
                 }
                 Text(stringResource(R.string.view_3d_hint), Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
-    editing?.let { layer ->
-        HeightDialog(model, layer, { editing = null }) { layers ->
-            stack = layers.map { new -> new.copy(visible = stack.find { it.name == new.name }?.visible ?: true) }
-        }
-    }
+    editing?.let { layer -> HeightDialog(model, layer, { editing = null }) { layers -> stack = stack.withHeights(layers) } }
 
     LaunchedEffect(view, mesh) {
         val shown = mesh
@@ -393,10 +371,31 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
     }
 }
 
-private fun micron(value: Float) = "%.4f".format(java.util.Locale.ROOT, value).trimEnd('0').trimEnd('.')
+fun micron(value: Float) = "%.4f".format(java.util.Locale.ROOT, value).trimEnd('0').trimEnd('.')
+
+/** From the top to the bottom, as they are seen. */
+@Composable
+fun LayerHeights(stack: List<StackLayer>, modifier: Modifier, edit: (StackLayer) -> Unit, show: (String, Boolean) -> Unit) {
+    LazyColumn(modifier) {
+        items(stack.sortedByDescending { it.top }, { it.name }) { layer ->
+            Row(
+                Modifier.fillMaxWidth().clickable { edit(layer) }.padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(18.dp).background(Color(layer.color or 0xFF000000.toInt())))
+                Column(Modifier.weight(1f).padding(8.dp)) {
+                    Text(layer.name, style = MaterialTheme.typography.bodyMedium)
+                    Text("${micron(layer.base)} → ${micron(layer.top)} µm", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(layer.visible, { show(layer.name, it) })
+            }
+            HorizontalDivider()
+        }
+    }
+}
 
 @Composable
-private fun HeightDialog(model: EditorModel, layer: StackLayer, close: () -> Unit, done: (List<StackLayer>) -> Unit) {
+fun HeightDialog(model: EditorModel, layer: StackLayer, close: () -> Unit, done: (List<StackLayer>) -> Unit) {
     var base by remember { mutableStateOf(micron(layer.base)) }
     var height by remember { mutableStateOf(micron(layer.height)) }
     var error by remember { mutableStateOf<String?>(null) }

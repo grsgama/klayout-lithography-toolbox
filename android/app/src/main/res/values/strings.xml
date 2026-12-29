@@ -6,6 +6,15 @@
     <string name="menu_edit">Edit</string>
     <string name="menu_selection">Selection</string>
     <string name="menu_view">View</string>
+    <string name="section">Cross section</string>
+    <string name="section_open">Cross section…</string>
+    <string name="section_draw">Draw the line of the cross section</string>
+    <string name="section_again">Draw another line</string>
+    <string name="section_fit">Fit</string>
+    <string name="section_length">Line: %1$s µm</string>
+    <string name="section_empty">The line does not cross any shape</string>
+    <string name="section_hint">The left side is the start of the line. Tap a part to measure it.</string>
+    <string name="section_piece">%1$s: %2$s µm wide, %3$s µm thick (from %4$s to %5$s µm along the line)</string>
     <string name="view_3d">3D view</string>
     <string name="view_3d_open">3D view…</string>
     <string name="view_top">Top</string>

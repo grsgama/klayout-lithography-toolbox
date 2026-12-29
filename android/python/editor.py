@@ -89,6 +89,8 @@ class Editor:
         self.sent = {}
         self.drc = drc.Checker(self.view)
         self.stack = view3d.Stack()
+        self.cutting = None  # rulers there were, while the line of the cross section is drawn
+        self.cut = None  # its ends
         self.bookmarks = {}  # name: cell, box
         self.script = ""
         self.drc_changes = 0  # self.changes when the rules were checked
@@ -187,6 +189,7 @@ class Editor:
             "background": view.get_config("background-color"),
             "pcell": self.pcell[1] if self.pcell else None,
             "position": self._position(),
+            "section": self._section_state(),
         }
         for name, value in (("layers", self._layers()), ("cells", self._cells()), ("drc", self._drc_state())):
             if self.sent.get(name) != value:
@@ -280,6 +283,8 @@ class Editor:
     def set_mode(self, mode):
         self.view.cancel()
         self.points, self.start, self.drag = 0, None, None
+        if mode != self.mode:
+            self.cutting = None
         self.mode = mode
         self.view.switch_mode(mode)
 
@@ -984,6 +989,30 @@ class Editor:
 
     def stack_save(self, path):
         self.stack.save(path)
+
+    def section_start(self):
+        """The next ruler is the line of the cross section."""
+        self.set_mode("ruler")
+        self.cutting = {a.id() for a in self.view.each_annotation()}
+
+    def _section_state(self):
+        """None, "drawing" or "ready". Then the app calls section."""
+        if self.cutting is None:
+            return None
+        if self.points == 0 and self.drag is None:
+            for ruler in self.view.each_annotation():
+                if ruler.id() not in self.cutting:
+                    self.cut = (ruler.p1, ruler.p2)
+                    return "ready"
+        return "drawing"
+
+    def section(self):
+        self.cutting = None
+        length, layers = view3d.section(self.view, self.cell, *self.cut)
+        self.stack.complete([name for name, _, _ in layers])
+        return json.dumps({"length": length, "layers": [
+            {"name": name, "color": color, "base": self.stack.heights[name][0], "height": self.stack.heights[name][1],
+             "spans": spans} for name, color, spans in layers]})
 
     def mesh(self, visible_only):
         return view3d.mesh(self.view, self.cell, self.view.box() if visible_only else None)

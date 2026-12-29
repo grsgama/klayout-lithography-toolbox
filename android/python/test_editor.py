@@ -931,9 +931,51 @@ def test_3d():
             expected = pya.Region(e.cell.begin_shapes_rec(index)).merged().area() * 1e-6
             near(name + " volume", volume, expected, 1e-4)
             near(name + " top", top, expected, 1e-4)
+        # The cross section, against the parts of the line that KLayout finds inside of each layer
+        for x1, y1, x2, y2 in ((-300, 0, 300, 0), (-300, -211, 300, 173), (3, 300, 0, -300)):
+            line = pya.DEdge(x1, y1, x2, y2)
+            length, layers = view3d.section(e.view, e.cell, line.p1, line.p2)
+            near("length", length, line.length(), 1e-4)
+            for _, index, _ in view3d.used_layers(e.view, e.cell):
+                region = pya.Region(e.cell.begin_shapes_rec(index)).merged()
+                inside = pya.Edges(line.to_itype(0.001)).inside_part(region).length() * 1e-3
+                spans = layers.pop(0)[2]
+                check(name + " cut", abs(sum(b - a for a, b in spans) - inside) < 0.002 * (1 + len(spans)))
+                check(name + " in order", all(a < b for a, b in spans) and all(s[1] < t[0] for s, t in zip(spans, spans[1:])))
     limit, view3d.MAX_TRIANGLES = view3d.MAX_TRIANGLES, 100
     raises("too much", "visible area", e.mesh, False)
     view3d.MAX_TRIANGLES = limit
+
+
+def test_section():
+    e = drawn((0, 0, 10, 10), (10, 0, 15, 10), (30, 0, 40, 10))
+    e.cell.shapes(e.layout.find_layer(2, 0)).insert(pya.DBox(-20, 2, 0, 8))
+
+    def spans():
+        result = json.loads(e.section())
+        return round(result["length"], 6), [[[round(v, 6) for v in s] for s in layer["spans"]] for layer in result["layers"]]
+    check("no section", state(e)["section"], None)
+    e.section_start()
+    check("waits", (state(e)["mode"], state(e)["section"]), ("ruler", "drawing"))
+    e.tap(400, 450)
+    check("one end", state(e)["section"], "drawing")
+    e.tap(850, 450)  # from -10, 5 to 35, 5
+    check("ready", state(e)["section"], "ready")
+    check("spans", spans(), (45.0, [[[10, 25], [40, 45]], [[0, 10]]]))
+    check("done", state(e)["section"], None)
+    e.section_start()
+    drag(e, (850, 450), (600, 450), (400, 450))
+    check("backwards", (state(e)["section"], spans()), ("ready", (45.0, [[[0, 5], [20, 35]], [[35, 45]]])))
+    e.section_start()
+    e.set_mode("select")
+    check("given up", state(e)["section"], None)
+    # Along the border, and through a corner only
+    top = e.cell
+    check("border", [len(s[2]) <= 1 for s in view3d.section(e.view, top, pya.DPoint(0, 10), pya.DPoint(15, 10))[1]], [True, True])
+    check("corner", view3d.section(e.view, top, pya.DPoint(-5, 5), pya.DPoint(5, -5))[1][0][2], [])
+    diagonal = view3d.section(e.view, top, pya.DPoint(0, 0), pya.DPoint(10, 10))[1][0][2]
+    check("diagonal", [[round(v, 3) for v in s] for s in diagonal], [[0, 14.142]])
+    raises("short", "too short", view3d.section, e.view, top, pya.DPoint(1, 1), pya.DPoint(1, 1))
 
 
 def test_view():
