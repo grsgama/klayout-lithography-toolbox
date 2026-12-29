@@ -555,6 +555,60 @@ def test_tools_shapes():
     raises("bad point", "invalid value '1'", run, fresh(), "bezier", points="0,0; 1")
 
 
+def scan(e, invert=False):
+    """What an independent reader (zxing-cpp, only on Linux) finds in layer 1."""
+    import numpy
+    import zxingcpp
+    region = pya.Region(e.cell.begin_shapes_rec(0)).merged()
+    box = region.bbox().enlarged(0 if invert else 60000, 0 if invert else 60000)
+    size = 1000
+    pixels = numpy.full((box.height() // size, box.width() // size), 255, numpy.uint8)
+    for part in region.decompose_trapezoids_to_region(pya.Polygon.TD_htrapezoids).each():
+        b = part.bbox()  # boxes, except in the letters
+        pixels[(box.top - b.top) // size:(box.top - b.bottom) // size, (b.left - box.left) // size:(b.right - box.left) // size] = 0
+    return sorted((str(r.format), r.text) for r in zxingcpp.read_barcodes(255 - pixels if invert else pixels, try_invert=False))
+
+
+def test_tools_barcodes():
+    try:
+        import zxingcpp  # noqa: F401
+        reader = True
+    except ImportError:
+        reader = False
+        print("Without zxing-cpp: the codes are not read back")
+    for kind, name in (("datamatrix", "DataMatrix"), ("qr", "QRCode"), ("code128", "Code128")):
+        for text in ("CHIP-001", "20261229", "123", "".join(map(chr, range(32, 79))), "".join(map(chr, range(79, 127)))):
+            for invert in (False, True):
+                e = fresh()
+                run(e, "barcode", kind=kind, text=text, m=5, invert=invert, label="`" not in text)
+                check("one cell", (state(e)["selected"], e.cell.child_instances()), (1, 1))
+                if reader:
+                    found = scan(e, invert)
+                    check(f"{kind} {text} {invert}", [(f.replace(" ", ""), t) for f, t in found], [(name, text)])
+    e = fresh()
+    text = run(e, "barcode", kind="datamatrix", text="CHIP-001", label=False, m=2, x=100, y=50)
+    check("size", text, "14 × 14. Keep this area free of other shapes: 32 × 32 µm")
+    check("place", str(e.cell.dbbox()), "(86,36;114,64)")
+    e.action("undo")
+    check("undone", (e.cell.child_instances(), len(list(e.layout.each_cell()))), (0, 1))
+    run(e, "barcode", kind="datamatrix", text="CHIP-001", label=False, m=2, invert=True, x=0, y=0)
+    check("background", str(e.cell.dbbox()), "(-16,-16;16,16)")
+    e = fresh()
+    check("series", run(e, "barcode_series", text="W1-##", start=8, nx=2, ny=2, dx=200, dy=300),
+          "4 codes, from W1-08 to W1-11, by rows")
+    found = sorted((i.cell.name, i.dtrans.disp.x, i.dtrans.disp.y) for i in e.cell.each_inst())
+    check("positions", found, [("CODE_W1-08", 0, 0), ("CODE_W1-09", 200, 0), ("CODE_W1-10", 0, -300), ("CODE_W1-11", 200, -300)])
+    if reader:
+        check("series read", [t for _, t in scan(e)], ["W1-08", "W1-09", "W1-10", "W1-11"])
+    raises("too close", "would touch", run, fresh(), "barcode_series", dx=50)
+    raises("no number", "needs #", lambda: run(fresh(), "barcode_series", text="A"))
+    raises("accents", "accents", lambda: run(fresh(), "barcode", text="ação"))
+    raises("too long", "too long", lambda: run(fresh(), "barcode", text="A" * 4000))
+    raises("empty", "no text", lambda: run(fresh(), "barcode", text=" "))
+    raises("letter", "turn it off", lambda: run(fresh(), "barcode", kind="qr", text="日本"))
+    run(fresh(), "barcode", kind="qr", text="日本", label=False)
+
+
 def test_tools_selection():
     e = drawn((0, 0, 10, 5))
     run(e, "move_by", dx=1, dy=2)

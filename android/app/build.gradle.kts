@@ -9,8 +9,8 @@ plugins {
 
 // Made by android/klayout/build.py
 val wheels = rootProject.file("klayout/wheels")
-require(wheels.listFiles().orEmpty().any { it.name.startsWith("klayout-") }) {
-    "No KLayout wheels in $wheels: run klayout/build.py first"
+require(wheels.listFiles().orEmpty().map { it.name.substringBefore("-") }.containsAll(listOf("klayout", "segno", "ppf_datamatrix"))) {
+    "Python packages missing in $wheels: run klayout/build.py first (--pure if only the bar codes are missing)"
 }
 
 // The key is not in the repository. Without it, the APK cannot update one that was signed with it.
@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.grsgama.lithotoolbox"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.8.0"
+        versionCode = 10
+        versionName = "0.9.0"
         ndk {
             // arm64-v8a: phones and tablets. x86_64: emulator.
             abiFilters += (findProperty("abis") as String? ?: "arm64-v8a,x86_64").split(",")
@@ -69,6 +69,8 @@ chaquopy {
         pip {
             options("--no-index", "--find-links", wheels.path)
             install("klayout==0.30.14")
+            install("segno==1.6.6")
+            install("ppf.datamatrix==0.2")
         }
     }
     sourceSets {

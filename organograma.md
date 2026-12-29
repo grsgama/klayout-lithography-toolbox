@@ -135,7 +135,7 @@ com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferrame
       outras ferramentas foram testadas só pelo editor (Linux, Android x86_64 e ARM em `qemu`), não pela tela
 - [ ] **Falta do KLayout:** LVS e extração de netlist, Gerber e LEF/DEF, tecnologias, propriedades de usuário,
       várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
-- [ ] **Falta do LayoutEditor:** códigos de barras, editor de esquemas, macros em C++, vetorizar imagem.
+- [ ] **Falta do LayoutEditor:** editor de esquemas, macros em C++, vetorizar imagem.
       Inventário feito só pela documentação pública: o programa não foi instalado
 - [ ] Se um salvamento falhar, fica no aparelho o arquivo vazio que o Android criou
 - Atenção: os testes no Android extraído usam uma **cópia** de `android/python` e `python`; atualize-a antes de rodar
@@ -172,7 +172,20 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] O corte é redesenhado com até o dobro de pontos da tela; a 3D sai com os pontos da tela (lida do OpenGL)
 - [x] Conferido no emulador: as duas imagens salvas e abertas
 - [ ] Não testado: tablet real
-- [ ] Possíveis próximos passos: imagem 3D com mais pontos, simular deposição e corrosão, códigos de barras
+- [ ] Possíveis próximos passos: imagem 3D com mais pontos, simular deposição e corrosão
+
+#### Versão 0.9: códigos de barras (pedido do usuário)
+
+- [x] Ferramentas → Desenhar formas → "Código de barras, QR ou Data Matrix" e "Série numerada de códigos" (`barcodes.py`,
+      `tools.py`): Data Matrix, QR e Code 128; texto legível embaixo; versão invertida (desenha o fundo)
+- [x] Cada código é uma célula `CODE_...`; a série troca `###` pelo número e recusa códigos encostados
+- [x] QR vem do `segno` (BSD) e Data Matrix do `ppf.datamatrix` (MIT): Python puro, baixados com hash por `klayout/build.py`
+      (`--pure` baixa só eles)
+- [x] Conferido com um leitor independente (`pip install zxing-cpp numpy`; sem ele o teste pula a leitura): os três tipos,
+      normais e invertidos. Na tela do emulador: série Data Matrix e QR
+- [ ] Data Matrix e Code 128 não aceitam acentos (o QR aceita; o texto embaixo depende da fonte do KLayout)
+- [ ] Quadrados na diagonal se tocam só pelo canto: pode virar erro em DRC ou no processo. Não há opção de folga
+- [ ] Não testado: tablet real, leitura de um código fabricado
 
 ### Como montar o APK
 

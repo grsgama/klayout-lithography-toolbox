@@ -8,6 +8,7 @@ import ctypes
 import io
 import json
 import math
+import re
 import struct
 import threading
 import traceback
@@ -16,6 +17,7 @@ import zlib
 import pya
 from klayout.lay import Annotation, CellView, Image, LayoutView
 
+import barcodes
 import dxf
 
 CATEGORIES = [
@@ -303,6 +305,112 @@ def _text_polygons(e, v):
     box = region.bbox()
     region.move(_units(e, v["x"]) - box.center().x, _units(e, v["y"]) - box.center().y)
     _draw(e, *(p.to_dtype(e.layout.dbu) for p in region.each()))
+
+
+BARCODE = [
+    Field("kind", "string", "Kind", "Tipo", "datamatrix",
+          [("datamatrix", "Data Matrix", "Data Matrix"), ("qr", "QR", "QR"), ("code128", "Code 128 (bars)", "Code 128 (barras)")]),
+    Field("m", "double", "Width of the smallest square or bar (µm)", "Largura do menor quadrado ou barra (µm)", 5),
+    Field("h", "double", "Height of the bars, for Code 128 (µm)", "Altura das barras, no Code 128 (µm)", 100),
+    Field("label", "bool", "Text below the code", "Texto embaixo do código", True),
+    Field("invert", "bool", "Inverted: draw the background", "Invertido: desenhar o fundo", False),
+]
+
+
+def _barcode_region(e, v, text):
+    """The code around 0,0, the box with the clear border that readers need, and the numbers of squares."""
+    _need(text.strip(), "There is no text", "Falta o texto")
+    encode, border = barcodes.KINDS[v["kind"]]
+    try:
+        rows = encode(text)
+    except ValueError as error:
+        if not text.isascii():
+            _need(False, str(error), "Este tipo só aceita letras sem acento, números e sinais. Use o QR")
+        _need(False, "The text is too long for this kind of code", "O texto é longo demais para este tipo de código")
+    module = _units(e, v["m"])
+    _need(module > 0, "The smallest square is too small", "O menor quadrado é pequeno demais")
+    high = _units(e, v["h"]) if v["kind"] == "code128" else module
+    _need(high > 0, "Height: must be positive", "Altura: deve ser positiva")
+    columns = len(rows[0])
+    left, top = -(columns * module) // 2, (len(rows) * high) // 2
+    region = pya.Region()
+    for y, row in enumerate(rows):
+        start = None
+        for x, dark in enumerate([*row, 0]):
+            if dark and start is None:
+                start = x
+            elif not dark and start is not None:
+                region.insert(pya.Box(left + start * module, top - (y + 1) * high, left + x * module, top - y * high))
+                start = None
+    region.merge()
+    box = pya.Box(left, top - len(rows) * high, left + columns * module, top).enlarged(border * module, border * module)
+    if v["label"]:
+        generator = pya.TextGenerator.default_generator()
+        for char in text:
+            _need(char == " " or not generator.text(char, 0.001).is_empty(), f"The text below cannot have '{char}': turn it off",
+                  f"O texto embaixo não aceita '{char}': desligue-o")
+        size = generator.text(text, 0.001).bbox()
+        # As wide as the code, but not higher than a fifth of it
+        scale = min(columns * module / size.width(), max(4 * module, box.width() / 5) / size.height())
+        label = generator.text(text, e.layout.dbu, scale * e.layout.dbu / 0.001)
+        size = label.bbox()
+        label.move(-size.center().x, box.bottom - size.top)
+        region += label
+        box = pya.Box(box.left, box.bottom - size.height() - border * module, box.right, box.top)
+    if v["invert"]:
+        region = pya.Region(box) - region
+    return region, box, (columns, len(rows))
+
+
+def _place_barcodes(e, v, items):
+    """items: text and position in µm. Each code is a cell: it can be selected and moved as one thing."""
+    e._check_visible_layer()
+    layer = e._current_layer_index()
+    done = []
+    for text, x, y in items:
+        region, box, count = _barcode_region(e, v, text)
+        if len(done) == 0:
+            size = box, count
+        cell = e.layout.create_cell("CODE_" + re.sub("[^A-Za-z0-9_-]", "_", text)[:24])
+        cell.shapes(layer).insert(region)
+        done.append(e.cell.insert(pya.DCellInstArray(cell.cell_index(), pya.DTrans(x, y))))
+    e.set_mode("select")
+    e._select(instances=done)
+    return size
+
+
+@tool("barcode", "shapes", "Bar code, QR or Data Matrix", "Código de barras, QR ou Data Matrix",
+      Field("text", "string", "Text", "Texto", "CHIP-001"), X, Y, *BARCODE)
+def _barcode(e, v):
+    box, (columns, rows) = _place_barcodes(e, v, [(v["text"], v["x"], v["y"])])
+    size = f"{_number(box.width() * e.layout.dbu)} × {_number(box.height() * e.layout.dbu)} µm"
+    squares = "" if v["kind"] == "code128" else f"{columns} × {rows}. "
+    return squares + _("Keep this area free of other shapes: ", "Deixe esta área livre de outras formas: ") + size
+
+
+@tool("barcode_series", "shapes", "Numbered series of codes", "Série numerada de códigos",
+      Field("text", "string", "Text (### becomes the number)", "Texto (### vira o número)", "CHIP-###"),
+      Field("start", "int", "First number", "Primeiro número", 1),
+      Field("nx", "int", "Columns", "Colunas", 3), Field("ny", "int", "Rows", "Linhas", 3),
+      Field("dx", "double", "Distance between columns (µm)", "Distância entre colunas (µm)", 1000),
+      Field("dy", "double", "Distance between rows (µm)", "Distância entre linhas (µm)", 1000),
+      Field("x", "double", "Center X of the first, at the top left (µm)", "Centro X do primeiro, em cima à esquerda (µm)", 0),
+      Field("y", "double", "Center Y of the first (µm)", "Centro Y do primeiro (µm)", 0), *BARCODE)
+def _barcode_series(e, v):
+    _need("#" in v["text"], "The text needs # where the number goes", "O texto precisa de # no lugar do número")
+    _need(v["nx"] > 0 and v["ny"] > 0 and v["nx"] * v["ny"] <= 2000, "From 1 to 2000 codes", "De 1 a 2000 códigos")
+    _need(v["start"] >= 0, "The first number cannot be negative", "O primeiro número não pode ser negativo")
+    items = [(re.sub("#+", lambda m, n=v["start"] + row * v["nx"] + column: str(n).zfill(len(m[0])), v["text"]),
+              v["x"] + column * v["dx"], v["y"] - row * v["dy"]) for row in range(v["ny"]) for column in range(v["nx"])]
+    # The last one has the most digits
+    box = _barcode_region(e, v, items[-1][0])[1]
+    wide, high = box.width() * e.layout.dbu, box.height() * e.layout.dbu
+    _need((v["nx"] == 1 or v["dx"] >= wide) and (v["ny"] == 1 or v["dy"] >= high),
+          f"The codes would touch: each one needs {_number(wide)} × {_number(high)} µm",
+          f"Os códigos ficariam encostados: cada um precisa de {_number(wide)} × {_number(high)} µm")
+    _place_barcodes(e, v, items)
+    return _(f"{len(items)} codes, from {items[0][0]} to {items[-1][0]}, by rows",
+             f"{len(items)} códigos, de {items[0][0]} a {items[-1][0]}, por linhas")
 
 
 # -- Selection
