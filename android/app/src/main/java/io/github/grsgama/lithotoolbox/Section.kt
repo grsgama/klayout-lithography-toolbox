@@ -147,7 +147,7 @@ fun SectionScreen(model: EditorModel, section: Section, again: () -> Unit, close
                             micron(stack[piece.layer].height), micron(piece.start), micron(piece.end),
                         )
                     },
-                    Modifier.align(Alignment.TopStart).padding(12.dp), color = Color.White, style = MaterialTheme.typography.bodyMedium,
+                    Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 8.dp, end = 8.dp).background(BACKGROUND).padding(4.dp), color = Color.White, style = MaterialTheme.typography.bodyMedium,
                 )
             }
             VerticalDivider()
