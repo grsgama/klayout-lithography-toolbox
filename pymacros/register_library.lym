@@ -31,7 +31,9 @@ try:
     # Recarrega o módulo caso já tenha sido importado antes (facilita desenvolvimento)
     if "register_library" in sys.modules:
         import importlib
-        importlib.reload(sys.modules["register_library"])
+        # Na ordem em que um usa o outro
+        for name in ("cnst_extended", "cnst_extended_pcells", "register_library"):
+            importlib.reload(importlib.import_module(name))
     else:
         import register_library
 except Exception as e:
