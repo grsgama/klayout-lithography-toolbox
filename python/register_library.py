@@ -2,13 +2,14 @@ import pya
 import math
 import cnst_extended_pcells as cep
 import cnst_extended as ex
+from cnst_extended import snap, count
 
 # =====================================================================
 # LITHOGRAPHY & NANOPHOTONICS CELLS
 # =====================================================================
 
 # 1. Grating
-class GratingPCell(pya.PCellDeclarationHelper):
+class GratingPCell(ex.MergedPCell):
     def __init__(self):
         super(GratingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -31,21 +32,21 @@ class GratingPCell(pya.PCellDeclarationHelper):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
         finger_width = self.period * self.fill_factor
-        num_periods = int(self.length / self.period)
+        num_periods = count(self.length / self.period)
         
         for i in range(num_periods):
             x_start = i * self.period
             x_end = x_start + finger_width
             box = pya.Box(
-                int(x_start / dbu),
-                int(-self.width / 2.0 / dbu),
-                int(x_end / dbu),
-                int(self.width / 2.0 / dbu)
+                snap(x_start / dbu),
+                snap(-self.width / 2.0 / dbu),
+                snap(x_end / dbu),
+                snap(self.width / 2.0 / dbu)
             )
             self.cell.shapes(layer_idx).insert(box)
 
 # 2. Ring / Disk
-class RingPCell(pya.PCellDeclarationHelper):
+class RingPCell(ex.MergedPCell):
     def __init__(self):
         super(RingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -72,9 +73,9 @@ class RingPCell(pya.PCellDeclarationHelper):
             angle = i * 2 * math.pi / self.npoints
             cos_a = math.cos(angle)
             sin_a = math.sin(angle)
-            outer_pts.append(pya.Point(int(self.r_outer * cos_a / dbu), int(self.r_outer * sin_a / dbu)))
+            outer_pts.append(pya.Point(snap(self.r_outer * cos_a / dbu), snap(self.r_outer * sin_a / dbu)))
             if self.r_inner > 0:
-                inner_pts.append(pya.Point(int(self.r_inner * cos_a / dbu), int(self.r_inner * sin_a / dbu)))
+                inner_pts.append(pya.Point(snap(self.r_inner * cos_a / dbu), snap(self.r_inner * sin_a / dbu)))
                 
         if self.r_inner > 0:
             poly = pya.Polygon(outer_pts)
@@ -85,7 +86,7 @@ class RingPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(poly)
 
 # 3. Bezier Taper
-class BezierTaperPCell(pya.PCellDeclarationHelper):
+class BezierTaperPCell(ex.MergedPCell):
     def __init__(self):
         super(BezierTaperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -113,21 +114,21 @@ class BezierTaperPCell(pya.PCellDeclarationHelper):
             s = 3 * t**2 - 2 * t**3
             w = self.w_start * (1.0 - s) + self.w_end * s
             x = t * self.length
-            pts.append(pya.Point(int(x / dbu), int(w / 2.0 / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(w / 2.0 / dbu)))
             
         for i in range(self.npoints, -1, -1):
             t = i / self.npoints
             s = 3 * t**2 - 2 * t**3
             w = self.w_start * (1.0 - s) + self.w_end * s
             x = t * self.length
-            pts.append(pya.Point(int(x / dbu), int(-w / 2.0 / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(-w / 2.0 / dbu)))
             
         poly = pya.Polygon(pts)
         self.cell.shapes(layer_idx).insert(poly)
 
 # 4. Alignment Mark
 # 4. Alignment Mark
-class AlignmentMarkPCell(pya.PCellDeclarationHelper):
+class AlignmentMarkPCell(ex.MergedPCell):
     def __init__(self, default_style="Cross"):
         super(AlignmentMarkPCell, self).__init__()
         self.default_style = default_style
@@ -170,14 +171,14 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
         
         def create_cross(L, W):
             r = pya.Region()
-            r.insert(pya.Box(int(-L/2.0/dbu), int(-W/2.0/dbu), int(L/2.0/dbu), int(W/2.0/dbu)))
-            r.insert(pya.Box(int(-W/2.0/dbu), int(-L/2.0/dbu), int(W/2.0/dbu), int(L/2.0/dbu)))
+            r.insert(pya.Box(snap(-L/2.0/dbu), snap(-W/2.0/dbu), snap(L/2.0/dbu), snap(W/2.0/dbu)))
+            r.insert(pya.Box(snap(-W/2.0/dbu), snap(-L/2.0/dbu), snap(W/2.0/dbu), snap(L/2.0/dbu)))
             return r
             
         def create_cross_2(L1, W1, L2, W2):
             r = pya.Region()
-            r.insert(pya.Box(int(-L1/2.0/dbu), int(-W1/2.0/dbu), int(L1/2.0/dbu), int(W1/2.0/dbu)))
-            r.insert(pya.Box(int(-W2/2.0/dbu), int(-L2/2.0/dbu), int(W2/2.0/dbu), int(L2/2.0/dbu)))
+            r.insert(pya.Box(snap(-L1/2.0/dbu), snap(-W1/2.0/dbu), snap(L1/2.0/dbu), snap(W1/2.0/dbu)))
+            r.insert(pya.Box(snap(-W2/2.0/dbu), snap(-L2/2.0/dbu), snap(W2/2.0/dbu), snap(L2/2.0/dbu)))
             return r
 
         def create_verniers(w, pitch, rotate_deg, tx, ty):
@@ -191,14 +192,14 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
                     tmpL = Llong
                 x_start = i * (w + pitch)
                 x_end = x_start + w
-                r.insert(pya.Box(int(x_start/dbu), 0, int(x_end/dbu), int(tmpL/dbu)))
+                r.insert(pya.Box(snap(x_start/dbu), 0, snap(x_end/dbu), snap(tmpL/dbu)))
             
-            r.transform(pya.Trans(int(-w/2.0/dbu), 0))
-            r.transform(pya.ICplxTrans(1.0, rotate_deg, False, int(tx/dbu), int(ty/dbu)))
+            r.transform(pya.Trans(snap(-w/2.0/dbu), 0))
+            r.transform(pya.ICplxTrans(1.0, rotate_deg, False, snap(tx/dbu), snap(ty/dbu)))
             return r
 
         def create_inverse(L, W, reg):
-            outer = pya.Box(int(-L/2.0/dbu), int(-W/2.0/dbu), int(L/2.0/dbu), int(W/2.0/dbu))
+            outer = pya.Box(snap(-L/2.0/dbu), snap(-W/2.0/dbu), snap(L/2.0/dbu), snap(W/2.0/dbu))
             return pya.Region(outer) - reg
 
         if self.style in ["Cross", "Both"]:
@@ -206,28 +207,28 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(lyr1).insert(region)
             
         if self.style in ["Box", "Both"]:
-            outer_box = pya.Box(int(-self.box_size/2.0/dbu), int(-self.box_size/2.0/dbu), int(self.box_size/2.0/dbu), int(self.box_size/2.0/dbu))
+            outer_box = pya.Box(snap(-self.box_size/2.0/dbu), snap(-self.box_size/2.0/dbu), snap(self.box_size/2.0/dbu), snap(self.box_size/2.0/dbu))
             inner_size = self.box_size - 2.0 * self.box_w
-            inner_box = pya.Box(int(-inner_size/2.0/dbu), int(-inner_size/2.0/dbu), int(inner_size/2.0/dbu), int(inner_size/2.0/dbu))
+            inner_box = pya.Box(snap(-inner_size/2.0/dbu), snap(-inner_size/2.0/dbu), snap(inner_size/2.0/dbu), snap(inner_size/2.0/dbu))
             region = pya.Region(outer_box) - pya.Region(inner_box)
             self.cell.shapes(lyr1).insert(region)
 
         elif self.style == "alignFFFB1":
             crossB = create_cross(60.0, 10.0)
             for angle in [0, 90, 180, 270]:
-                rBH = pya.Region(pya.Box(int(2.5/dbu), int(2.5/dbu), int(20.0/dbu), int(20.0/dbu)))
+                rBH = pya.Region(pya.Box(snap(2.5/dbu), snap(2.5/dbu), snap(20.0/dbu), snap(20.0/dbu)))
                 rBH.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else (pya.Trans.R270 if angle==270 else pya.Trans.R0))))
                 crossB -= rBH
             self.cell.shapes(lyr1).insert(crossB)
             
             crossF = create_cross(10.0, 5.0)
             
-            boxFbig1 = pya.Region(pya.Box(int(-80.0/dbu), int(-80.0/dbu), int(80.0/dbu), int(80.0/dbu)))
-            boxFsmall1 = pya.Box(int(-75.0/dbu), int(-75.0/dbu), int(75.0/dbu), int(75.0/dbu))
+            boxFbig1 = pya.Region(pya.Box(snap(-80.0/dbu), snap(-80.0/dbu), snap(80.0/dbu), snap(80.0/dbu)))
+            boxFsmall1 = pya.Box(snap(-75.0/dbu), snap(-75.0/dbu), snap(75.0/dbu), snap(75.0/dbu))
             boxFbig1 -= pya.Region(boxFsmall1)
             
-            boxFbig2 = pya.Region(pya.Box(int(-70.0/dbu), int(-70.0/dbu), int(70.0/dbu), int(70.0/dbu)))
-            boxFsmall2 = pya.Box(int(-65.0/dbu), int(-65.0/dbu), int(65.0/dbu), int(65.0/dbu))
+            boxFbig2 = pya.Region(pya.Box(snap(-70.0/dbu), snap(-70.0/dbu), snap(70.0/dbu), snap(70.0/dbu)))
+            boxFsmall2 = pya.Box(snap(-65.0/dbu), snap(-65.0/dbu), snap(65.0/dbu), snap(65.0/dbu))
             boxFbig2 -= pya.Region(boxFsmall2)
             
             self.cell.shapes(lyr2).insert(crossF)
@@ -237,19 +238,19 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
         elif self.style == "alignFFFB2":
             crossB = create_cross(60.0, 5.0)
             for angle in [0, 90, 180, 270]:
-                rBH = pya.Region(pya.Box(int(20.0/dbu), int(-5.0/dbu), int(50.0/dbu), int(5.0/dbu)))
+                rBH = pya.Region(pya.Box(snap(20.0/dbu), snap(-5.0/dbu), snap(50.0/dbu), snap(5.0/dbu)))
                 rBH.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else (pya.Trans.R270 if angle==270 else pya.Trans.R0))))
                 crossB.insert(rBH)
             self.cell.shapes(lyr1).insert(crossB)
             
             crossF = create_cross(10.0, 5.0)
             
-            boxFbig1 = pya.Region(pya.Box(int(-80.0/dbu), int(-80.0/dbu), int(80.0/dbu), int(80.0/dbu)))
-            boxFsmall1 = pya.Box(int(-70.0/dbu), int(-70.0/dbu), int(70.0/dbu), int(70.0/dbu))
+            boxFbig1 = pya.Region(pya.Box(snap(-80.0/dbu), snap(-80.0/dbu), snap(80.0/dbu), snap(80.0/dbu)))
+            boxFsmall1 = pya.Box(snap(-70.0/dbu), snap(-70.0/dbu), snap(70.0/dbu), snap(70.0/dbu))
             boxFbig1 -= pya.Region(boxFsmall1)
             
-            boxFbig2 = pya.Region(pya.Box(int(-60.0/dbu), int(-60.0/dbu), int(60.0/dbu), int(60.0/dbu)))
-            boxFsmall2 = pya.Box(int(-50.0/dbu), int(-50.0/dbu), int(50.0/dbu), int(50.0/dbu))
+            boxFbig2 = pya.Region(pya.Box(snap(-60.0/dbu), snap(-60.0/dbu), snap(60.0/dbu), snap(60.0/dbu)))
+            boxFsmall2 = pya.Box(snap(-50.0/dbu), snap(-50.0/dbu), snap(50.0/dbu), snap(50.0/dbu))
             boxFbig2 -= pya.Region(boxFsmall2)
             
             crossBoxSmall = create_cross(60.0, 20.0)
@@ -260,22 +261,24 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(lyr2).insert(boxFbig2)
             
         elif self.style == "align3Level":
-            r1A = pya.Box(int(20.0/dbu), int(20.0/dbu), int(150.0/dbu), int(150.0/dbu))
-            r1B = pya.Box(int(15.0/dbu), int(15.0/dbu), int(100.0/dbu), int(100.0/dbu))
-            r1C = pya.Box(int(12.0/dbu), int(12.0/dbu), int(50.0/dbu), int(50.0/dbu))
+            r1A = pya.Box(snap(20.0/dbu), snap(20.0/dbu), snap(150.0/dbu), snap(150.0/dbu))
+            r1B = pya.Box(snap(15.0/dbu), snap(15.0/dbu), snap(100.0/dbu), snap(100.0/dbu))
+            r1C = pya.Box(snap(12.0/dbu), snap(12.0/dbu), snap(50.0/dbu), snap(50.0/dbu))
             g1 = pya.Region(r1A)
             g1.insert(r1B)
             g1.insert(r1C)
+            quadrant = g1.dup()
             for angle in [90, 180, 270]:
-                temp = g1.dup()
+                temp = quadrant.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else pya.Trans.R270)))
                 g1.insert(temp)
             self.cell.shapes(lyr1).insert(g1)
             
-            r2A = pya.Box(int(-1000.0/dbu), int(-1000.0/dbu), int(1000.0/dbu), int(1000.0/dbu))
-            r2B = pya.Region(pya.Box(int(22.0/dbu), int(22.0/dbu), int(140.0/dbu), int(140.0/dbu)))
+            r2A = pya.Box(snap(-1000.0/dbu), snap(-1000.0/dbu), snap(1000.0/dbu), snap(1000.0/dbu))
+            r2B = pya.Region(pya.Box(snap(22.0/dbu), snap(22.0/dbu), snap(140.0/dbu), snap(140.0/dbu)))
+            quadrant = r2B.dup()
             for angle in [90, 180, 270]:
-                temp = r2B.dup()
+                temp = quadrant.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else pya.Trans.R270)))
                 r2B.insert(temp)
             cross2 = create_cross_2(300.0, 20.0, 200.0, 20.0)
@@ -283,9 +286,10 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(lyr2).insert(g2)
             
             g3 = create_cross_2(300.0, 20.0, 200.0, 20.0)
-            r3 = pya.Region(pya.Box(int(22.0/dbu), int(22.0/dbu), int(140.0/dbu), int(140.0/dbu)))
+            r3 = pya.Region(pya.Box(snap(22.0/dbu), snap(22.0/dbu), snap(140.0/dbu), snap(140.0/dbu)))
+            quadrant = r3.dup()
             for angle in [90, 180, 270]:
-                temp = r3.dup()
+                temp = quadrant.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else pya.Trans.R270)))
                 r3.insert(temp)
             g3.insert(r3)
@@ -300,7 +304,7 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             lineW2 = 10.0
             
             g1 = create_cross(L1, W1)
-            gtmp = pya.Region(pya.Box(int(200.0/dbu), int(-lineW1/2.0/dbu), int((200.0+lineL1)/dbu), int(lineW1/2.0/dbu)))
+            gtmp = pya.Region(pya.Box(snap(200.0/dbu), snap(-lineW1/2.0/dbu), snap((200.0+lineL1)/dbu), snap(lineW1/2.0/dbu)))
             for angle in [0, 90, 180, 270]:
                 temp = gtmp.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else (pya.Trans.R270 if angle==270 else pya.Trans.R0))))
@@ -311,14 +315,14 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             vern1U = create_verniers(4.0, 4.0, 0.0, 0.0, L1+85.0)
             g1.insert(vern1L).insert(vern1R).insert(vern1U)
             
-            gtmp = pya.Region(pya.Box(int(20.0/dbu), int(20.0/dbu), int(70.0/dbu), int(70.0/dbu)))
+            gtmp = pya.Region(pya.Box(snap(20.0/dbu), snap(20.0/dbu), snap(70.0/dbu), snap(70.0/dbu)))
             g2 = pya.Region()
             for angle in [0, 90, 180, 270]:
                 temp = gtmp.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else (pya.Trans.R270 if angle==270 else pya.Trans.R0))))
                 g2.insert(temp)
                 
-            gtmp2 = pya.Region(pya.Box(int(200.0/dbu), int(-lineW2/2.0/dbu), int((200.0+lineL2)/dbu), int(lineW2/2.0/dbu)))
+            gtmp2 = pya.Region(pya.Box(snap(200.0/dbu), snap(-lineW2/2.0/dbu), snap((200.0+lineL2)/dbu), snap(lineW2/2.0/dbu)))
             for angle in [0, 90, 180, 270]:
                 temp = gtmp2.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else (pya.Trans.R270 if angle==270 else pya.Trans.R0))))
@@ -344,7 +348,7 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             W2 = 14.0
             
             crossL1 = create_cross(L2, W2)
-            boxL1 = pya.Region(pya.Box(int((-L1-15.0)/dbu), int((-L1-15.0)/dbu), int((L1+15.0)/dbu), int((L1+15.0)/dbu)))
+            boxL1 = pya.Region(pya.Box(snap((-L1-15.0)/dbu), snap((-L1-15.0)/dbu), snap((L1+15.0)/dbu), snap((L1+15.0)/dbu)))
             boxL1 -= crossL1
             
             vern1L = create_verniers(4.0, 4.0, -90.0, -L1-85.0, 0.0)
@@ -353,14 +357,14 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             ex.draw_text(self.layout, self.cell, self.layer, f"{self.layer.layer}", L2/2.0, 140.0, 40.0)
             
             crossL2 = create_cross(L1, W1)
-            boxL2 = pya.Region(pya.Box(int(-1000.0/dbu), int(-1000.0/dbu), int(1000.0/dbu), int(1000.0/dbu)))
+            boxL2 = pya.Region(pya.Box(snap(-1000.0/dbu), snap(-1000.0/dbu), snap(1000.0/dbu), snap(1000.0/dbu)))
             boxL2 -= crossL2
             
             vern2L = create_verniers(4.0, 4.0 + self.vern_reso, 90.0, -L1-85.0-5.0, 0.0)
             vern2R = create_verniers(4.0, 4.0 + self.vern_reso, 180.0, 0.0, -L1-90.0)
             boxL2 -= vern2L
             boxL2 -= vern2R
-            ex.draw_text(self.layout, self.cell, self.layer2, f"{self.layer2.layer}", -L2/2.0, 140.0, 40.0)
+            ex.draw_text(self.layout, self.cell, self.layer2, f"{self.layer2.layer}", -L2/2.0, 140.0, 40.0, cut_from=boxL2)
             
             self.cell.shapes(lyr1).insert(boxL1)
             self.cell.shapes(lyr2).insert(boxL2)
@@ -379,7 +383,7 @@ class AlignmentMarkPCell(pya.PCellDeclarationHelper):
             g1.insert(vern1L).insert(vern1R)
             ex.draw_text(self.layout, self.cell, self.layer, f"{self.layer.layer}", L2/2.0, 140.0, 40.0)
             
-            boxL2 = pya.Region(pya.Box(int((-L2-15.0)/dbu), int((-L2-15.0)/dbu), int((L2+15.0)/dbu), int((L2+15.0)/dbu)))
+            boxL2 = pya.Region(pya.Box(snap((-L2-15.0)/dbu), snap((-L2-15.0)/dbu), snap((L2+15.0)/dbu), snap((L2+15.0)/dbu)))
             crossL2 = create_cross(L2, W2)
             boxL2 -= crossL2
             
@@ -419,7 +423,7 @@ class AlignVernLb2PCell(AlignmentMarkPCell):
 
 
 # 5. Vernier Caliper
-class VernierCaliperPCell(pya.PCellDeclarationHelper):
+class VernierCaliperPCell(ex.MergedPCell):
     def __init__(self):
         super(VernierCaliperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -449,25 +453,25 @@ class VernierCaliperPCell(pya.PCellDeclarationHelper):
         for i in range(self.num_ticks):
             x = -main_total_w / 2.0 + i * self.main_pitch
             box = pya.Box(
-                int((x - self.tick_w / 2.0) / dbu),
-                int(self.spacing / 2.0 / dbu),
-                int((x + self.tick_w / 2.0) / dbu),
-                int((self.spacing / 2.0 + self.tick_l) / dbu)
+                snap((x - self.tick_w / 2.0) / dbu),
+                snap(self.spacing / 2.0 / dbu),
+                snap((x + self.tick_w / 2.0) / dbu),
+                snap((self.spacing / 2.0 + self.tick_l) / dbu)
             )
             self.cell.shapes(layer_idx).insert(box)
             
         for i in range(self.num_ticks):
             x = -vernier_total_w / 2.0 + i * self.vernier_pitch
             box = pya.Box(
-                int((x - self.tick_w / 2.0) / dbu),
-                int((-self.spacing / 2.0 - self.tick_l) / dbu),
-                int((x + self.tick_w / 2.0) / dbu),
-                int(-self.spacing / 2.0 / dbu)
+                snap((x - self.tick_w / 2.0) / dbu),
+                snap((-self.spacing / 2.0 - self.tick_l) / dbu),
+                snap((x + self.tick_w / 2.0) / dbu),
+                snap(-self.spacing / 2.0 / dbu)
             )
             self.cell.shapes(layer_idx).insert(box)
 
 # 6. Photonic Crystal
-class PhotonicCrystalPCell(pya.PCellDeclarationHelper):
+class PhotonicCrystalPCell(ex.MergedPCell):
     def __init__(self):
         super(PhotonicCrystalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -520,7 +524,7 @@ class PhotonicCrystalPCell(pya.PCellDeclarationHelper):
                 angle = i * 2 * math.pi / self.npoints
                 px = ccx + self.radius * math.cos(angle)
                 py = ccy + self.radius * math.sin(angle)
-                circle_pts.append(pya.Point(int(px / dbu), int(py / dbu)))
+                circle_pts.append(pya.Point(snap(px / dbu), snap(py / dbu)))
             circles_region.insert(pya.Polygon(circle_pts))
             
         if self.draw_slab:
@@ -529,8 +533,8 @@ class PhotonicCrystalPCell(pya.PCellDeclarationHelper):
             min_y = min(ys) - mid_y - self.radius - self.margin
             max_y = max(ys) - mid_y + self.radius + self.margin
             slab_box = pya.Box(
-                int(min_x / dbu), int(min_y / dbu),
-                int(max_x / dbu), int(max_y / dbu)
+                snap(min_x / dbu), snap(min_y / dbu),
+                snap(max_x / dbu), snap(max_y / dbu)
             )
             slab_region = pya.Region(slab_box) - circles_region
             self.cell.shapes(layer_idx).insert(slab_region)
@@ -538,7 +542,7 @@ class PhotonicCrystalPCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(circles_region)
 
 # 7. Y-Splitter Waveguide
-class YSplitterPCell(pya.PCellDeclarationHelper):
+class YSplitterPCell(ex.MergedPCell):
     def __init__(self):
         super(YSplitterPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -570,7 +574,7 @@ class YSplitterPCell(pya.PCellDeclarationHelper):
             y_center = (self.branch_sep / 4.0) * (1.0 - math.cos(math.pi * t))
             w = self.w_in * (1.0 - t) + self.w_out * t
             y = y_center + w / 2.0
-            top_pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            top_pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         for i in range(self.npoints, -1, -1):
             t = i / self.npoints
@@ -578,7 +582,7 @@ class YSplitterPCell(pya.PCellDeclarationHelper):
             y_center = (self.branch_sep / 4.0) * (1.0 - math.cos(math.pi * t))
             w = self.w_in * (1.0 - t) + self.w_out * t
             y = y_center - w / 2.0
-            top_pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            top_pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
         top_poly = pya.Polygon(top_pts)
         
         # Draw Bottom Branch
@@ -589,7 +593,7 @@ class YSplitterPCell(pya.PCellDeclarationHelper):
             y_center = -(self.branch_sep / 4.0) * (1.0 - math.cos(math.pi * t))
             w = self.w_in * (1.0 - t) + self.w_out * t
             y = y_center + w / 2.0
-            bottom_pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            bottom_pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         for i in range(self.npoints, -1, -1):
             t = i / self.npoints
@@ -597,14 +601,14 @@ class YSplitterPCell(pya.PCellDeclarationHelper):
             y_center = -(self.branch_sep / 4.0) * (1.0 - math.cos(math.pi * t))
             w = self.w_in * (1.0 - t) + self.w_out * t
             y = y_center - w / 2.0
-            bottom_pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            bottom_pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
         bottom_poly = pya.Polygon(bottom_pts)
         
         self.cell.shapes(layer_idx).insert(top_poly)
         self.cell.shapes(layer_idx).insert(bottom_poly)
 
 # 8. Star Shape
-class StarPCell(pya.PCellDeclarationHelper):
+class StarPCell(ex.MergedPCell):
     def __init__(self):
         super(StarPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -631,13 +635,13 @@ class StarPCell(pya.PCellDeclarationHelper):
         for i in range(total_vertices):
             angle = i * math.pi / self.n_points + math.radians(self.rotation)
             r = self.r_outer if i % 2 == 0 else self.r_inner
-            pts.append(pya.Point(int(r * math.cos(angle) / dbu), int(r * math.sin(angle) / dbu)))
+            pts.append(pya.Point(snap(r * math.cos(angle) / dbu), snap(r * math.sin(angle) / dbu)))
             
         poly = pya.Polygon(pts)
         self.cell.shapes(layer_idx).insert(poly)
 
 # 9. L-Shape
-class LShapePCell(pya.PCellDeclarationHelper):
+class LShapePCell(ex.MergedPCell):
     def __init__(self):
         super(LShapePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -662,18 +666,18 @@ class LShapePCell(pya.PCellDeclarationHelper):
         
         pts = [
             pya.Point(0, 0),
-            pya.Point(int(self.l1 / dbu), 0),
-            pya.Point(int(self.l1 / dbu), int(self.w1 / dbu)),
-            pya.Point(int(self.w2 / dbu), int(self.w1 / dbu)),
-            pya.Point(int(self.w2 / dbu), int((self.w1 + self.l2) / dbu)),
-            pya.Point(0, int((self.w1 + self.l2) / dbu))
+            pya.Point(snap(self.l1 / dbu), 0),
+            pya.Point(snap(self.l1 / dbu), snap(self.w1 / dbu)),
+            pya.Point(snap(self.w2 / dbu), snap(self.w1 / dbu)),
+            pya.Point(snap(self.w2 / dbu), snap((self.w1 + self.l2) / dbu)),
+            pya.Point(0, snap((self.w1 + self.l2) / dbu))
         ]
         
         poly = pya.Polygon(pts)
         self.cell.shapes(layer_idx).insert(poly)
 
 # 10. Rounded Rectangle
-class RoundedRectanglePCell(pya.PCellDeclarationHelper):
+class RoundedRectanglePCell(ex.MergedPCell):
     def __init__(self):
         super(RoundedRectanglePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -699,8 +703,8 @@ class RoundedRectanglePCell(pya.PCellDeclarationHelper):
         
         if self.r_corner == 0:
             box = pya.Box(
-                int(-self.length / 2.0 / dbu), int(-self.width / 2.0 / dbu),
-                int(self.length / 2.0 / dbu), int(self.width / 2.0 / dbu)
+                snap(-self.length / 2.0 / dbu), snap(-self.width / 2.0 / dbu),
+                snap(self.length / 2.0 / dbu), snap(self.width / 2.0 / dbu)
             )
             self.cell.shapes(layer_idx).insert(box)
             return
@@ -713,31 +717,31 @@ class RoundedRectanglePCell(pya.PCellDeclarationHelper):
             angle = i * (math.pi / 2.0) / self.npoints
             x = cx + self.r_corner * math.cos(angle)
             y = cy + self.r_corner * math.sin(angle)
-            pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         for i in range(self.npoints + 1):
             angle = math.pi / 2.0 + i * (math.pi / 2.0) / self.npoints
             x = -cx + self.r_corner * math.cos(angle)
             y = cy + self.r_corner * math.sin(angle)
-            pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         for i in range(self.npoints + 1):
             angle = math.pi + i * (math.pi / 2.0) / self.npoints
             x = -cx + self.r_corner * math.cos(angle)
             y = -cy + self.r_corner * math.sin(angle)
-            pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         for i in range(self.npoints + 1):
             angle = 1.5 * math.pi + i * (math.pi / 2.0) / self.npoints
             x = cx + self.r_corner * math.cos(angle)
             y = -cy + self.r_corner * math.sin(angle)
-            pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         poly = pya.Polygon(pts)
         self.cell.shapes(layer_idx).insert(poly)
 
 # 11. Torus / Ring Arc
-class TorusPCell(pya.PCellDeclarationHelper):
+class TorusPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -771,13 +775,13 @@ class TorusPCell(pya.PCellDeclarationHelper):
             angle = start_rad + (i / self.npoints) * sweep_rad
             x = self.r_outer * math.cos(angle)
             y = self.r_outer * math.sin(angle)
-            pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         for i in range(self.npoints, -1, -1):
             angle = start_rad + (i / self.npoints) * sweep_rad
             x = self.r_inner * math.cos(angle)
             y = self.r_inner * math.sin(angle)
-            pts.append(pya.Point(int(x / dbu), int(y / dbu)))
+            pts.append(pya.Point(snap(x / dbu), snap(y / dbu)))
             
         poly = pya.Polygon(pts)
         self.cell.shapes(layer_idx).insert(poly)
@@ -788,7 +792,7 @@ class TorusPCell(pya.PCellDeclarationHelper):
 # =====================================================================
 
 # 1. Cantilever Beam
-class CantileverPCell(pya.PCellDeclarationHelper):
+class CantileverPCell(ex.MergedPCell):
     def __init__(self):
         super(CantileverPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -816,12 +820,12 @@ class CantileverPCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         
         anchor_box = pya.Box(
-            int(-self.anchor_l / dbu), int(-self.anchor_w / 2.0 / dbu),
-            0, int(self.anchor_w / 2.0 / dbu)
+            snap(-self.anchor_l / dbu), snap(-self.anchor_w / 2.0 / dbu),
+            0, snap(self.anchor_w / 2.0 / dbu)
         )
         beam_box = pya.Box(
-            0, int(-self.width / 2.0 / dbu),
-            int(self.length / dbu), int(self.width / 2.0 / dbu)
+            0, snap(-self.width / 2.0 / dbu),
+            snap(self.length / dbu), snap(self.width / 2.0 / dbu)
         )
         
         region = pya.Region(anchor_box)
@@ -835,8 +839,8 @@ class CantileverPCell(pya.PCellDeclarationHelper):
             y_end = self.width/2.0 - margin - self.hole_size/2.0
             
             if x_end > x_start and y_end > y_start:
-                nx = int((x_end - x_start) / self.hole_pitch) + 1
-                ny = int((y_end - y_start) / self.hole_pitch) + 1
+                nx = count((x_end - x_start) / self.hole_pitch) + 1
+                ny = count((y_end - y_start) / self.hole_pitch) + 1
                 x_offset = (self.length - (nx - 1) * self.hole_pitch) / 2.0
                 y_offset = - ((ny - 1) * self.hole_pitch) / 2.0
                 
@@ -846,10 +850,10 @@ class CantileverPCell(pya.PCellDeclarationHelper):
                         cx = x_offset + ix * self.hole_pitch
                         cy = y_offset + iy * self.hole_pitch
                         hole_box = pya.Box(
-                            int((cx - self.hole_size/2.0) / dbu),
-                            int((cy - self.hole_size/2.0) / dbu),
-                            int((cx + self.hole_size/2.0) / dbu),
-                            int((cy + self.hole_size/2.0) / dbu)
+                            snap((cx - self.hole_size/2.0) / dbu),
+                            snap((cy - self.hole_size/2.0) / dbu),
+                            snap((cx + self.hole_size/2.0) / dbu),
+                            snap((cy + self.hole_size/2.0) / dbu)
                         )
                         holes_region.insert(hole_box)
                 region -= holes_region
@@ -857,7 +861,7 @@ class CantileverPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 2. Bent Beam Actuator
-class BentBeamPCell(pya.PCellDeclarationHelper):
+class BentBeamPCell(ex.MergedPCell):
     def __init__(self):
         super(BentBeamPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -885,16 +889,16 @@ class BentBeamPCell(pya.PCellDeclarationHelper):
         apex_y = (self.l / 2.0) * math.tan(tilt_rad)
         
         left_anchor = pya.Box(
-            int((-self.l/2.0 - self.anchor_l) / dbu), int(-self.anchor_w / 2.0 / dbu),
-            int(-self.l/2.0 / dbu), int(self.anchor_w / 2.0 / dbu)
+            snap((-self.l/2.0 - self.anchor_l) / dbu), snap(-self.anchor_w / 2.0 / dbu),
+            snap(-self.l/2.0 / dbu), snap(self.anchor_w / 2.0 / dbu)
         )
         right_anchor = pya.Box(
-            int(self.l/2.0 / dbu), int(-self.anchor_w / 2.0 / dbu),
-            int((self.l/2.0 + self.anchor_l) / dbu), int(self.anchor_w / 2.0 / dbu)
+            snap(self.l/2.0 / dbu), snap(-self.anchor_w / 2.0 / dbu),
+            snap((self.l/2.0 + self.anchor_l) / dbu), snap(self.anchor_w / 2.0 / dbu)
         )
         
-        path_l = pya.Path([pya.Point(int(-self.l/2.0 / dbu), 0), pya.Point(0, int(apex_y / dbu))], int(self.w / dbu))
-        path_r = pya.Path([pya.Point(0, int(apex_y / dbu)), pya.Point(int(self.l/2.0 / dbu), 0)], int(self.w / dbu))
+        path_l = pya.Path([pya.Point(snap(-self.l/2.0 / dbu), 0), pya.Point(0, snap(apex_y / dbu))], snap(self.w / dbu))
+        path_r = pya.Path([pya.Point(0, snap(apex_y / dbu)), pya.Point(snap(self.l/2.0 / dbu), 0)], snap(self.w / dbu))
         
         region = pya.Region()
         region.insert(left_anchor)
@@ -905,7 +909,7 @@ class BentBeamPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 3. Comb Drive
-class CombDrivePCell(pya.PCellDeclarationHelper):
+class CombDrivePCell(ex.MergedPCell):
     def __init__(self):
         super(CombDrivePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -936,38 +940,38 @@ class CombDrivePCell(pya.PCellDeclarationHelper):
         region = pya.Region()
         
         stator_spine = pya.Box(
-            int(-self.spine_w / dbu), int(-comb_h / 2.0 / dbu),
-            0, int(comb_h / 2.0 / dbu)
+            snap(-self.spine_w / dbu), snap(-comb_h / 2.0 / dbu),
+            0, snap(comb_h / 2.0 / dbu)
         )
         region.insert(stator_spine)
         
         for i in range(self.n_fingers):
             y_center = -comb_h / 2.0 + (i + 0.25) * pitch
             finger = pya.Box(
-                0, int((y_center - self.finger_w/2.0) / dbu),
-                int(self.finger_l / dbu), int((y_center + self.finger_w/2.0) / dbu)
+                0, snap((y_center - self.finger_w/2.0) / dbu),
+                snap(self.finger_l / dbu), snap((y_center + self.finger_w/2.0) / dbu)
             )
             region.insert(finger)
             
         x_rotor_start = self.finger_l - self.overlap
         rotor_spine = pya.Box(
-            int(x_rotor_start / dbu), int(-comb_h / 2.0 / dbu),
-            int((x_rotor_start + self.spine_w) / dbu), int(comb_h / 2.0 / dbu)
+            snap(x_rotor_start / dbu), snap(-comb_h / 2.0 / dbu),
+            snap((x_rotor_start + self.spine_w) / dbu), snap(comb_h / 2.0 / dbu)
         )
         region.insert(rotor_spine)
         
         for i in range(self.n_fingers):
             y_center = -comb_h / 2.0 + (i + 0.75) * pitch
             finger = pya.Box(
-                int((x_rotor_start - self.finger_l) / dbu), int((y_center - self.finger_w/2.0) / dbu),
-                int(x_rotor_start / dbu), int((y_center + self.finger_w/2.0) / dbu)
+                snap((x_rotor_start - self.finger_l) / dbu), snap((y_center - self.finger_w/2.0) / dbu),
+                snap(x_rotor_start / dbu), snap((y_center + self.finger_w/2.0) / dbu)
             )
             region.insert(finger)
             
         self.cell.shapes(layer_idx).insert(region)
 
 # 4. Folded Spring
-class FoldedSpringPCell(pya.PCellDeclarationHelper):
+class FoldedSpringPCell(ex.MergedPCell):
     def __init__(self):
         super(FoldedSpringPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -991,24 +995,24 @@ class FoldedSpringPCell(pya.PCellDeclarationHelper):
         region = pya.Region()
         
         b1 = pya.Box(
-            int(-self.w/2.0 / dbu), 0,
-            int(self.w/2.0 / dbu), int(self.l / dbu)
+            snap(-self.w/2.0 / dbu), 0,
+            snap(self.w/2.0 / dbu), snap(self.l / dbu)
         )
         b2 = pya.Box(
-            int((self.spacing - self.w/2.0) / dbu), 0,
-            int((self.spacing + self.w/2.0) / dbu), int(self.l / dbu)
+            snap((self.spacing - self.w/2.0) / dbu), 0,
+            snap((self.spacing + self.w/2.0) / dbu), snap(self.l / dbu)
         )
         conn = pya.Box(
-            int(-self.w/2.0 / dbu), int((self.l - self.w/2.0) / dbu),
-            int((self.spacing + self.w/2.0) / dbu), int((self.l + self.w/2.0) / dbu)
+            snap(-self.w/2.0 / dbu), snap((self.l - self.w/2.0) / dbu),
+            snap((self.spacing + self.w/2.0) / dbu), snap((self.l + self.w/2.0) / dbu)
         )
         anchor_fixed = pya.Box(
-            int(-self.anchor_s/2.0 / dbu), int(-self.anchor_s / dbu),
-            int(self.anchor_s/2.0 / dbu), 0
+            snap(-self.anchor_s/2.0 / dbu), snap(-self.anchor_s / dbu),
+            snap(self.anchor_s/2.0 / dbu), 0
         )
         anchor_movable = pya.Box(
-            int((self.spacing - self.anchor_s/2.0) / dbu), int(-self.anchor_s / dbu),
-            int((self.spacing + self.anchor_s/2.0) / dbu), 0
+            snap((self.spacing - self.anchor_s/2.0) / dbu), snap(-self.anchor_s / dbu),
+            snap((self.spacing + self.anchor_s/2.0) / dbu), 0
         )
         
         region.insert(b1)
@@ -1020,7 +1024,7 @@ class FoldedSpringPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 5. Gear
-class GearPCell(pya.PCellDeclarationHelper):
+class GearPCell(ex.MergedPCell):
     def __init__(self):
         super(GearPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1054,10 +1058,10 @@ class GearPCell(pya.PCellDeclarationHelper):
             r_top = self.r_outer
             r_bottom = self.r_outer - self.tooth_depth
             
-            pts.append(pya.Point(int(r_top * math.cos(angle_start) / dbu), int(r_top * math.sin(angle_start) / dbu)))
-            pts.append(pya.Point(int(r_top * math.cos(angle_mid1) / dbu), int(r_top * math.sin(angle_mid1) / dbu)))
-            pts.append(pya.Point(int(r_bottom * math.cos(angle_mid2) / dbu), int(r_bottom * math.sin(angle_mid2) / dbu)))
-            pts.append(pya.Point(int(r_bottom * math.cos(angle_end) / dbu), int(r_bottom * math.sin(angle_end) / dbu)))
+            pts.append(pya.Point(snap(r_top * math.cos(angle_start) / dbu), snap(r_top * math.sin(angle_start) / dbu)))
+            pts.append(pya.Point(snap(r_top * math.cos(angle_mid1) / dbu), snap(r_top * math.sin(angle_mid1) / dbu)))
+            pts.append(pya.Point(snap(r_bottom * math.cos(angle_mid2) / dbu), snap(r_bottom * math.sin(angle_mid2) / dbu)))
+            pts.append(pya.Point(snap(r_bottom * math.cos(angle_end) / dbu), snap(r_bottom * math.sin(angle_end) / dbu)))
             
         poly = pya.Polygon(pts)
         
@@ -1066,7 +1070,7 @@ class GearPCell(pya.PCellDeclarationHelper):
             npoints_hole = 64
             for i in range(npoints_hole):
                 angle = i * 2.0 * math.pi / npoints_hole
-                hole_pts.append(pya.Point(int(self.r_inner * math.cos(angle) / dbu), int(self.r_inner * math.sin(angle) / dbu)))
+                hole_pts.append(pya.Point(snap(self.r_inner * math.cos(angle) / dbu), snap(self.r_inner * math.sin(angle) / dbu)))
             poly.insert_hole(hole_pts)
             
         self.cell.shapes(layer_idx).insert(poly)
@@ -1080,10 +1084,10 @@ def make_rotated_rect(dbu, start_r, end_r, angle_rad, width):
     nx, ny = -sin_a * (width / 2.0), cos_a * (width / 2.0)
     
     pts = [
-        pya.Point(int((ax + nx) / dbu), int((ay + ny) / dbu)),
-        pya.Point(int((ax - nx) / dbu), int((ay - ny) / dbu)),
-        pya.Point(int((bx - nx) / dbu), int((by - ny) / dbu)),
-        pya.Point(int((bx + nx) / dbu), int((by + ny) / dbu))
+        pya.Point(snap((ax + nx) / dbu), snap((ay + ny) / dbu)),
+        pya.Point(snap((ax - nx) / dbu), snap((ay - ny) / dbu)),
+        pya.Point(snap((bx - nx) / dbu), snap((by - ny) / dbu)),
+        pya.Point(snap((bx + nx) / dbu), snap((by + ny) / dbu))
     ]
     return pya.Polygon(pts)
 
@@ -1092,7 +1096,7 @@ def draw_torus_arc(dbu, r_center, width, start_deg, end_deg, num_sides):
     r_in = r_center - width / 2.0
     
     angle_span_deg = abs(end_deg - start_deg)
-    num_pts = max(4, int(num_sides * angle_span_deg / 360.0))
+    num_pts = max(4, count(num_sides * angle_span_deg / 360.0))
     
     start_rad = math.radians(start_deg)
     end_rad = math.radians(end_deg)
@@ -1101,15 +1105,15 @@ def draw_torus_arc(dbu, r_center, width, start_deg, end_deg, num_sides):
     pts = []
     for i in range(num_pts + 1):
         angle = start_rad + (i / num_pts) * sweep_rad
-        pts.append(pya.Point(int(r_out * math.cos(angle) / dbu), int(r_out * math.sin(angle) / dbu)))
+        pts.append(pya.Point(snap(r_out * math.cos(angle) / dbu), snap(r_out * math.sin(angle) / dbu)))
         
     for i in range(num_pts, -1, -1):
         angle = start_rad + (i / num_pts) * sweep_rad
-        pts.append(pya.Point(int(r_in * math.cos(angle) / dbu), int(r_in * math.sin(angle) / dbu)))
+        pts.append(pya.Point(snap(r_in * math.cos(angle) / dbu), snap(r_in * math.sin(angle) / dbu)))
         
     return pya.Polygon(pts)
 
-def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance):
+def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance, mirrored=False):
     dbu = layout.dbu
     region = pya.Region()
     anchor_region = pya.Region()
@@ -1118,18 +1122,12 @@ def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, num
     totalLengthUpper = (2 * numElements - 1) * wc + 2 * (numElements - 1) * gap
     totalLengthLower = 2 * (numElements - 1) * wc + 2 * (numElements - 1) * gap
     
-    # 1. Lower horizontal spine (at angle 0)
-    x_start = int(r2 / dbu)
-    x_end = int((r1 + totalLengthLower - gap) / dbu)
-    y_half = int((w2 / 2.0) / dbu)
-    region.insert(pya.Box(x_start, -y_half, x_end, y_half))
-    
-    # 2. Upper arm (at angle thetaALL)
+    # 1. Upper arm (at angle thetaALL)
     theta_rad = math.radians(thetaALL)
     upper_arm = make_rotated_rect(dbu, r1, r1 + totalLengthUpper, theta_rad, w1)
     region.insert(upper_arm)
     
-    # 3. Stator fingers (attached to upper arm)
+    # 2. Stator fingers (attached to upper arm)
     start_deg_stator = thetaALL - thetaPrime - thetaOverlap
     end_deg_stator = thetaALL
     for i in range(numElements):
@@ -1137,7 +1135,7 @@ def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, num
         finger_poly = draw_torus_arc(dbu, r_finger, wc, start_deg_stator, end_deg_stator, numSides)
         region.insert(finger_poly)
         
-    # 4. Rotor fingers (attached to lower spine)
+    # 3. Rotor fingers (attached to lower spine)
     start_deg_rotor = 0.0
     end_deg_rotor = thetaPrime + thetaOverlap
     for i in range(numElements - 1):
@@ -1145,32 +1143,32 @@ def draw_radial_comb_v1_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, num
         finger_poly = draw_torus_arc(dbu, r_finger, wc, start_deg_rotor, end_deg_rotor, numSides)
         region.insert(finger_poly)
         
-    # 5. Upper arm anchor
+    # 4. Upper arm anchor
     anchor_width = w1 - 2.0 * anchorDistance
     if anchor_width > 0:
         anchor_poly = make_rotated_rect(dbu, r1 + anchorDistance, r1 + totalLengthUpper - anchorDistance, theta_rad, anchor_width)
         anchor_region.insert(anchor_poly)
         
+    # 5. Mirror across the x-axis
+    if mirrored:
+        mirror_trans = pya.Trans(pya.Trans.M0)
+        region.insert(region.dup().transform(mirror_trans))
+        anchor_region.insert(anchor_region.dup().transform(mirror_trans))
+        
+    # 6. Lower horizontal spine (at angle 0). It lies on the mirror axis, so it is
+    # added after mirroring to avoid a duplicate
+    x_start = snap(r2 / dbu)
+    x_end = snap((r1 + totalLengthLower - gap) / dbu)
+    y_half = snap((w2 / 2.0) / dbu)
+    region.insert(pya.Box(x_start, -y_half, x_end, y_half))
+    
     return region, anchor_region
 
 def draw_radial_comb_v2_shapes(layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance):
-    # Base V1 shapes
-    region, anchor_region = draw_radial_comb_v1_shapes(
-        layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance
+    # V1 shapes mirrored across the x-axis
+    return draw_radial_comb_v1_shapes(
+        layout, w1, r1, w2, r2, wc, gap, numElements, numSides, thetaALL, thetaOverlap, anchorDistance, mirrored=True
     )
-    
-    # Mirror across x-axis
-    mirror_trans = pya.Trans(pya.Trans.M0)
-    
-    region_mirrored = region.dup()
-    region_mirrored.transform(mirror_trans)
-    region.insert(region_mirrored)
-    
-    anchor_mirrored = anchor_region.dup()
-    anchor_mirrored.transform(mirror_trans)
-    anchor_region.insert(anchor_mirrored)
-    
-    return region, anchor_region
 
 def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCenterHub, widthRing, radiusRing, numSides, numElements, anchorDistance):
     dbu = layout.dbu
@@ -1180,7 +1178,7 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     hub_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        hub_pts.append(pya.Point(int(radiusCenterHub * math.cos(angle) / dbu), int(radiusCenterHub * math.sin(angle) / dbu)))
+        hub_pts.append(pya.Point(snap(radiusCenterHub * math.cos(angle) / dbu), snap(radiusCenterHub * math.sin(angle) / dbu)))
     region.insert(pya.Polygon(hub_pts))
     
     # 2. Outer Ring Torus
@@ -1189,13 +1187,13 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     ring_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        ring_pts.append(pya.Point(int(r_outer_ring_out * math.cos(angle) / dbu), int(r_outer_ring_out * math.sin(angle) / dbu)))
+        ring_pts.append(pya.Point(snap(r_outer_ring_out * math.cos(angle) / dbu), snap(r_outer_ring_out * math.sin(angle) / dbu)))
     ring_poly = pya.Polygon(ring_pts)
     
     ring_hole_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        ring_hole_pts.append(pya.Point(int(r_outer_ring_in * math.cos(angle) / dbu), int(r_outer_ring_in * math.sin(angle) / dbu)))
+        ring_hole_pts.append(pya.Point(snap(r_outer_ring_in * math.cos(angle) / dbu), snap(r_outer_ring_in * math.sin(angle) / dbu)))
     ring_poly.insert_hole(ring_hole_pts)
     region.insert(ring_poly)
     
@@ -1209,12 +1207,12 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     n_beam_pts = numSides // 2
     for i in range(n_beam_pts + 1):
         angle = i * math.pi / n_beam_pts
-        beam_pts.append(pya.Point(int(r_beam_out * math.cos(angle) / dbu), int(r_beam_out * math.sin(angle) / dbu)))
+        beam_pts.append(pya.Point(snap(r_beam_out * math.cos(angle) / dbu), snap(r_beam_out * math.sin(angle) / dbu)))
     for i in range(n_beam_pts, -1, -1):
         angle = i * math.pi / n_beam_pts
-        beam_pts.append(pya.Point(int(r_beam_in * math.cos(angle) / dbu), int(r_beam_in * math.sin(angle) / dbu)))
+        beam_pts.append(pya.Point(snap(r_beam_in * math.cos(angle) / dbu), snap(r_beam_in * math.sin(angle) / dbu)))
         
-    shift_x = int((radiusRing - rad_beam) / dbu)
+    shift_x = snap((radiusRing - rad_beam) / dbu)
     shifted_beam_pts = [pya.Point(pt.x + shift_x, pt.y) for pt in beam_pts]
     
     for i in range(numElements):
@@ -1226,7 +1224,7 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
         for pt in shifted_beam_pts:
             rx = pt.x * cos_a - pt.y * sin_a
             ry = pt.x * sin_a + pt.y * cos_a
-            rotated_pts.append(pya.Point(int(rx), int(ry)))
+            rotated_pts.append(pya.Point(snap(rx), snap(ry)))
         region.insert(pya.Polygon(rotated_pts))
         
     # 4. Anchor disk
@@ -1235,7 +1233,7 @@ def draw_circular_spring(layout, layer_idx, anchor_layer_idx, width, radiusCente
     anchor_pts = []
     for i in range(numSides):
         angle = i * 2.0 * math.pi / numSides
-        anchor_pts.append(pya.Point(int(r_anchor * math.cos(angle) / dbu), int(r_anchor * math.sin(angle) / dbu)))
+        anchor_pts.append(pya.Point(snap(r_anchor * math.cos(angle) / dbu), snap(r_anchor * math.sin(angle) / dbu)))
     anchor_region.insert(pya.Polygon(anchor_pts))
     
     return region, anchor_region
@@ -1267,7 +1265,7 @@ def draw_radial_comb_hub(layout, layer_idx, anchor_layer_idx,
         ty = comb_offset * math.sin(angle_rad)
         
         rot_map = {0: pya.Trans.R0, 90: pya.Trans.R90, 180: pya.Trans.R180, 270: pya.Trans.R270}
-        trans = pya.Trans(rot_map[angle_deg], int(tx / dbu), int(ty / dbu))
+        trans = pya.Trans(rot_map[angle_deg], snap(tx / dbu), snap(ty / dbu))
         
         c_reg = comb_reg.dup()
         c_reg.transform(trans)
@@ -1279,7 +1277,7 @@ def draw_radial_comb_hub(layout, layer_idx, anchor_layer_idx,
         
     return region, anchor_region
 
-class RadialCombDrivePCell(pya.PCellDeclarationHelper):
+class RadialCombDrivePCell(ex.MergedPCell):
     def __init__(self):
         super(RadialCombDrivePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -1327,7 +1325,7 @@ class RadialCombDrivePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
         self.cell.shapes(anchor_layer_idx).insert(anchor_region)
 
-class CircularSpringPCell(pya.PCellDeclarationHelper):
+class CircularSpringPCell(ex.MergedPCell):
     def __init__(self):
         super(CircularSpringPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -1366,7 +1364,7 @@ class CircularSpringPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
         self.cell.shapes(anchor_layer_idx).insert(anchor_region)
 
-class RadialCombDriveHubPCell(pya.PCellDeclarationHelper):
+class RadialCombDriveHubPCell(ex.MergedPCell):
     def __init__(self):
         super(RadialCombDriveHubPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))

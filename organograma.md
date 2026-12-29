@@ -1,0 +1,87 @@
+# Organograma do projeto
+
+> Leia este arquivo antes de começar qualquer tarefa e atualize-o ao terminar.
+> Última atualização: 2026-12-27
+
+## Objetivo
+
+Portar o *CNST Nanolithography Toolbox* (NIST, Java) para PCells do KLayout em Python (`pya`).
+
+## Estrutura do código
+
+```
+KLayout (inicialização)
+└── pymacros/register_library.lym        macro autorun; põe python/ no sys.path
+    └── python/register_library.py       PCells básicas + registro das bibliotecas
+        ├── NIST_LithoToolbox            65 nomes registrados
+        ├── NIST_MEMS_NEMS               101 nomes registrados
+        ├── python/cnst_extended_pcells.py   demais classes PCell (parâmetros e produce_impl)
+        └── python/cnst_extended.py          funções de desenho (geometria)
+
+python/test_all_pcells.py   instancia todas as PCells com os valores padrão
+install.sh                  copia o pacote para ~/.klayout/salt (Linux/macOS)
+grain.xml                   metadados do pacote (versão 0.0.1)
+```
+
+Para adicionar uma PCell: função de desenho em `cnst_extended.py` → classe em
+`cnst_extended_pcells.py` → `register_pcell(...)` em `register_library.py`.
+
+## Como testar
+
+Com o KLayout: `klayout -b -r python/test_all_pcells.py`
+
+Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
+
+## Feito
+
+- [x] Port inicial (53 PCells) e formas adicionais com os nomes nativos do Java
+- [x] READMEs em inglês e português
+- [x] 19 PCells que faltavam (junções, acopladores, meandros, curvas)
+- [x] Leitura do repositório (2026-12-26, klayout 0.30.14 via pip): 166/166 instanciadas
+      com os valores padrão, sem erro e nenhuma vazia. Não houve comparação com o original em Java.
+- [x] `test_all_pcells.py` agora falha se a PCell gerar erro em `produce_impl` (lido em
+      `layout.error_layer()`) ou não produzir geometria. Só cobre os valores padrão.
+- [x] Removidas as definições sobrescritas de `draw_comb_drive_v1` e `CantileverCEPaddlePCell`;
+      parâmetros e geometria padrão das 166 PCells ficaram idênticos.
+- [x] `draw_text` avisa quando o rótulo não pode ser criado (`error_layer` + log) e mantém o
+      resto da geometria; antes a falha era ignorada.
+- [x] Medição do efeito de `int` x arredondamento nas coordenadas (sem alterar o código)
+- [x] Coordenadas arredondadas por `snap()` (`cnst_extended.py`) em vez de `int()`. Usar sempre
+      `snap(x/dbu)` em código novo. Muda 90 das 166 PCells nos valores padrão (em geral até 3 nm).
+      Para medir com outra grade, alterar o `dbu` do layout da biblioteca, não só o do usuário.
+- [x] Contagens usam `count()` (`cnst_extended.py`) em vez de `int()`, sem perder o último elemento por
+      ruído de ponto flutuante; `meanderSqr` não desenha mais um período extra. Geometria padrão inalterada.
+- [x] Os três arrays repetem uma PCell/célula de biblioteca (`lib_name` + `cell_name`, resolvidos por
+      `find_array_target()`) e dão erro se ela não existir. Nome vazio ou `target_cell` (padrão antigo)
+      desenha a forma simples. `test_all_pcells.py` cobre isso (as linhas `ERROR` de `missing` são esperadas).
+- [x] `Polar_Array` não repete cópias coincidentes (0° e 360°, voltas múltiplas) e, no centro (raio zero), coloca uma só
+      cópia, no ângulo inicial, mesmo com rotação
+- [x] Arrays aceitam `cell_params` (`nome=valor; nome=valor`), validado por `parse_pcell_params()`
+- [x] Fenda do `Polar_Array`: não é defeito, são duas formas distintas que ficaram a 1 nm naquela dimensão
+- [x] `directionalCoupler4`: curva em S desenhada pelas normais exatas da Bézier, sem a ponte de 2-4 nm entre os
+      guias e com as pontas verticais. O contorno padrão muda em até 12 nm.
+- [x] Acopladores de grade: mensagem clara para comprimento de onda, índice e período incompatíveis, com a faixa
+      de períodos válida (`grating_coupling_angle()`), no lugar de `math domain error`
+- [x] Acopladores de grade: período dos dentes igual ao pedido (`cos(theta)` agora divide por `n_clad`); padrão passou
+      de 0,6285 para 0,6 µm. Não comparado com o Java. Guia do `Grating_Coupler_With_Waveguide` inserida uma só vez.
+- [x] Removidas as formas idênticas sobrepostas de `align3Level` e dos pentes radiais; `test_all_pcells.py` reprova
+      qualquer PCell com duplicatas nos valores padrão
+- [x] Formas sobrepostas da mesma camada são unidas pela classe-base `MergedPCell` (`cnst_extended.py`); usar essa
+      classe em toda PCell nova, exceto arrays. Contorno inalterado (XOR vazio em 1.051 casos). O teste reprova
+      sobreposições.
+- [x] Rótulos: `alignVernLb1` recorta o número da camada 2 na área cheia; `resoPatternLSA` (estilos LSA e RSA) reduz
+      o rótulo que não cabe em 70% do espaço do padrão (`draw_text` com `cut_from` e `max_width`)
+- [x] `Grating_Coupler_With_Waveguide`: pontas da guia verticais e curva com 128 segmentos (desvio de 9 para 1 nm no
+      padrão). Curvas em S novas devem usar `sbend_edges()`/`draw_sbend()` (`cnst_extended.py`), não `pya.Path`.
+- [x] READMEs com a contagem certa: 166 nomes registrados, 156 PCells distintas
+
+## A fazer
+
+- [ ] Revisar e juntar o pull request de `claude/wizardly-meitner-kn2bok` para a `main`
+- [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
+- [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
+- [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`
+- [ ] Comparar a geometria com o original em Java
+- [ ] Opcional: tag `v0.0.1` no commit `08af84e`, a versão anterior às correções do PR #1. Sem a tag, ela continua
+      acessível com `git checkout 08af84e`. A sessão do Claude não consegue enviar tags (erro 403)
+- [ ] Fluxo git: criar `develop`, tag/release (nenhuma existe) e usar Conventional Commits

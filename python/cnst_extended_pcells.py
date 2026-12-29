@@ -1,13 +1,14 @@
 import pya
 import math
 import cnst_extended as ex
+from cnst_extended import snap, count
 
 # =====================================================================
 # PCell Declarations for NIST Extended Library
 # =====================================================================
 
 # 1. Torus with a Wave Boundary
-class TorusWavePCell(pya.PCellDeclarationHelper):
+class TorusWavePCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWavePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -38,7 +39,9 @@ class RectangularArrayPCell(pya.PCellDeclarationHelper):
     def __init__(self):
         super(RectangularArrayPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
-        self.param("cell_name", self.TypeString, "Cell Name to Array", default = "target_cell")
+        self.param("cell_name", self.TypeString, "PCell or Cell to Array (empty = simple shape)", default = "")
+        self.param("lib_name", self.TypeString, "Library of the Cell to Array", default = "NIST_LithoToolbox")
+        self.param("cell_params", self.TypeString, "Cell Parameters (name=value; name=value)", default = "")
         self.param("nx", self.TypeInt, "Columns (X)", default = 5)
         self.param("ny", self.TypeInt, "Rows (Y)", default = 5)
         self.param("dx", self.TypeDouble, "Pitch X (um)", default = 10.0)
@@ -61,10 +64,10 @@ class RectangularArrayPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
-        target = self.layout.cell(self.cell_name)
+        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
         if target:
-            inst = pya.CellInstArray(target.cell_index(), pya.Trans(int(self.x_offset/dbu), int(self.y_offset/dbu)), 
-                                      pya.Vector(int(self.dx/dbu), 0), pya.Vector(0, int(self.dy/dbu)), self.nx, self.ny)
+            inst = pya.CellInstArray(target.cell_index(), pya.Trans(snap(self.x_offset/dbu), snap(self.y_offset/dbu)), 
+                                      pya.Vector(snap(self.dx/dbu), 0), pya.Vector(0, snap(self.dy/dbu)), self.nx, self.ny)
             self.cell.insert(inst)
         elif self.fallback_shape != "None":
             # Fallback marker
@@ -73,26 +76,27 @@ class RectangularArrayPCell(pya.PCellDeclarationHelper):
                     cx = self.x_offset + ix * self.dx
                     cy = self.y_offset + iy * self.dy
                     if self.fallback_shape == "Square":
-                        box = pya.Box(int((cx - self.fallback_w/2.0)/dbu), int((cy - self.fallback_h/2.0)/dbu),
-                                      int((cx + self.fallback_w/2.0)/dbu), int((cy + self.fallback_h/2.0)/dbu))
+                        box = pya.Box(snap((cx - self.fallback_w/2.0)/dbu), snap((cy - self.fallback_h/2.0)/dbu),
+                                      snap((cx + self.fallback_w/2.0)/dbu), snap((cy + self.fallback_h/2.0)/dbu))
                         self.cell.shapes(layer_idx).insert(box)
                     elif self.fallback_shape == "Circle":
                         poly = ex.draw_ellipse(dbu, cx, cy, self.fallback_w/2.0, self.fallback_h/2.0, 32)
                         self.cell.shapes(layer_idx).insert(poly)
                     elif self.fallback_shape == "Cross":
-                        horiz = pya.Box(int((cx - self.fallback_w/2.0)/dbu), int((cy - self.fallback_h/10.0)/dbu),
-                                        int((cx + self.fallback_w/2.0)/dbu), int((cy + self.fallback_h/10.0)/dbu))
-                        vert = pya.Box(int((cx - self.fallback_w/10.0)/dbu), int((cy - self.fallback_h/2.0)/dbu),
-                                       int((cx + self.fallback_w/10.0)/dbu), int((cy + self.fallback_h/2.0)/dbu))
-                        self.cell.shapes(layer_idx).insert(horiz)
-                        self.cell.shapes(layer_idx).insert(vert)
+                        horiz = pya.Box(snap((cx - self.fallback_w/2.0)/dbu), snap((cy - self.fallback_h/10.0)/dbu),
+                                        snap((cx + self.fallback_w/2.0)/dbu), snap((cy + self.fallback_h/10.0)/dbu))
+                        vert = pya.Box(snap((cx - self.fallback_w/10.0)/dbu), snap((cy - self.fallback_h/2.0)/dbu),
+                                       snap((cx + self.fallback_w/10.0)/dbu), snap((cy + self.fallback_h/2.0)/dbu))
+                        self.cell.shapes(layer_idx).insert((pya.Region(horiz) + pya.Region(vert)).merged())
 
 # 3. Hexagonal Arrays
 class HexagonalArrayPCell(pya.PCellDeclarationHelper):
     def __init__(self):
         super(HexagonalArrayPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
-        self.param("cell_name", self.TypeString, "Cell Name to Array", default = "target_cell")
+        self.param("cell_name", self.TypeString, "PCell or Cell to Array (empty = simple shape)", default = "")
+        self.param("lib_name", self.TypeString, "Library of the Cell to Array", default = "NIST_LithoToolbox")
+        self.param("cell_params", self.TypeString, "Cell Parameters (name=value; name=value)", default = "")
         self.param("nx", self.TypeInt, "Columns (X)", default = 5)
         self.param("ny", self.TypeInt, "Rows (Y)", default = 5)
         self.param("dx", self.TypeDouble, "Pitch X (um)", default = 10.0)
@@ -115,7 +119,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
-        target = self.layout.cell(self.cell_name)
+        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
         dy = 2.0 * self.dx * math.cos(math.radians(30.0))
         
         for iy in range(self.ny):
@@ -124,24 +128,23 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
             for ix in range(self.nx):
                 x_coord = self.x_offset + ix * self.dx + x_shift
                 if target:
-                    inst = pya.CellInstArray(target.cell_index(), pya.Trans(int(x_coord/dbu), int(y_coord/dbu)))
+                    inst = pya.CellInstArray(target.cell_index(), pya.Trans(snap(x_coord/dbu), snap(y_coord/dbu)))
                     self.cell.insert(inst)
                 elif self.fallback_shape != "None":
                     cx, cy = x_coord, y_coord
                     if self.fallback_shape == "Square":
-                        box = pya.Box(int((cx - self.fallback_w/2.0)/dbu), int((cy - self.fallback_h/2.0)/dbu),
-                                      int((cx + self.fallback_w/2.0)/dbu), int((cy + self.fallback_h/2.0)/dbu))
+                        box = pya.Box(snap((cx - self.fallback_w/2.0)/dbu), snap((cy - self.fallback_h/2.0)/dbu),
+                                      snap((cx + self.fallback_w/2.0)/dbu), snap((cy + self.fallback_h/2.0)/dbu))
                         self.cell.shapes(layer_idx).insert(box)
                     elif self.fallback_shape == "Circle":
                         poly = ex.draw_ellipse(dbu, cx, cy, self.fallback_w/2.0, self.fallback_h/2.0, 32)
                         self.cell.shapes(layer_idx).insert(poly)
                     elif self.fallback_shape == "Cross":
-                        horiz = pya.Box(int((cx - self.fallback_w/2.0)/dbu), int((cy - self.fallback_h/10.0)/dbu),
-                                        int((cx + self.fallback_w/2.0)/dbu), int((cy + self.fallback_h/10.0)/dbu))
-                        vert = pya.Box(int((cx - self.fallback_w/10.0)/dbu), int((cy - self.fallback_h/2.0)/dbu),
-                                       int((cx + self.fallback_w/10.0)/dbu), int((cy + self.fallback_h/2.0)/dbu))
-                        self.cell.shapes(layer_idx).insert(horiz)
-                        self.cell.shapes(layer_idx).insert(vert)
+                        horiz = pya.Box(snap((cx - self.fallback_w/2.0)/dbu), snap((cy - self.fallback_h/10.0)/dbu),
+                                        snap((cx + self.fallback_w/2.0)/dbu), snap((cy + self.fallback_h/10.0)/dbu))
+                        vert = pya.Box(snap((cx - self.fallback_w/10.0)/dbu), snap((cy - self.fallback_h/2.0)/dbu),
+                                       snap((cx + self.fallback_w/10.0)/dbu), snap((cy + self.fallback_h/2.0)/dbu))
+                        self.cell.shapes(layer_idx).insert((pya.Region(horiz) + pya.Region(vert)).merged())
 
 
 # 4. Polar Arrays
@@ -149,7 +152,9 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
     def __init__(self):
         super(PolarArrayPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
-        self.param("cell_name", self.TypeString, "Cell Name to Array", default = "target_cell")
+        self.param("cell_name", self.TypeString, "PCell or Cell to Array (empty = simple shape)", default = "")
+        self.param("lib_name", self.TypeString, "Library of the Cell to Array", default = "NIST_LithoToolbox")
+        self.param("cell_params", self.TypeString, "Cell Parameters (name=value; name=value)", default = "")
         self.param("radius_start", self.TypeDouble, "Radius Start (um)", default = 20.0)
         self.param("radius_end", self.TypeDouble, "Radius End (um)", default = 50.0)
         self.param("radius_inc", self.TypeDouble, "Radius Increment (um)", default = 10.0)
@@ -170,11 +175,13 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
-        target = self.layout.cell(self.cell_name)
+        target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
         
-        num_radii = int((self.radius_end - self.radius_start) / self.radius_inc) + 1
-        num_angles = int((self.angle_end - self.angle_start) / self.angle_inc) + 1
+        num_radii = count((self.radius_end - self.radius_start) / self.radius_inc) + 1
+        num_angles = count((self.angle_end - self.angle_start) / self.angle_inc) + 1
         
+        # Copies that coincide (e.g. at 0 and 360 degrees) are placed only once
+        placed = set()
         for ir in range(num_radii):
             r = self.radius_start + ir * self.radius_inc
             for ia in range(num_angles):
@@ -183,21 +190,30 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
                 x = r * math.cos(ang_rad)
                 y = r * math.sin(ang_rad)
                 
+                rotation = round(ang_deg % 360.0, 6) % 360.0 if target and self.rotate_instance else 0.0
+                position = (snap(x/dbu), snap(y/dbu))
+                # At the center only one copy is placed, at the start angle: rotated copies
+                # would pile up there and multiply the exposure
+                key = position if position == (0, 0) else position + (rotation,)
+                if key in placed:
+                    continue
+                placed.add(key)
+                
                 if target:
                     if self.rotate_instance:
                         # KLayout Trans handles rotations of 90/180/270 degrees natively.
-                        # For arbitrary angles, we use pya.ICTrans.
-                        trans = pya.ICTrans(1.0, ang_deg, False, int(x/dbu), int(y/dbu))
+                        # For arbitrary angles, we use pya.ICplxTrans.
+                        trans = pya.ICplxTrans(1.0, ang_deg, False, snap(x/dbu), snap(y/dbu))
                         self.cell.insert(pya.CellInstArray(target.cell_index(), trans))
                     else:
-                        inst = pya.CellInstArray(target.cell_index(), pya.Trans(int(x/dbu), int(y/dbu)))
+                        inst = pya.CellInstArray(target.cell_index(), pya.Trans(snap(x/dbu), snap(y/dbu)))
                         self.cell.insert(inst)
                 else:
-                    box = pya.Box(int((x - 0.5)/dbu), int((y - 0.5)/dbu), int((x + 0.5)/dbu), int((y + 0.5)/dbu))
+                    box = pya.Box(snap((x - 0.5)/dbu), snap((y - 0.5)/dbu), snap((x + 0.5)/dbu), snap((y + 0.5)/dbu))
                     self.cell.shapes(layer_idx).insert(box)
 
 # 5. Fractals (Sierpinski / Vicsek)
-class FractalPCell(pya.PCellDeclarationHelper):
+class FractalPCell(ex.MergedPCell):
     def __init__(self):
         super(FractalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -230,7 +246,7 @@ class FractalPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 6. Grayscale
-class GrayscalePCell(pya.PCellDeclarationHelper):
+class GrayscalePCell(ex.MergedPCell):
     def __init__(self):
         super(GrayscalePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Base Layer", default = pya.LayerInfo(1, 0))
@@ -273,14 +289,14 @@ class GrayscalePCell(pya.PCellDeclarationHelper):
                 outer_pts = []
                 for s in range(self.num_sides):
                     a = s * 2.0 * math.pi / self.num_sides
-                    outer_pts.append(pya.Point(int(rx_outer * math.cos(a) / dbu), int(ry_outer * math.sin(a) / dbu)))
+                    outer_pts.append(pya.Point(snap(rx_outer * math.cos(a) / dbu), snap(ry_outer * math.sin(a) / dbu)))
                 poly = pya.Polygon(outer_pts)
                 
                 if rx_inner > 0 and ry_inner > 0:
                     inner_pts = []
                     for s in range(self.num_sides):
                         a = s * 2.0 * math.pi / self.num_sides
-                        inner_pts.append(pya.Point(int(rx_inner * math.cos(a) / dbu), int(ry_inner * math.sin(a) / dbu)))
+                        inner_pts.append(pya.Point(snap(rx_inner * math.cos(a) / dbu), snap(ry_inner * math.sin(a) / dbu)))
                     poly.insert_hole(inner_pts)
                 region.insert(poly)
                 
@@ -290,10 +306,10 @@ class GrayscalePCell(pya.PCellDeclarationHelper):
                 lx_inner = self.rad_x - (i + 1) * (self.rad_x / self.segments)
                 ly_inner = self.rad_y - (i + 1) * (self.rad_y / self.segments)
                 
-                box_outer = pya.Box(int(-lx_outer/dbu), int(-ly_outer/dbu), int(lx_outer/dbu), int(ly_outer/dbu))
+                box_outer = pya.Box(snap(-lx_outer/dbu), snap(-ly_outer/dbu), snap(lx_outer/dbu), snap(ly_outer/dbu))
                 region.insert(box_outer)
                 if lx_inner > 0 and ly_inner > 0:
-                    box_inner = pya.Box(int(-lx_inner/dbu), int(-ly_inner/dbu), int(lx_inner/dbu), int(ly_inner/dbu))
+                    box_inner = pya.Box(snap(-lx_inner/dbu), snap(-ly_inner/dbu), snap(lx_inner/dbu), snap(ly_inner/dbu))
                     region -= pya.Region(box_inner)
                     
             elif self.style == "Ramp Up/Down":
@@ -301,14 +317,14 @@ class GrayscalePCell(pya.PCellDeclarationHelper):
                 # Strip i is drawn
                 rx1 = i * delta_l
                 rx2 = (i + 1) * delta_l
-                region.insert(pya.Box(int(rx1/dbu), 0, int(rx2/dbu), int(self.rad_y/dbu)))
+                region.insert(pya.Box(snap(rx1/dbu), 0, snap(rx2/dbu), snap(self.rad_y/dbu)))
                 
             elif self.style == "Ramp":
                 delta_l = self.rad_x / self.segments
                 # Symmetric ramp layers: layer is abs(N/2 - i)
                 rx1 = i * delta_l
                 rx2 = (i + 1) * delta_l
-                region.insert(pya.Box(int(rx1/dbu), 0, int(rx2/dbu), int(self.rad_y/dbu)))
+                region.insert(pya.Box(snap(rx1/dbu), 0, snap(rx2/dbu), snap(self.rad_y/dbu)))
                 # Adjust layer/datatype to be symmetric
                 lyr_sym = base_layer + (abs(self.segments // 2 - i) if self.output_mode == "Layers" else 0)
                 dt_sym = base_datatype + (0 if self.output_mode == "Layers" else abs(self.segments // 2 - i))
@@ -317,7 +333,7 @@ class GrayscalePCell(pya.PCellDeclarationHelper):
             self.cell.shapes(layer_idx).insert(region)
 
 # 7. Interdigitated Electrodes
-class InterdigitatedElectrodesPCell(pya.PCellDeclarationHelper):
+class InterdigitatedElectrodesPCell(ex.MergedPCell):
     def __init__(self):
         super(InterdigitatedElectrodesPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -354,7 +370,7 @@ class InterdigitatedElectrodesPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 8. Resolution Test Pattern
-class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
+class ResolutionTestPatternPCell(ex.MergedPCell):
     def __init__(self, default_style="RS"):
         super(ResolutionTestPatternPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -391,9 +407,9 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
         if self.style == "RS":
             for i in range(self.num_lines):
                 # Bottom vertical bar
-                region.insert(pya.Box(int((2 * i * self.width)/dbu), 0, int(((2 * i + 1) * self.width)/dbu), int(self.height/dbu)))
+                region.insert(pya.Box(snap((2 * i * self.width)/dbu), 0, snap(((2 * i + 1) * self.width)/dbu), snap(self.height/dbu)))
                 # Top vertical bar
-                region.insert(pya.Box(int(((2 * i + 1) * self.width)/dbu), int(self.height/dbu), int(((2 * i + 2) * self.width)/dbu), int((2 * self.height)/dbu)))
+                region.insert(pya.Box(snap(((2 * i + 1) * self.width)/dbu), snap(self.height/dbu), snap(((2 * i + 2) * self.width)/dbu), snap((2 * self.height)/dbu)))
             ex.draw_text(self.layout, self.cell, self.layer, f"{self.width:.3g}", 0.0, 2.5 * self.height, 2.0 * self.height)
             
         elif self.style == "LS":
@@ -401,12 +417,12 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
             for i in range(self.num_lines):
                 if self.width < height:
                     # Vertical bar
-                    v_box = pya.Box(0, 0, int(self.width/dbu), int(height/dbu))
+                    v_box = pya.Box(0, 0, snap(self.width/dbu), snap(height/dbu))
                     # Horizontal bar
-                    h_box = pya.Box(0, 0, int(height/dbu), int(self.width/dbu))
+                    h_box = pya.Box(0, 0, snap(height/dbu), snap(self.width/dbu))
                     
                     l_shape = pya.Region(v_box).join(pya.Region(h_box))
-                    l_shape.transform(pya.Trans(int((2 * i * self.width)/dbu), int((2 * i * self.width)/dbu)))
+                    l_shape.transform(pya.Trans(snap((2 * i * self.width)/dbu), snap((2 * i * self.width)/dbu)))
                     region.insert(l_shape)
                     height -= 2.0 * self.width
                 else:
@@ -418,10 +434,12 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
             w = self.start_w
             while w <= self.end_w + 1e-9:
                 for i in range(self.num_lines):
-                    region.insert(pya.Box(int((curr_x + 2 * i * w)/dbu), 0, int((curr_x + (2 * i + 1) * w)/dbu), int(self.height/dbu)))
-                    region.insert(pya.Box(int((curr_x + (2 * i + 1) * w)/dbu), int(self.height/dbu), int((curr_x + (2 * i + 2) * w)/dbu), int((2 * self.height)/dbu)))
-                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 2.5 * self.height, 2.0 * self.height)
-                curr_x += 2.0 * self.num_lines * w + self.space
+                    region.insert(pya.Box(snap((curr_x + 2 * i * w)/dbu), 0, snap((curr_x + (2 * i + 1) * w)/dbu), snap(self.height/dbu)))
+                    region.insert(pya.Box(snap((curr_x + (2 * i + 1) * w)/dbu), snap(self.height/dbu), snap((curr_x + (2 * i + 2) * w)/dbu), snap((2 * self.height)/dbu)))
+                pitch = 2.0 * self.num_lines * w + self.space
+                # 30% of the pitch is left as a gap, to tell the labels apart
+                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 2.5 * self.height, 2.0 * self.height, max_width=0.7 * pitch)
+                curr_x += pitch
                 w += self.delta_w
                 
         elif self.style == "LSA":
@@ -431,22 +449,24 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
                 h = self.height
                 for i in range(self.num_lines):
                     if w < h:
-                        v_box = pya.Box(0, 0, int(w/dbu), int(h/dbu))
-                        h_box = pya.Box(0, 0, int(h/dbu), int(w/dbu))
+                        v_box = pya.Box(0, 0, snap(w/dbu), snap(h/dbu))
+                        h_box = pya.Box(0, 0, snap(h/dbu), snap(w/dbu))
                         l_shape = pya.Region(v_box).join(pya.Region(h_box))
-                        l_shape.transform(pya.Trans(int((curr_x + 2 * i * w)/dbu), int((2 * i * w)/dbu)))
+                        l_shape.transform(pya.Trans(snap((curr_x + 2 * i * w)/dbu), snap((2 * i * w)/dbu)))
                         region.insert(l_shape)
                         h -= 2.0 * w
                     else:
                         break
-                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 1.5 * self.height, self.height)
-                curr_x += self.height + self.space
+                pitch = self.height + self.space
+                # 30% of the pitch is left as a gap, to tell the labels apart
+                ex.draw_text(self.layout, self.cell, self.layer, f"{w:.3g}", curr_x, 1.5 * self.height, self.height, max_width=0.7 * pitch)
+                curr_x += pitch
                 w += self.delta_w
                 
         elif self.style in ["Star", "PiStar"]:
             is_pi = (self.style == "PiStar")
             w = (self.n * math.pi) if is_pi else self.width
-            num_elements = int((math.pi * 2.0 * self.rad) / (2.0 * w))
+            num_elements = count((math.pi * 2.0 * self.rad) / (2.0 * w))
             if num_elements < 2:
                 num_elements = 2
             d_theta = math.pi * 2.0 / num_elements
@@ -454,10 +474,10 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
                 theta = i * d_theta
                 pts = [
                     pya.Point(0, 0),
-                    pya.Point(int((self.rad * math.cos(theta) - (-w/2.0) * math.sin(theta))/dbu),
-                              int((self.rad * math.sin(theta) + (-w/2.0) * math.cos(theta))/dbu)),
-                    pya.Point(int((self.rad * math.cos(theta) - (w/2.0) * math.sin(theta))/dbu),
-                              int((self.rad * math.sin(theta) + (w/2.0) * math.cos(theta))/dbu))
+                    pya.Point(snap((self.rad * math.cos(theta) - (-w/2.0) * math.sin(theta))/dbu),
+                              snap((self.rad * math.sin(theta) + (-w/2.0) * math.cos(theta))/dbu)),
+                    pya.Point(snap((self.rad * math.cos(theta) - (w/2.0) * math.sin(theta))/dbu),
+                              snap((self.rad * math.sin(theta) + (w/2.0) * math.cos(theta))/dbu))
                 ]
                 region.insert(pya.Polygon(pts))
                 
@@ -465,7 +485,7 @@ class ResolutionTestPatternPCell(pya.PCellDeclarationHelper):
 
 
 # 9. Spirals
-class SpiralsPCell(pya.PCellDeclarationHelper):
+class SpiralsPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralsPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -497,26 +517,26 @@ class SpiralsPCell(pya.PCellDeclarationHelper):
         
         if self.style == "Archimedean":
             factor = (self.separation + self.width) / (2.0 * math.pi)
-            for i in range(int(upper_lim / inc) + 1):
+            for i in range(count(upper_lim / inc) + 1):
                 theta = i * inc
                 r = factor * theta + self.width / 2.0
-                pts.append(pya.Point(int(r * math.cos(theta) / dbu), int(r * math.sin(theta) / dbu)))
+                pts.append(pya.Point(snap(r * math.cos(theta) / dbu), snap(r * math.sin(theta) / dbu)))
         elif self.style == "Fermat":
-            for i in range(int(upper_lim / inc) + 1):
+            for i in range(count(upper_lim / inc) + 1):
                 theta = i * inc
                 r = math.sqrt(self.a * self.a * theta) + self.width / 2.0
-                pts.append(pya.Point(int(r * math.cos(theta) / dbu), int(r * math.sin(theta) / dbu)))
+                pts.append(pya.Point(snap(r * math.cos(theta) / dbu), snap(r * math.sin(theta) / dbu)))
         elif self.style == "Logarithmic":
-            for i in range(int(upper_lim / inc) + 1):
+            for i in range(count(upper_lim / inc) + 1):
                 theta = i * inc
                 r = self.a * math.exp(self.b * theta) + self.width / 2.0
-                pts.append(pya.Point(int(r * math.cos(theta) / dbu), int(r * math.sin(theta) / dbu)))
+                pts.append(pya.Point(snap(r * math.cos(theta) / dbu), snap(r * math.sin(theta) / dbu)))
                 
-        path = pya.Path(pts, int(self.width/dbu))
+        path = pya.Path(pts, snap(self.width/dbu))
         self.cell.shapes(layer_idx).insert(path.simple_polygon())
 
 # 10. Spiral - Rectangular
-class RectangularSpiralPCell(pya.PCellDeclarationHelper):
+class RectangularSpiralPCell(ex.MergedPCell):
     def __init__(self):
         super(RectangularSpiralPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -544,25 +564,25 @@ class RectangularSpiralPCell(pya.PCellDeclarationHelper):
         length = self.start_length
         for i in range(self.turns):
             # Line right
-            pts.append(pya.Point(int((x + length)/dbu), int(y/dbu)))
+            pts.append(pya.Point(snap((x + length)/dbu), snap(y/dbu)))
             x += length
             # Line up
-            pts.append(pya.Point(int(x/dbu), int((y + length)/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap((y + length)/dbu)))
             y += length
             length += self.pitch
             # Line left
-            pts.append(pya.Point(int((x - length)/dbu), int(y/dbu)))
+            pts.append(pya.Point(snap((x - length)/dbu), snap(y/dbu)))
             x -= length
             # Line down
-            pts.append(pya.Point(int(x/dbu), int((y - length)/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap((y - length)/dbu)))
             y -= length
             length += self.pitch
             
-        path = pya.Path(pts, int(self.width/dbu))
+        path = pya.Path(pts, snap(self.width/dbu))
         self.cell.shapes(layer_idx).insert(path.simple_polygon())
 
 # 11. Alignment Marks - Custom
-class AlignmentMarksCustomPCell(pya.PCellDeclarationHelper):
+class AlignmentMarksCustomPCell(ex.MergedPCell):
     def __init__(self):
         super(AlignmentMarksCustomPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -596,13 +616,13 @@ class AlignmentMarksCustomPCell(pya.PCellDeclarationHelper):
         region = pya.Region()
         
         # 1. Base cross
-        gH = pya.Box(int(-self.L1/dbu), int(-self.W1/2.0/dbu), int(self.L1/dbu), int(self.W1/2.0/dbu))
-        gV = pya.Box(int(-self.W1/2.0/dbu), int(-self.L2/dbu), int(self.W1/2.0/dbu), int(self.L2/dbu))
+        gH = pya.Box(snap(-self.L1/dbu), snap(-self.W1/2.0/dbu), snap(self.L1/dbu), snap(self.W1/2.0/dbu))
+        gV = pya.Box(snap(-self.W1/2.0/dbu), snap(-self.L2/dbu), snap(self.W1/2.0/dbu), snap(self.L2/dbu))
         region.insert(gH)
         region.insert(gV)
         
         if self.type == 2:
-            pad = pya.Box(int(self.L1/dbu), int(-self.PW/2.0/dbu), int((self.L1 + self.PL)/dbu), int(self.PW/2.0/dbu))
+            pad = pya.Box(snap(self.L1/dbu), snap(-self.PW/2.0/dbu), snap((self.L1 + self.PL)/dbu), snap(self.PW/2.0/dbu))
             r_pad = pya.Region(pad)
             for i in [90, 180, 270]:
                 temp = r_pad.dup()
@@ -610,8 +630,8 @@ class AlignmentMarksCustomPCell(pya.PCellDeclarationHelper):
                 region.insert(temp)
             region.insert(r_pad)
         elif self.type == 3:
-            pad = pya.Box(int(self.L1/dbu), int(-self.PW/2.0/dbu), int((self.L1 + self.PL)/dbu), int(self.PW/2.0/dbu))
-            ext = pya.Box(int((self.L1 + self.PL)/dbu), int(-self.W1/2.0/dbu), int((self.L1 + self.PL + self.LX)/dbu), int(self.W1/2.0/dbu))
+            pad = pya.Box(snap(self.L1/dbu), snap(-self.PW/2.0/dbu), snap((self.L1 + self.PL)/dbu), snap(self.PW/2.0/dbu))
+            ext = pya.Box(snap((self.L1 + self.PL)/dbu), snap(-self.W1/2.0/dbu), snap((self.L1 + self.PL + self.LX)/dbu), snap(self.W1/2.0/dbu))
             r_comb = pya.Region(pad).join(pya.Region(ext))
             for i in [0, 90, 180, 270]:
                 temp = r_comb.dup()
@@ -620,19 +640,19 @@ class AlignmentMarksCustomPCell(pya.PCellDeclarationHelper):
                 region.insert(temp)
         elif self.type == 4:
             offset = self.d + self.W1/2.0
-            region.insert(pya.Box(int(offset/dbu), int(offset/dbu), int((offset + self.BL)/dbu), int((offset + self.BW)/dbu)))
-            region.insert(pya.Box(int((-offset - self.BL)/dbu), int(offset/dbu), int(-offset/dbu), int((offset + self.BW)/dbu)))
-            region.insert(pya.Box(int((-offset - self.BL)/dbu), int((-offset - self.BW)/dbu), int(-offset/dbu), int(-offset/dbu)))
-            region.insert(pya.Box(int(offset/dbu), int((-offset - self.BW)/dbu), int((offset + self.BL)/dbu), int(-offset/dbu)))
+            region.insert(pya.Box(snap(offset/dbu), snap(offset/dbu), snap((offset + self.BL)/dbu), snap((offset + self.BW)/dbu)))
+            region.insert(pya.Box(snap((-offset - self.BL)/dbu), snap(offset/dbu), snap(-offset/dbu), snap((offset + self.BW)/dbu)))
+            region.insert(pya.Box(snap((-offset - self.BL)/dbu), snap((-offset - self.BW)/dbu), snap(-offset/dbu), snap(-offset/dbu)))
+            region.insert(pya.Box(snap(offset/dbu), snap((-offset - self.BW)/dbu), snap((offset + self.BL)/dbu), snap(-offset/dbu)))
             
         if self.inverse:
-            outer_box = pya.Box(int(-self.IL/2.0/dbu), int(-self.IW/2.0/dbu), int(self.IL/2.0/dbu), int(self.IW/2.0/dbu))
+            outer_box = pya.Box(snap(-self.IL/2.0/dbu), snap(-self.IW/2.0/dbu), snap(self.IL/2.0/dbu), snap(self.IW/2.0/dbu))
             region = pya.Region(outer_box) - region
             
         self.cell.shapes(layer_idx).insert(region)
 
 # 12. Reticle Barcode and Label Frames
-class ReticleBarcodeFramePCell(pya.PCellDeclarationHelper):
+class ReticleBarcodeFramePCell(ex.MergedPCell):
     def __init__(self):
         super(ReticleBarcodeFramePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -660,33 +680,33 @@ class ReticleBarcodeFramePCell(pya.PCellDeclarationHelper):
             # Center mark cross:
             cross_l = 1750.0
             cross_w = 300.0
-            c_cross = pya.Region(pya.Box(int(-cross_l/dbu), int(-cross_w/dbu), int(cross_l/dbu), int(cross_w/dbu)))
-            c_cross.insert(pya.Box(int(-cross_w/dbu), int(-cross_l/dbu), int(cross_w/dbu), int(cross_l/dbu)))
+            c_cross = pya.Region(pya.Box(snap(-cross_l/dbu), snap(-cross_w/dbu), snap(cross_l/dbu), snap(cross_w/dbu)))
+            c_cross.insert(pya.Box(snap(-cross_w/dbu), snap(-cross_l/dbu), snap(cross_w/dbu), snap(cross_l/dbu)))
             
             # Place left mark
             m_left = c_cross.dup()
-            m_left.transform(pya.Trans(int(-67750.0/dbu), int(69500.0/dbu)))
+            m_left.transform(pya.Trans(snap(-67750.0/dbu), snap(69500.0/dbu)))
             region.insert(m_left)
             # Place right mark
             m_right = c_cross.dup()
-            m_right.transform(pya.Trans(int(67750.0/dbu), int(69500.0/dbu)))
+            m_right.transform(pya.Trans(snap(67750.0/dbu), snap(69500.0/dbu)))
             region.insert(m_right)
             
             # Draw barcode at (69000, 29150) rotated 90
             bc_reg = ex.draw_barcode_39(self.layout, self.barcode_text, 0, 0, self.bar_h, self.bar_w)
-            bc_reg.transform(pya.Trans(pya.Trans.R90, int(69000.0/dbu), int(29150.0/dbu)))
+            bc_reg.transform(pya.Trans(pya.Trans.R90, snap(69000.0/dbu), snap(29150.0/dbu)))
             region.insert(bc_reg)
             
         elif self.tool in ["Contact 5-Inch", "Contact 7-Inch"]:
             # Simple frame for contact printing masks
             y_pad = -58000.0 if self.tool == "Contact 5-Inch" else -83900.0
             # Draw label box representing the placement of label
-            region.insert(pya.Box(int(-10000.0/dbu), int((y_pad - 1000.0)/dbu), int(10000.0/dbu), int((y_pad + 1000.0)/dbu)))
+            region.insert(pya.Box(snap(-10000.0/dbu), snap((y_pad - 1000.0)/dbu), snap(10000.0/dbu), snap((y_pad + 1000.0)/dbu)))
             
         self.cell.shapes(layer_idx).insert(region)
 
 # 13. Vernier
-class VernierPCell(pya.PCellDeclarationHelper):
+class VernierPCell(ex.MergedPCell):
     def __init__(self):
         super(VernierPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer 1", default = pya.LayerInfo(1, 0))
@@ -712,24 +732,24 @@ class VernierPCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         
         # Center ticks
-        self.cell.shapes(lyr1).insert(pya.Box(int(-self.lineWidth/2.0/dbu), 0, int(self.lineWidth/2.0/dbu), int(self.lineLength/dbu)))
-        self.cell.shapes(lyr2).insert(pya.Box(int(-self.lineWidth/2.0/dbu), int(-self.lineLength/dbu), int(self.lineWidth/2.0/dbu), 0))
+        self.cell.shapes(lyr1).insert(pya.Box(snap(-self.lineWidth/2.0/dbu), 0, snap(self.lineWidth/2.0/dbu), snap(self.lineLength/dbu)))
+        self.cell.shapes(lyr2).insert(pya.Box(snap(-self.lineWidth/2.0/dbu), snap(-self.lineLength/dbu), snap(self.lineWidth/2.0/dbu), 0))
         
         for i in range(1, self.ticks + 1):
             offset = self.lineLength / 3.0 if (i % 10 == 0) else (self.lineLength / 7.0 if (i % 5 == 0) else 0.0)
             
             # Scale 1 (layer 1) positive and negative
-            self.cell.shapes(lyr1).insert(pya.Box(int((-self.lineWidth/2.0 + i * self.pitch)/dbu), 0, int((self.lineWidth/2.0 + i * self.pitch)/dbu), int((self.lineLength/3.0 + offset)/dbu)))
-            self.cell.shapes(lyr1).insert(pya.Box(int((-self.lineWidth/2.0 - i * self.pitch)/dbu), 0, int((self.lineWidth/2.0 - i * self.pitch)/dbu), int((self.lineLength/3.0 + offset)/dbu)))
+            self.cell.shapes(lyr1).insert(pya.Box(snap((-self.lineWidth/2.0 + i * self.pitch)/dbu), 0, snap((self.lineWidth/2.0 + i * self.pitch)/dbu), snap((self.lineLength/3.0 + offset)/dbu)))
+            self.cell.shapes(lyr1).insert(pya.Box(snap((-self.lineWidth/2.0 - i * self.pitch)/dbu), 0, snap((self.lineWidth/2.0 - i * self.pitch)/dbu), snap((self.lineLength/3.0 + offset)/dbu)))
             
             # Scale 2 (layer 2) positive and negative
             pitch2_p = i * self.pitch + i * self.vernierReso
             pitch2_n = -i * self.pitch - i * self.vernierReso
-            self.cell.shapes(lyr2).insert(pya.Box(int((-self.lineWidth/2.0 + pitch2_p)/dbu), int((-self.lineLength/3.0 - offset)/dbu), int((self.lineWidth/2.0 + pitch2_p)/dbu), 0))
-            self.cell.shapes(lyr2).insert(pya.Box(int((-self.lineWidth/2.0 + pitch2_n)/dbu), int((-self.lineLength/3.0 - offset)/dbu), int((self.lineWidth/2.0 + pitch2_n)/dbu), 0))
+            self.cell.shapes(lyr2).insert(pya.Box(snap((-self.lineWidth/2.0 + pitch2_p)/dbu), snap((-self.lineLength/3.0 - offset)/dbu), snap((self.lineWidth/2.0 + pitch2_p)/dbu), 0))
+            self.cell.shapes(lyr2).insert(pya.Box(snap((-self.lineWidth/2.0 + pitch2_n)/dbu), snap((-self.lineLength/3.0 - offset)/dbu), snap((self.lineWidth/2.0 + pitch2_n)/dbu), 0))
 
 # 14. Vernier With Labels
-class VernierWithLabelsPCell(pya.PCellDeclarationHelper):
+class VernierWithLabelsPCell(ex.MergedPCell):
     def __init__(self):
         super(VernierWithLabelsPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer 1", default = pya.LayerInfo(1, 0))
@@ -757,25 +777,25 @@ class VernierWithLabelsPCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         
         # Center ticks
-        self.cell.shapes(lyr1).insert(pya.Box(int(-self.lineWidth/2.0/dbu), 0, int(self.lineWidth/2.0/dbu), int(self.lineLength/dbu)))
-        self.cell.shapes(lyr2).insert(pya.Box(int(-self.lineWidth/2.0/dbu), int(-self.lineLength/dbu), int(self.lineWidth/2.0/dbu), 0))
+        self.cell.shapes(lyr1).insert(pya.Box(snap(-self.lineWidth/2.0/dbu), 0, snap(self.lineWidth/2.0/dbu), snap(self.lineLength/dbu)))
+        self.cell.shapes(lyr2).insert(pya.Box(snap(-self.lineWidth/2.0/dbu), snap(-self.lineLength/dbu), snap(self.lineWidth/2.0/dbu), 0))
         
         for i in range(1, self.ticks + 1):
             offset = self.lineLength / 3.0 if (i % 10 == 0) else (self.lineLength / 7.0 if (i % 5 == 0) else 0.0)
-            self.cell.shapes(lyr1).insert(pya.Box(int((-self.lineWidth/2.0 + i * self.pitch)/dbu), 0, int((self.lineWidth/2.0 + i * self.pitch)/dbu), int((self.lineLength/3.0 + offset)/dbu)))
-            self.cell.shapes(lyr1).insert(pya.Box(int((-self.lineWidth/2.0 - i * self.pitch)/dbu), 0, int((self.lineWidth/2.0 - i * self.pitch)/dbu), int((self.lineLength/3.0 + offset)/dbu)))
+            self.cell.shapes(lyr1).insert(pya.Box(snap((-self.lineWidth/2.0 + i * self.pitch)/dbu), 0, snap((self.lineWidth/2.0 + i * self.pitch)/dbu), snap((self.lineLength/3.0 + offset)/dbu)))
+            self.cell.shapes(lyr1).insert(pya.Box(snap((-self.lineWidth/2.0 - i * self.pitch)/dbu), 0, snap((self.lineWidth/2.0 - i * self.pitch)/dbu), snap((self.lineLength/3.0 + offset)/dbu)))
             
             pitch2_p = i * self.pitch + i * self.vernierReso
             pitch2_n = -i * self.pitch - i * self.vernierReso
-            self.cell.shapes(lyr2).insert(pya.Box(int((-self.lineWidth/2.0 + pitch2_p)/dbu), int((-self.lineLength/3.0 - offset)/dbu), int((self.lineWidth/2.0 + pitch2_p)/dbu), 0))
-            self.cell.shapes(lyr2).insert(pya.Box(int((-self.lineWidth/2.0 + pitch2_n)/dbu), int((-self.lineLength/3.0 - offset)/dbu), int((self.lineWidth/2.0 + pitch2_n)/dbu), 0))
+            self.cell.shapes(lyr2).insert(pya.Box(snap((-self.lineWidth/2.0 + pitch2_p)/dbu), snap((-self.lineLength/3.0 - offset)/dbu), snap((self.lineWidth/2.0 + pitch2_p)/dbu), 0))
+            self.cell.shapes(lyr2).insert(pya.Box(snap((-self.lineWidth/2.0 + pitch2_n)/dbu), snap((-self.lineLength/3.0 - offset)/dbu), snap((self.lineWidth/2.0 + pitch2_n)/dbu), 0))
             
         # Draw placeholder label markers (small circles/boxes representing label centers)
-        self.cell.shapes(lyr1).insert(pya.Box(int(-self.lineWidth/dbu), int((self.lineLength + 5.0)/dbu), int(self.lineWidth/dbu), int((self.lineLength + 7.0)/dbu)))
-        self.cell.shapes(lyr2).insert(pya.Box(int(-self.lineWidth/dbu), int((-self.lineLength - 7.0)/dbu), int(self.lineWidth/dbu), int((-self.lineLength - 5.0)/dbu)))
+        self.cell.shapes(lyr1).insert(pya.Box(snap(-self.lineWidth/dbu), snap((self.lineLength + 5.0)/dbu), snap(self.lineWidth/dbu), snap((self.lineLength + 7.0)/dbu)))
+        self.cell.shapes(lyr2).insert(pya.Box(snap(-self.lineWidth/dbu), snap((-self.lineLength - 7.0)/dbu), snap(self.lineWidth/dbu), snap((-self.lineLength - 5.0)/dbu)))
 
 # 15. Exponential Taper
-class ExponentialTaperPCell(pya.PCellDeclarationHelper):
+class ExponentialTaperPCell(ex.MergedPCell):
     def __init__(self):
         super(ExponentialTaperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -802,19 +822,19 @@ class ExponentialTaperPCell(pya.PCellDeclarationHelper):
             t = i / float(self.n_points - 1)
             x = t * self.length
             w = self.w_start / 2.0 * ((self.w_end / self.w_start) ** t)
-            pts.append(pya.Point(int(x/dbu), int(w/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap(w/dbu)))
             
         for i in range(self.n_points - 1, -1, -1):
             t = i / float(self.n_points - 1)
             x = t * self.length
             w = self.w_start / 2.0 * ((self.w_end / self.w_start) ** t)
-            pts.append(pya.Point(int(x/dbu), int(-w/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap(-w/dbu)))
             
         poly = pya.Polygon(pts)
         self.cell.shapes(layer_idx).insert(poly)
 
 # 16. S-Bend Funnel
-class SBendFunnelPCell(pya.PCellDeclarationHelper):
+class SBendFunnelPCell(ex.MergedPCell):
     def __init__(self):
         super(SBendFunnelPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -846,16 +866,16 @@ class SBendFunnelPCell(pya.PCellDeclarationHelper):
         
         pts = []
         for x, y in curve_pts:
-            pts.append(pya.Point(int(x/dbu), int(y/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap(y/dbu)))
         # Mirror along the x-axis for the bottom edge
         for x, y in reversed(curve_pts):
-            pts.append(pya.Point(int(x/dbu), int(-y/dbu)))
+            pts.append(pya.Point(snap(x/dbu), snap(-y/dbu)))
             
         poly = pya.Polygon(pts)
         self.cell.shapes(layer_idx).insert(poly)
 
 # 17. 180 Degree Bend Inverse
-class Bend180DegreeInversePCell(pya.PCellDeclarationHelper):
+class Bend180DegreeInversePCell(ex.MergedPCell):
     def __init__(self):
         super(Bend180DegreeInversePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -883,7 +903,7 @@ class Bend180DegreeInversePCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         region = pya.Region()
         # Straight 1
-        region.insert(pya.Box(int(-width/2.0/dbu), 0, int(width/2.0/dbu), int(self.L1/dbu)))
+        region.insert(pya.Box(snap(-width/2.0/dbu), 0, snap(width/2.0/dbu), snap(self.L1/dbu)))
         # Semicircle Torus at (R, L1)
         r_center = self.D / 2.0
         r_out = r_center + width / 2.0
@@ -892,14 +912,14 @@ class Bend180DegreeInversePCell(pya.PCellDeclarationHelper):
         pts = []
         for i in range(self.num_sides + 1):
             ang = i * math.pi / self.num_sides
-            pts.append(pya.Point(int((r_center + r_out * math.cos(ang))/dbu), int((self.L1 + r_out * math.sin(ang))/dbu)))
+            pts.append(pya.Point(snap((r_center + r_out * math.cos(ang))/dbu), snap((self.L1 + r_out * math.sin(ang))/dbu)))
         for j in range(self.num_sides, -1, -1):
             ang = j * math.pi / self.num_sides
-            pts.append(pya.Point(int((r_center + r_in * math.cos(ang))/dbu), int((self.L1 + r_in * math.sin(ang))/dbu)))
+            pts.append(pya.Point(snap((r_center + r_in * math.cos(ang))/dbu), snap((self.L1 + r_in * math.sin(ang))/dbu)))
             
         region.insert(pya.Polygon(pts))
         # Straight 2
-        region.insert(pya.Box(int((self.D - width/2.0)/dbu), int((self.L1 - self.L2)/dbu), int((self.D + width/2.0)/dbu), int(self.L1/dbu)))
+        region.insert(pya.Box(snap((self.D - width/2.0)/dbu), snap((self.L1 - self.L2)/dbu), snap((self.D + width/2.0)/dbu), snap(self.L1/dbu)))
         return region
 
     def produce_impl(self):
@@ -919,7 +939,7 @@ class Bend180DegreeInversePCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 18. Racetrack
-class RacetrackPCell(pya.PCellDeclarationHelper):
+class RacetrackPCell(ex.MergedPCell):
     def __init__(self):
         super(RacetrackPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -944,33 +964,33 @@ class RacetrackPCell(pya.PCellDeclarationHelper):
         
         # 1. Straight waveguides (top and bottom)
         dy = self.radius_in + self.width / 2.0
-        region.insert(pya.Box(int(-self.length/2.0/dbu), int((dy - self.width/2.0)/dbu), int(self.length/2.0/dbu), int((dy + self.width/2.0)/dbu)))
-        region.insert(pya.Box(int(-self.length/2.0/dbu), int((-dy - self.width/2.0)/dbu), int(self.length/2.0/dbu), int((-dy + self.width/2.0)/dbu)))
+        region.insert(pya.Box(snap(-self.length/2.0/dbu), snap((dy - self.width/2.0)/dbu), snap(self.length/2.0/dbu), snap((dy + self.width/2.0)/dbu)))
+        region.insert(pya.Box(snap(-self.length/2.0/dbu), snap((-dy - self.width/2.0)/dbu), snap(self.length/2.0/dbu), snap((-dy + self.width/2.0)/dbu)))
         
         # 2. Right semicircle torus
         pts_r = []
         for i in range(self.num_sides + 1):
             ang = -math.pi/2.0 + i * math.pi / self.num_sides
-            pts_r.append(pya.Point(int((self.length/2.0 + (self.radius_in + self.width) * math.cos(ang))/dbu), int(((self.radius_in + self.width) * math.sin(ang))/dbu)))
+            pts_r.append(pya.Point(snap((self.length/2.0 + (self.radius_in + self.width) * math.cos(ang))/dbu), snap(((self.radius_in + self.width) * math.sin(ang))/dbu)))
         for j in range(self.num_sides, -1, -1):
             ang = -math.pi/2.0 + j * math.pi / self.num_sides
-            pts_r.append(pya.Point(int((self.length/2.0 + self.radius_in * math.cos(ang))/dbu), int((self.radius_in * math.sin(ang))/dbu)))
+            pts_r.append(pya.Point(snap((self.length/2.0 + self.radius_in * math.cos(ang))/dbu), snap((self.radius_in * math.sin(ang))/dbu)))
         region.insert(pya.Polygon(pts_r))
         
         # 3. Left semicircle torus
         pts_l = []
         for i in range(self.num_sides + 1):
             ang = math.pi/2.0 + i * math.pi / self.num_sides
-            pts_l.append(pya.Point(int((-self.length/2.0 + (self.radius_in + self.width) * math.cos(ang))/dbu), int(((self.radius_in + self.width) * math.sin(ang))/dbu)))
+            pts_l.append(pya.Point(snap((-self.length/2.0 + (self.radius_in + self.width) * math.cos(ang))/dbu), snap(((self.radius_in + self.width) * math.sin(ang))/dbu)))
         for j in range(self.num_sides, -1, -1):
             ang = math.pi/2.0 + j * math.pi / self.num_sides
-            pts_l.append(pya.Point(int((-self.length/2.0 + self.radius_in * math.cos(ang))/dbu), int((self.radius_in * math.sin(ang))/dbu)))
+            pts_l.append(pya.Point(snap((-self.length/2.0 + self.radius_in * math.cos(ang))/dbu), snap((self.radius_in * math.sin(ang))/dbu)))
         region.insert(pya.Polygon(pts_l))
         
         self.cell.shapes(layer_idx).insert(region)
 
 # 19. Spiral Delay Line
-class SpiralDelayLinePCell(pya.PCellDeclarationHelper):
+class SpiralDelayLinePCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLinePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -996,16 +1016,16 @@ class SpiralDelayLinePCell(pya.PCellDeclarationHelper):
         upper_lim = 2.0 * self.turns * math.pi
         
         # Spiral 2 (reverse)
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = (upper_lim / inc - i) * inc
             r = -a * theta
-            pts.append(pya.Point(int(r * math.cos(theta) / self.layout.dbu), int((r * math.sin(theta) - self.length)/self.layout.dbu)))
+            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) - self.length)/self.layout.dbu)))
             
         # Spiral 1
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = i * inc
             r = a * theta
-            pts.append(pya.Point(int(r * math.cos(theta) / self.layout.dbu), int((r * math.sin(theta) + self.length)/self.layout.dbu)))
+            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) + self.length)/self.layout.dbu)))
             
         return pts
 
@@ -1013,11 +1033,11 @@ class SpiralDelayLinePCell(pya.PCellDeclarationHelper):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
         pts = self.build_spiral_path()
-        path = pya.Path(pts, int(self.width/dbu))
+        path = pya.Path(pts, snap(self.width/dbu))
         self.cell.shapes(layer_idx).insert(path.simple_polygon())
 
 # 20. Inverse Spiral Delay Line
-class InverseSpiralDelayLinePCell(pya.PCellDeclarationHelper):
+class InverseSpiralDelayLinePCell(ex.MergedPCell):
     def __init__(self):
         super(InverseSpiralDelayLinePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1043,15 +1063,15 @@ class InverseSpiralDelayLinePCell(pya.PCellDeclarationHelper):
         inc = 2.0 * math.pi / self.resolution
         upper_lim = 2.0 * self.turns * math.pi
         
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = (upper_lim / inc - i) * inc
             r = -a * theta
-            pts.append(pya.Point(int(r * math.cos(theta) / self.layout.dbu), int((r * math.sin(theta) - self.length)/self.layout.dbu)))
+            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) - self.length)/self.layout.dbu)))
             
-        for i in range(int(upper_lim / inc) + 1):
+        for i in range(count(upper_lim / inc) + 1):
             theta = i * inc
             r = a * theta
-            pts.append(pya.Point(int(r * math.cos(theta) / self.layout.dbu), int((r * math.sin(theta) + self.length)/self.layout.dbu)))
+            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) + self.length)/self.layout.dbu)))
             
         return pts
 
@@ -1060,14 +1080,14 @@ class InverseSpiralDelayLinePCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         pts = self.build_spiral_path()
         
-        sleeve_p = pya.Path(pts, int((self.width + 2.0 * self.sleeveWidth)/dbu)).simple_polygon()
-        core_p = pya.Path(pts, int(self.width/dbu)).simple_polygon()
+        sleeve_p = pya.Path(pts, snap((self.width + 2.0 * self.sleeveWidth)/dbu)).simple_polygon()
+        core_p = pya.Path(pts, snap(self.width/dbu)).simple_polygon()
         
         region = pya.Region(sleeve_p) - pya.Region(core_p)
         self.cell.shapes(layer_idx).insert(region)
 
 # 21. Apodized Grating
-class ApodizedGratingPCell(pya.PCellDeclarationHelper):
+class ApodizedGratingPCell(ex.MergedPCell):
     def __init__(self):
         super(ApodizedGratingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1115,13 +1135,13 @@ class ApodizedGratingPCell(pya.PCellDeclarationHelper):
             pitch, w = self.get_pitch_width(x_ll)
             x_ur = x_ll + w
             # Rect
-            region.insert(pya.Box(int(x_ll/dbu), 0, int(x_ur/dbu), int(self.height/dbu)))
+            region.insert(pya.Box(snap(x_ll/dbu), 0, snap(x_ur/dbu), snap(self.height/dbu)))
             x_ll += pitch
             
         self.cell.shapes(layer_idx).insert(region)
 
 # 22. Grating Coupler
-class GratingCouplerPCell(pya.PCellDeclarationHelper):
+class GratingCouplerPCell(ex.MergedPCell):
     def __init__(self):
         super(GratingCouplerPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Grating Layer", default = pya.LayerInfo(1, 0))
@@ -1151,8 +1171,8 @@ class GratingCouplerPCell(pya.PCellDeclarationHelper):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         
+        theta = ex.grating_coupling_angle(self.lambda0, self.n_eff, self.n_clad, self.grating_period)
         Q1 = int(math.ceil(self.n_eff * self.R1 / self.lambda0))
-        theta = math.acos(self.n_eff - self.lambda0 / self.grating_period)
         
         region = ex.draw_grating_teeth(
             self.layout, Q1, self.lambda0, self.n_eff, self.n_clad, theta, self.theta_c,
@@ -1161,7 +1181,7 @@ class GratingCouplerPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 # 22b. Grating Coupler With Waveguide
-class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
+class GratingCouplerWithWaveguidePCell(ex.MergedPCell):
     def __init__(self):
         super(GratingCouplerWithWaveguidePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Grating Layer", default = pya.LayerInfo(1, 0))
@@ -1195,8 +1215,8 @@ class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
         dbu = self.layout.dbu
         
         # 1. Grating Teeth
+        theta = ex.grating_coupling_angle(self.lambda0, self.n_eff, self.n_clad, self.grating_period)
         Q1 = int(math.ceil(self.n_eff * self.R1 / self.lambda0))
-        theta = math.acos(self.n_eff - self.lambda0 / self.grating_period)
         teeth = ex.draw_grating_teeth(
             self.layout, Q1, self.lambda0, self.n_eff, self.n_clad, theta, self.theta_c,
             self.grating_period, self.ratio, self.num_elements, self.num_sides, self.endcaps
@@ -1205,21 +1225,11 @@ class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
         
         # 2. S-Bend Waveguide starting at origin going left and shifting up
         # Bezier S-bend coordinates: (0,0) -> (-L/2, 0) -> (-L/2, H) -> (-L, H)
-        bez_pts = ex.compute_bezier_pts(0.0, 0.0, -self.length / 2.0, 0.0, 
-                                        -self.length / 2.0, self.height, -self.length, self.height, 30)
-        pts = [pya.Point(int(x/dbu), int(y/dbu)) for x, y in bez_pts]
-        
-        wg_region = pya.Region()
+        wg_region = ex.draw_sbend(dbu, 0.0, 0.0, -self.length, self.height, self.wg_width)
         if self.wg_inv:
-            sleeve_p = pya.Path(pts, int((self.wg_width + 2.0 * self.sleeve)/dbu)).simple_polygon()
-            core_p = pya.Path(pts, int(self.wg_width/dbu)).simple_polygon()
-            wg_region.insert(sleeve_p)
-            wg_region -= pya.Region(core_p)
-        else:
-            wg_p = pya.Path(pts, int(self.wg_width/dbu)).simple_polygon()
-            wg_region.insert(wg_p)
+            sleeve = ex.draw_sbend(dbu, 0.0, 0.0, -self.length, self.height, self.wg_width + 2.0 * self.sleeve)
+            wg_region = sleeve - wg_region
             
-        self.cell.shapes(wg_lyr_idx).insert(wg_region)
         self.cell.shapes(wg_lyr_idx).insert(wg_region)
 
 
@@ -1228,7 +1238,7 @@ class GratingCouplerWithWaveguidePCell(pya.PCellDeclarationHelper):
 # =====================================================================
 
 # 23. Bi-Morph Thermal Actuator
-class BiMorphThermalActuatorPCell(pya.PCellDeclarationHelper):
+class BiMorphThermalActuatorPCell(ex.MergedPCell):
     def __init__(self):
         super(BiMorphThermalActuatorPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -1267,12 +1277,12 @@ class BiMorphThermalActuatorPCell(pya.PCellDeclarationHelper):
         
         # 1. Structural Layer
         ga = pya.Region()
-        ga.insert(pya.Box(0, 0, int(self.base_width/dbu), int(self.base_height/dbu)))
-        ga.insert(pya.Box(int(self.base_width/dbu), int((self.base_height - self.width1)/dbu), int((self.base_width + self.length1)/dbu), int(self.base_height/dbu)))
-        ga.insert(pya.Box(int((self.base_width + self.length1)/dbu), int((self.base_height - self.width4)/dbu), int((self.base_width + self.length2)/dbu), int(self.base_height/dbu)))
-        ga.insert(pya.Box(int((self.base_width + self.length2 - self.length3)/dbu), int(self.base_height/dbu), int((self.base_width + self.length2)/dbu), int((self.base_height + self.width3)/dbu)))
-        ga.insert(pya.Box(0, int((self.base_height + self.width3)/dbu), int(self.base_width/dbu), int((2.0 * self.base_height + self.width3)/dbu)))
-        ga.insert(pya.Box(int(self.base_width/dbu), int((self.base_height + self.width3)/dbu), int((self.base_width + self.length2)/dbu), int((self.base_height + self.width3 + self.width2)/dbu)))
+        ga.insert(pya.Box(0, 0, snap(self.base_width/dbu), snap(self.base_height/dbu)))
+        ga.insert(pya.Box(snap(self.base_width/dbu), snap((self.base_height - self.width1)/dbu), snap((self.base_width + self.length1)/dbu), snap(self.base_height/dbu)))
+        ga.insert(pya.Box(snap((self.base_width + self.length1)/dbu), snap((self.base_height - self.width4)/dbu), snap((self.base_width + self.length2)/dbu), snap(self.base_height/dbu)))
+        ga.insert(pya.Box(snap((self.base_width + self.length2 - self.length3)/dbu), snap(self.base_height/dbu), snap((self.base_width + self.length2)/dbu), snap((self.base_height + self.width3)/dbu)))
+        ga.insert(pya.Box(0, snap((self.base_height + self.width3)/dbu), snap(self.base_width/dbu), snap((2.0 * self.base_height + self.width3)/dbu)))
+        ga.insert(pya.Box(snap(self.base_width/dbu), snap((self.base_height + self.width3)/dbu), snap((self.base_width + self.length2)/dbu), snap((self.base_height + self.width3 + self.width2)/dbu)))
         
         ga.merge()
         self.cell.shapes(layer_idx).insert(ga)
@@ -1280,7 +1290,7 @@ class BiMorphThermalActuatorPCell(pya.PCellDeclarationHelper):
         # 2. Dimple Layer
         distance = self.length2 - self.length1
         if self.pitch > self.dimple_width and self.width4 > self.dimple_height and distance > self.dimple_width:
-            numPeriods = int(distance / self.pitch)
+            numPeriods = count(distance / self.pitch)
             unoccupiedSpace = self.pitch - self.dimple_width
             edgeOffset = (distance - numPeriods * self.pitch + unoccupiedSpace) / 2.0
             
@@ -1290,22 +1300,22 @@ class BiMorphThermalActuatorPCell(pya.PCellDeclarationHelper):
             
             for i in range(numPeriods):
                 cx = xOffset + i * self.pitch
-                dimples.insert(pya.Box(int(cx/dbu), int(yOffset/dbu), int((cx + self.dimple_width)/dbu), int((yOffset + self.dimple_height)/dbu)))
+                dimples.insert(pya.Box(snap(cx/dbu), snap(yOffset/dbu), snap((cx + self.dimple_width)/dbu), snap((yOffset + self.dimple_height)/dbu)))
             
             dimples.merge()
             self.cell.shapes(dimple_idx).insert(dimples)
             
         # 3. Anchor Layer
         anchors = pya.Region()
-        anchors.insert(pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((self.base_width - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu)))
-        anchors.insert(pya.Box(int(self.anchor_distance/dbu), int((self.base_height + self.width3 + self.anchor_distance)/dbu), int((self.base_width - self.anchor_distance)/dbu), int((2.0 * self.base_height + self.width3 - self.anchor_distance)/dbu)))
+        anchors.insert(pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((self.base_width - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu)))
+        anchors.insert(pya.Box(snap(self.anchor_distance/dbu), snap((self.base_height + self.width3 + self.anchor_distance)/dbu), snap((self.base_width - self.anchor_distance)/dbu), snap((2.0 * self.base_height + self.width3 - self.anchor_distance)/dbu)))
         
         anchors.merge()
         self.cell.shapes(anchor_idx).insert(anchors)
 
 
 # 24. Bolometers (Section 2.10.2)
-class BolometerPCell(pya.PCellDeclarationHelper):
+class BolometerPCell(ex.MergedPCell):
     def __init__(self):
         super(BolometerPCell, self).__init__()
         self.param("type", self.TypeString, "Type", default = "L-shape", choices = [["L-shape", "L-shape"], ["U-shape", "U-shape"]])
@@ -1354,54 +1364,54 @@ class BolometerPCell(pya.PCellDeclarationHelper):
             innerWidth = self.L2 + 2.0 * (self.g1 + self.g2 + self.w2)
             innerHeight = self.L1 + 2.0 * (self.g1 + self.g2 + self.w2)
             
-            box_inner = pya.Box(int(-innerWidth/(2.0*dbu)), int(-innerHeight/(2.0*dbu)), int(innerWidth/(2.0*dbu)), int(innerHeight/(2.0*dbu)))
+            box_inner = pya.Box(snap(-innerWidth/(2.0*dbu)), snap(-innerHeight/(2.0*dbu)), snap(innerWidth/(2.0*dbu)), snap(innerHeight/(2.0*dbu)))
             poly_inner = pya.Polygon(box_inner)
-            poly_inner.round_corners(int(self.ri/dbu), int(self.ri/dbu), self.num_sides)
+            poly_inner.round_corners(snap(self.ri/dbu), snap(self.ri/dbu), self.num_sides)
             gaRoundRectInner = pya.Region(poly_inner)
             
-            gaRoundRectTemp = gaRoundRectInner.sized(int(self.g3/dbu))
-            gaRoundRectOuter = gaRoundRectInner.sized(int((self.g3 + self.w3)/dbu)) - gaRoundRectTemp
+            gaRoundRectTemp = gaRoundRectInner.sized(snap(self.g3/dbu))
+            gaRoundRectOuter = gaRoundRectInner.sized(snap((self.g3 + self.w3)/dbu)) - gaRoundRectTemp
             
             # subtract cutouts on left/right for pad connection
-            x_min = int((-innerWidth/2.0 - self.g3 - 2.0*self.w3)/dbu)
-            x_max = int((-innerWidth/2.0)/dbu)
-            y_min = int((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
-            y_max = int((innerHeight/2.0 - self.g1 - self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
+            x_min = snap((-innerWidth/2.0 - self.g3 - 2.0*self.w3)/dbu)
+            x_max = snap((-innerWidth/2.0)/dbu)
+            y_min = snap((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
+            y_max = snap((innerHeight/2.0 - self.g1 - self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
             gaRoundRectOuter -= pya.Box(x_min, y_min, x_max, y_max)
             
-            x_min = int((innerWidth/2.0)/dbu)
-            x_max = int((innerWidth/2.0 + self.g3 + 2.0*self.w3)/dbu)
-            y_min = int((-innerHeight/2.0 + self.g1 + self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
-            y_max = int((-innerHeight/2.0 + self.g1 + self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
+            x_min = snap((innerWidth/2.0)/dbu)
+            x_max = snap((innerWidth/2.0 + self.g3 + 2.0*self.w3)/dbu)
+            y_min = snap((-innerHeight/2.0 + self.g1 + self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
+            y_max = snap((-innerHeight/2.0 + self.g1 + self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
             gaRoundRectOuter -= pya.Box(x_min, y_min, x_max, y_max)
             self.cell.shapes(lyr_d).insert(gaRoundRectOuter)
             
             padding = (self.w2 - self.w1) / 2.0
-            lf_box = pya.Box(int((-self.L2/2.0 + padding)/dbu), int((-self.L1/2.0 + padding)/dbu), int((self.L2/2.0 - padding)/dbu), int((self.L1/2.0 - padding)/dbu))
+            lf_box = pya.Box(snap((-self.L2/2.0 + padding)/dbu), snap((-self.L1/2.0 + padding)/dbu), snap((self.L2/2.0 - padding)/dbu), snap((self.L1/2.0 - padding)/dbu))
             self.cell.shapes(lyr_f).insert(lf_box)
             
             runnerW2 = pya.Region()
-            runnerW2.insert(pya.Box(int((-innerWidth/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2)/dbu), int((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), int((innerHeight/2.0 - self.g1)/dbu)))
+            runnerW2.insert(pya.Box(snap((-innerWidth/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), snap((innerHeight/2.0 - self.g1)/dbu)))
             runnerW2.insert(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r, innerHeight/2.0 - self.g1 - self.w2/2.0 - self.r, self.r, self.w2, 0.0, 90.0, self.num_sides))
-            runnerW2.insert(pya.Box(int((innerWidth/2.0 - self.g1 - self.w2)/dbu), int((-self.L1/2.0 + self.w2/2.0 + self.r)/dbu), int((innerWidth/2.0 - self.g1)/dbu), int((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu)))
+            runnerW2.insert(pya.Box(snap((innerWidth/2.0 - self.g1 - self.w2)/dbu), snap((-self.L1/2.0 + self.w2/2.0 + self.r)/dbu), snap((innerWidth/2.0 - self.g1)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu)))
             runnerW2.insert(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r, -self.L1/2.0 + self.w2/2.0 + self.r, self.r, self.w2, 270.0, 360.0, self.num_sides))
-            runnerW2.insert(pya.Box(int((self.L2/2.0)/dbu), int((-self.L1/2.0)/dbu), int((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), int((-self.L1/2.0 + self.w2)/dbu)))
+            runnerW2.insert(pya.Box(snap((self.L2/2.0)/dbu), snap((-self.L1/2.0)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), snap((-self.L1/2.0 + self.w2)/dbu)))
             
             temp_r2 = runnerW2.dup()
             temp_r2.transform(pya.Trans(pya.Trans.R180, 0, 0))
             runnerW2.insert(temp_r2)
-            runnerW2.insert(pya.Box(int((-self.L2/2.0)/dbu), int((-self.L1/2.0)/dbu), int((self.L2/2.0)/dbu), int((self.L1/2.0)/dbu)))
+            runnerW2.insert(pya.Box(snap((-self.L2/2.0)/dbu), snap((-self.L1/2.0)/dbu), snap((self.L2/2.0)/dbu), snap((self.L1/2.0)/dbu)))
             
-            temp_conn = pya.Region(pya.Box(int((-self.ri - self.w2/2.0)/dbu), 0, int((self.ri + self.w2/2.0)/dbu), int(self.ri/dbu)))
+            temp_conn = pya.Region(pya.Box(snap((-self.ri - self.w2/2.0)/dbu), 0, snap((self.ri + self.w2/2.0)/dbu), snap(self.ri/dbu)))
             temp_conn -= pya.Region(ex.draw_ellipse(dbu, -self.w2/2.0 - self.ri, self.ri, self.ri, self.ri, self.num_sides))
             temp_conn -= pya.Region(ex.draw_ellipse(dbu, self.w2/2.0 + self.ri, self.ri, self.ri, self.ri, self.num_sides))
             
             temp2 = temp_conn.dup()
-            temp2.transform(pya.Trans(pya.Trans.R270, int(-innerWidth/2.0/dbu), int((innerHeight/2.0 - self.g1 - self.w2/2.0)/dbu)))
+            temp2.transform(pya.Trans(pya.Trans.R270, snap(-innerWidth/2.0/dbu), snap((innerHeight/2.0 - self.g1 - self.w2/2.0)/dbu)))
             runnerW2.insert(temp2)
             
             temp3 = temp_conn.dup()
-            temp3.transform(pya.Trans(pya.Trans.R90, int(innerWidth/2.0/dbu), int((-innerHeight/2.0 + self.g1 + self.w2/2.0)/dbu)))
+            temp3.transform(pya.Trans(pya.Trans.R90, snap(innerWidth/2.0/dbu), snap((-innerHeight/2.0 + self.g1 + self.w2/2.0)/dbu)))
             runnerW2.insert(temp3)
             self.cell.shapes(lyr_c).insert(runnerW2)
             
@@ -1416,37 +1426,37 @@ class BolometerPCell(pya.PCellDeclarationHelper):
                 pya.DPoint(self.f, self.d),
                 pya.DPoint(0.0, self.d)
             ]
-            bondPad = pya.Region(pya.Polygon([pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts_bp]))
+            bondPad = pya.Region(pya.Polygon([pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_bp]))
             
-            temp_la = bondPad.sized(int(-self.e/dbu))
-            temp_la.insert(pya.Box(0, int(self.e/dbu), int(self.e/dbu), int((self.d - self.e)/dbu)))
+            temp_la = bondPad.sized(snap(-self.e/dbu))
+            temp_la.insert(pya.Box(0, snap(self.e/dbu), snap(self.e/dbu), snap((self.d - self.e)/dbu)))
             
             dx_bp = -innerWidth/2.0 - self.a - self.c - self.f
             dy_bp = innerHeight/2.0 - self.g1 - self.w2/2.0 - self.d/2.0
             
             temp_la_left = temp_la.dup()
-            temp_la_left.transform(pya.Trans(int(dx_bp/dbu), int(dy_bp/dbu)))
+            temp_la_left.transform(pya.Trans(snap(dx_bp/dbu), snap(dy_bp/dbu)))
             temp_la_right = temp_la_left.dup()
             temp_la_right.transform(pya.Trans(pya.Trans.R180, 0, 0))
             
             self.cell.shapes(lyr_a).insert(temp_la_left + temp_la_right)
             
             runnerW1 = bondPad.dup()
-            runnerW1.insert(pya.Box(int((self.f + self.c)/dbu), int((self.d/2.0 - self.w1/2.0)/dbu), int((self.f + self.c + self.a)/dbu), int((self.d/2.0 + self.w1/2.0)/dbu)))
-            runnerW1.transform(pya.Trans(int(dx_bp/dbu), int(dy_bp/dbu)))
+            runnerW1.insert(pya.Box(snap((self.f + self.c)/dbu), snap((self.d/2.0 - self.w1/2.0)/dbu), snap((self.f + self.c + self.a)/dbu), snap((self.d/2.0 + self.w1/2.0)/dbu)))
+            runnerW1.transform(pya.Trans(snap(dx_bp/dbu), snap(dy_bp/dbu)))
             
-            runnerW1.insert(pya.Box(int((-innerWidth/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2 + padding)/dbu), int((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), int((innerHeight/2.0 - self.g1 - self.w2 + padding + self.w1)/dbu)))
+            runnerW1.insert(pya.Box(snap((-innerWidth/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2 + padding)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2 + padding + self.w1)/dbu)))
             runnerW1.insert(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r, innerHeight/2.0 - self.g1 - self.w2/2.0 - self.r, self.r, self.w1, 0.0, 90.0, self.num_sides))
-            runnerW1.insert(pya.Box(int((innerWidth/2.0 - self.g1 - self.w2 + padding)/dbu), int((-self.L1/2.0 + self.w2/2.0 + self.r)/dbu), int((innerWidth/2.0 - self.g1 - padding)/dbu), int((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu)))
+            runnerW1.insert(pya.Box(snap((innerWidth/2.0 - self.g1 - self.w2 + padding)/dbu), snap((-self.L1/2.0 + self.w2/2.0 + self.r)/dbu), snap((innerWidth/2.0 - self.g1 - padding)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu)))
             runnerW1.insert(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r, -self.L1/2.0 + self.w2/2.0 + self.r, self.r, self.w1, 270.0, 360.0, self.num_sides))
-            runnerW1.insert(pya.Box(int((self.L2/2.0)/dbu), int((-self.L1/2.0 + padding)/dbu), int((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), int((-self.L1/2.0 + self.w2 - padding)/dbu)))
+            runnerW1.insert(pya.Box(snap((self.L2/2.0)/dbu), snap((-self.L1/2.0 + padding)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2/2.0 - self.r)/dbu), snap((-self.L1/2.0 + self.w2 - padding)/dbu)))
             
-            numPeriods = int(math.floor((self.L2 - 2.0 * self.r) / (4.0 * self.r)))
+            numPeriods = count((self.L2 - 2.0 * self.r) / (4.0 * self.r))
             extraLengthPerSide = (self.L2 - 2.0 * self.r - numPeriods * 4.0 * self.r) / 2.0
             botL1p = -self.L1 / 2.0 + padding + self.w1 / 2.0 + self.r
             topL1p = self.L1 / 2.0 - padding - self.w1 / 2.0 - self.r
             
-            runnerW1.insert(pya.Box(int((-self.L2/2.0)/dbu), int((self.L1/2.0 - padding - self.w1)/dbu), int((-self.L2/2.0 + extraLengthPerSide)/dbu), int((self.L1/2.0 - padding)/dbu)))
+            runnerW1.insert(pya.Box(snap((-self.L2/2.0)/dbu), snap((self.L1/2.0 - padding - self.w1)/dbu), snap((-self.L2/2.0 + extraLengthPerSide)/dbu), snap((self.L1/2.0 - padding)/dbu)))
             
             temp_r1 = runnerW1.dup()
             temp_r1.transform(pya.Trans(pya.Trans.R180, 0, 0))
@@ -1456,23 +1466,23 @@ class BolometerPCell(pya.PCellDeclarationHelper):
             startY = self.L1 / 2.0 - padding - self.w1
             meander = pya.Region()
             meander.insert(ex.draw_torus_arc(dbu, startX, startY + self.w1 / 2.0 - self.r, self.r, self.w1, 0.0, 90.0, self.num_sides))
-            meander.insert(pya.Box(int((startX + self.r - self.w1/2.0)/dbu), int(botL1p/dbu), int((startX + self.r + self.w1/2.0)/dbu), int(topL1p/dbu)))
+            meander.insert(pya.Box(snap((startX + self.r - self.w1/2.0)/dbu), snap(botL1p/dbu), snap((startX + self.r + self.w1/2.0)/dbu), snap(topL1p/dbu)))
             meander.insert(ex.draw_torus_arc(dbu, startX + 2.0 * self.r, botL1p, self.r, self.w1, 180.0, 360.0, self.num_sides))
-            meander.insert(pya.Box(int((startX + 3.0 * self.r - self.w1/2.0)/dbu), int(botL1p/dbu), int((startX + 3.0 * self.r + self.w1/2.0)/dbu), int(topL1p/dbu)))
+            meander.insert(pya.Box(snap((startX + 3.0 * self.r - self.w1/2.0)/dbu), snap(botL1p/dbu), snap((startX + 3.0 * self.r + self.w1/2.0)/dbu), snap(topL1p/dbu)))
             meander.insert(ex.draw_torus_arc(dbu, startX + 4.0 * self.r, topL1p, self.r, self.w1, 90.0, 180.0, self.num_sides))
             
             pitch = 2.0 * self.r
             cnt = 0
             for i in range(numPeriods):
                 temp_m = meander.dup()
-                temp_m.transform(pya.Trans(int((i * 2.0 * pitch)/dbu), 0))
+                temp_m.transform(pya.Trans(snap((i * 2.0 * pitch)/dbu), 0))
                 runnerW1.insert(temp_m)
                 cnt += 1
                 
             meanderLast = pya.Region(ex.draw_torus_arc(dbu, startX, startY + self.w1 / 2.0 - self.r, self.r, self.w1, 0.0, 90.0, self.num_sides))
-            meanderLast.insert(pya.Box(int((startX + self.r - self.w1/2.0)/dbu), int(botL1p/dbu), int((startX + self.r + self.w1/2.0)/dbu), int(topL1p/dbu)))
+            meanderLast.insert(pya.Box(snap((startX + self.r - self.w1/2.0)/dbu), snap(botL1p/dbu), snap((startX + self.r + self.w1/2.0)/dbu), snap(topL1p/dbu)))
             meanderLast.insert(ex.draw_torus_arc(dbu, startX + 2.0 * self.r, botL1p, self.r, self.w1, 180.0, 270.0, self.num_sides))
-            meanderLast.transform(pya.Trans(int((cnt * 2.0 * pitch)/dbu), 0))
+            meanderLast.transform(pya.Trans(snap((cnt * 2.0 * pitch)/dbu), 0))
             runnerW1.insert(meanderLast)
             
             self.cell.shapes(lyr_b).insert(runnerW1)
@@ -1481,74 +1491,74 @@ class BolometerPCell(pya.PCellDeclarationHelper):
             innerWidth = self.L2 + 2.0 * self.g1
             innerHeight = self.L1 + 2.0 * self.g1 + 4.0 * (self.g2 + self.w2)
             
-            box_inner = pya.Box(int(-innerWidth/(2.0*dbu)), int(-innerHeight/(2.0*dbu)), int(innerWidth/(2.0*dbu)), int(innerHeight/(2.0*dbu)))
+            box_inner = pya.Box(snap(-innerWidth/(2.0*dbu)), snap(-innerHeight/(2.0*dbu)), snap(innerWidth/(2.0*dbu)), snap(innerHeight/(2.0*dbu)))
             poly_inner = pya.Polygon(box_inner)
-            poly_inner.round_corners(int(self.ri/dbu), int(self.ri/dbu), self.num_sides)
+            poly_inner.round_corners(snap(self.ri/dbu), snap(self.ri/dbu), self.num_sides)
             gaRoundRectInner = pya.Region(poly_inner)
             
-            gaRoundRectTemp = gaRoundRectInner.sized(int(self.g3/dbu))
-            gaRoundRectOuter = gaRoundRectInner.sized(int((self.g3 + self.w3)/dbu)) - gaRoundRectTemp
+            gaRoundRectTemp = gaRoundRectInner.sized(snap(self.g3/dbu))
+            gaRoundRectOuter = gaRoundRectInner.sized(snap((self.g3 + self.w3)/dbu)) - gaRoundRectTemp
             
             # subtract cutouts on left/right for pad connection
-            x_min = int((-innerWidth/2.0 - self.g3 - 2.0*self.w3)/dbu)
-            x_max = int((-innerWidth/2.0)/dbu)
-            y_min = int((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
-            y_max = int((innerHeight/2.0 - self.g1 - self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
+            x_min = snap((-innerWidth/2.0 - self.g3 - 2.0*self.w3)/dbu)
+            x_max = snap((-innerWidth/2.0)/dbu)
+            y_min = snap((innerHeight/2.0 - self.g1 - self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
+            y_max = snap((innerHeight/2.0 - self.g1 - self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
             gaRoundRectOuter -= pya.Box(x_min, y_min, x_max, y_max)
             
-            x_min = int((innerWidth/2.0)/dbu)
-            x_max = int((innerWidth/2.0 + self.g3 + 2.0*self.w3)/dbu)
-            y_min = int((-innerHeight/2.0 + self.g1 + self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
-            y_max = int((-innerHeight/2.0 + self.g1 + self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
+            x_min = snap((innerWidth/2.0)/dbu)
+            x_max = snap((innerWidth/2.0 + self.g3 + 2.0*self.w3)/dbu)
+            y_min = snap((-innerHeight/2.0 + self.g1 + self.w2/2.0 - self.w1/2.0 - self.b)/dbu)
+            y_max = snap((-innerHeight/2.0 + self.g1 + self.w2/2.0 + self.w1/2.0 + self.b)/dbu)
             gaRoundRectOuter -= pya.Box(x_min, y_min, x_max, y_max)
             self.cell.shapes(lyr_d).insert(gaRoundRectOuter)
             
             padding = (self.w2 - self.w1) / 2.0
-            lf_box = pya.Box(int((-self.L2/2.0 + padding)/dbu), int((-self.L1/2.0 + padding)/dbu), int((self.L2/2.0 - padding)/dbu), int((self.L1/2.0 - padding)/dbu))
+            lf_box = pya.Box(snap((-self.L2/2.0 + padding)/dbu), snap((-self.L1/2.0 + padding)/dbu), snap((self.L2/2.0 - padding)/dbu), snap((self.L1/2.0 - padding)/dbu))
             self.cell.shapes(lyr_f).insert(lf_box)
             
             runnerW2 = pya.Region()
             # Rect(-innerWidth / 2.0, innerHeight / 2.0 - g1 - w2, innerWidth / 2.0 - g1 - w2 - g2 / 2.0, innerHeight / 2.0 - g1)
-            runnerW2.insert(pya.Box(int((-innerWidth/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2)/dbu), int((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1)/dbu)))
+            runnerW2.insert(pya.Box(snap((-innerWidth/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1)/dbu)))
             # TorusW(innerWidth / 2.0 - g1 - w2 - g2 / 2.0, innerHeight / 2.0 - g1 - w2 - g2 / 2.0, g2 / 2.0 + w2 / 2.0, w2, 270.0, 90.0, numSides)
             runnerW2.insert(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0, innerHeight/2.0 - self.g1 - self.w2 - self.g2/2.0, self.g2/2.0 + self.w2/2.0, self.w2, 270.0, 90.0, self.num_sides))
             # Rect(-innerWidth / 2.0 + g1 + w2 + g2 / 2.0, innerHeight / 2.0 - g1 - 2.0 * w2 - g2, innerWidth / 2.0 - g1 - w2 - g2 / 2.0, innerHeight / 2.0 - g1 - w2 - g2)
-            runnerW2.insert(pya.Box(int((-innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2)/dbu), int((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2 - self.g2)/dbu)))
+            runnerW2.insert(pya.Box(snap((-innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2 - self.g2)/dbu)))
             # TorusW(-innerWidth / 2.0 + g1 + w2 + g2 / 2.0, innerHeight / 2.0 - g1 - 2.0 * w2 - g2 - g2 / 2.0, g2 / 2.0 + w2 / 2.0, w2, 90.0, 180.0, numSides)
             runnerW2.insert(ex.draw_torus_arc(dbu, -innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0, innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2 - self.g2/2.0, self.g2/2.0 + self.w2/2.0, self.w2, 90.0, 180.0, self.num_sides))
             # Rect(-L2 / 2.0, L1 / 2.0, -L2 / 2.0 + w2, L1 / 2.0 + g2 / 2.0)
-            runnerW2.insert(pya.Box(int((-self.L2/2.0)/dbu), int((self.L1/2.0)/dbu), int((-self.L2/2.0 + self.w2)/dbu), int((self.L1/2.0 + self.g2/2.0)/dbu)))
+            runnerW2.insert(pya.Box(snap((-self.L2/2.0)/dbu), snap((self.L1/2.0)/dbu), snap((-self.L2/2.0 + self.w2)/dbu), snap((self.L1/2.0 + self.g2/2.0)/dbu)))
             
             temp_r2 = runnerW2.dup()
             temp_r2.transform(pya.Trans(pya.Trans.R180, 0, 0))
             runnerW2.insert(temp_r2)
-            runnerW2.insert(pya.Box(int((-self.L2/2.0)/dbu), int((-self.L1/2.0)/dbu), int((self.L2/2.0)/dbu), int((self.L1/2.0)/dbu)))
+            runnerW2.insert(pya.Box(snap((-self.L2/2.0)/dbu), snap((-self.L1/2.0)/dbu), snap((self.L2/2.0)/dbu), snap((self.L1/2.0)/dbu)))
             
-            temp_conn = pya.Region(pya.Box(int((-self.ri - self.w2/2.0)/dbu), 0, int((self.ri + self.w2/2.0)/dbu), int(self.ri/dbu)))
+            temp_conn = pya.Region(pya.Box(snap((-self.ri - self.w2/2.0)/dbu), 0, snap((self.ri + self.w2/2.0)/dbu), snap(self.ri/dbu)))
             temp_conn -= pya.Region(ex.draw_ellipse(dbu, -self.w2/2.0 - self.ri, self.ri, self.ri, self.ri, self.num_sides))
             temp_conn -= pya.Region(ex.draw_ellipse(dbu, self.w2/2.0 + self.ri, self.ri, self.ri, self.ri, self.num_sides))
             
             curvedEnds = temp_conn.dup()
             temp2 = temp_conn.dup()
-            temp2.transform(pya.Trans(pya.Trans.R270, int(-innerWidth/2.0/dbu), int((innerHeight/2.0 - self.g1 - self.w2/2.0)/dbu)))
+            temp2.transform(pya.Trans(pya.Trans.R270, snap(-innerWidth/2.0/dbu), snap((innerHeight/2.0 - self.g1 - self.w2/2.0)/dbu)))
             runnerW2.insert(temp2)
             
             temp3 = temp_conn.dup()
-            temp3.transform(pya.Trans(pya.Trans.R90, int(innerWidth/2.0/dbu), int((-innerHeight/2.0 + self.g1 + self.w2/2.0)/dbu)))
+            temp3.transform(pya.Trans(pya.Trans.R90, snap(innerWidth/2.0/dbu), snap((-innerHeight/2.0 + self.g1 + self.w2/2.0)/dbu)))
             runnerW2.insert(temp3)
             self.cell.shapes(lyr_c).insert(runnerW2)
             
             # subtract loops from gaRoundRectInner
-            gaRoundRectInner -= pya.Box(int((-innerWidth/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2)/dbu), int((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1)/dbu))
+            gaRoundRectInner -= pya.Box(snap((-innerWidth/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1)/dbu))
             gaRoundRectInner -= pya.Region(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0, innerHeight/2.0 - self.g1 - self.w2 - self.g2/2.0, self.g2/2.0 + self.w2/2.0, self.w2, 270.0, 90.0, self.num_sides))
-            gaRoundRectInner -= pya.Box(int((-innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2)/dbu), int((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2 - self.g2)/dbu))
+            gaRoundRectInner -= pya.Box(snap((-innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2 - self.g2)/dbu))
             gaRoundRectInner -= pya.Region(ex.draw_torus_arc(dbu, -innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0, innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2 - self.g2/2.0, self.g2/2.0 + self.w2/2.0, self.w2, 90.0, 180.0, self.num_sides))
-            gaRoundRectInner -= pya.Box(int((-self.L2/2.0)/dbu), int((self.L1/2.0)/dbu), int((-self.L2/2.0 + self.w2)/dbu), int((self.L1/2.0 + self.g2/2.0)/dbu))
-            gaRoundRectInner -= pya.Box(int((-self.L2/2.0)/dbu), int((-self.L1/2.0)/dbu), int((self.L2/2.0)/dbu), int((self.L1/2.0)/dbu))
-            gaRoundRectInner -= pya.Box(int(-innerWidth/dbu), int(-innerHeight/dbu), int(innerWidth/dbu), 0)
+            gaRoundRectInner -= pya.Box(snap((-self.L2/2.0)/dbu), snap((self.L1/2.0)/dbu), snap((-self.L2/2.0 + self.w2)/dbu), snap((self.L1/2.0 + self.g2/2.0)/dbu))
+            gaRoundRectInner -= pya.Box(snap((-self.L2/2.0)/dbu), snap((-self.L1/2.0)/dbu), snap((self.L2/2.0)/dbu), snap((self.L1/2.0)/dbu))
+            gaRoundRectInner -= pya.Box(snap(-innerWidth/dbu), snap(-innerHeight/dbu), snap(innerWidth/dbu), 0)
             
             curvedEnds_left = curvedEnds.dup()
-            curvedEnds_left.transform(pya.Trans(pya.Trans.R270, int(-innerWidth/2.0/dbu), int((innerHeight/2.0 - self.g1 - self.w2/2.0)/dbu)))
+            curvedEnds_left.transform(pya.Trans(pya.Trans.R270, snap(-innerWidth/2.0/dbu), snap((innerHeight/2.0 - self.g1 - self.w2/2.0)/dbu)))
             gaRoundRectInner -= curvedEnds_left
             
             gaRoundRectInnerBot = gaRoundRectInner.dup()
@@ -1564,37 +1574,37 @@ class BolometerPCell(pya.PCellDeclarationHelper):
                 pya.DPoint(self.f, self.d),
                 pya.DPoint(0.0, self.d)
             ]
-            bondPad = pya.Region(pya.Polygon([pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts_bp]))
+            bondPad = pya.Region(pya.Polygon([pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_bp]))
             
-            temp_la = bondPad.sized(int(-self.e/dbu))
-            temp_la.insert(pya.Box(0, int(self.e/dbu), int(self.e/dbu), int((self.d - self.e)/dbu)))
+            temp_la = bondPad.sized(snap(-self.e/dbu))
+            temp_la.insert(pya.Box(0, snap(self.e/dbu), snap(self.e/dbu), snap((self.d - self.e)/dbu)))
             
             dx_bp = -innerWidth/2.0 - self.a - self.c - self.f
             dy_bp = innerHeight/2.0 - self.g1 - self.w2/2.0 - self.d/2.0
             
             temp_la_left = temp_la.dup()
-            temp_la_left.transform(pya.Trans(int(dx_bp/dbu), int(dy_bp/dbu)))
+            temp_la_left.transform(pya.Trans(snap(dx_bp/dbu), snap(dy_bp/dbu)))
             temp_la_right = temp_la_left.dup()
             temp_la_right.transform(pya.Trans(pya.Trans.R180, 0, 0))
             
             self.cell.shapes(lyr_a).insert(temp_la_left + temp_la_right)
             
             runnerW1 = bondPad.dup()
-            runnerW1.insert(pya.Box(int((self.f + self.c)/dbu), int((self.d/2.0 - self.w1/2.0)/dbu), int((self.f + self.c + self.a)/dbu), int((self.d/2.0 + self.w1/2.0)/dbu)))
-            runnerW1.transform(pya.Trans(int(dx_bp/dbu), int(dy_bp/dbu)))
+            runnerW1.insert(pya.Box(snap((self.f + self.c)/dbu), snap((self.d/2.0 - self.w1/2.0)/dbu), snap((self.f + self.c + self.a)/dbu), snap((self.d/2.0 + self.w1/2.0)/dbu)))
+            runnerW1.transform(pya.Trans(snap(dx_bp/dbu), snap(dy_bp/dbu)))
             
-            runnerW1.insert(pya.Box(int((-innerWidth/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2 + padding)/dbu), int((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2 + padding + self.w1)/dbu)))
+            runnerW1.insert(pya.Box(snap((-innerWidth/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2 + padding)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2 + padding + self.w1)/dbu)))
             runnerW1.insert(ex.draw_torus_arc(dbu, innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0, innerHeight/2.0 - self.g1 - self.w2 - self.g2/2.0, self.g2/2.0 + self.w2/2.0, self.w1, 270.0, 90.0, self.num_sides))
-            runnerW1.insert(pya.Box(int((-innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2 + padding)/dbu), int((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), int((innerHeight/2.0 - self.g1 - self.w2 - self.g2 - padding)/dbu)))
+            runnerW1.insert(pya.Box(snap((-innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2 + padding)/dbu), snap((innerWidth/2.0 - self.g1 - self.w2 - self.g2/2.0)/dbu), snap((innerHeight/2.0 - self.g1 - self.w2 - self.g2 - padding)/dbu)))
             runnerW1.insert(ex.draw_torus_arc(dbu, -innerWidth/2.0 + self.g1 + self.w2 + self.g2/2.0, innerHeight/2.0 - self.g1 - 2.0*self.w2 - self.g2 - self.g2/2.0, self.g2/2.0 + self.w2/2.0, self.w1, 90.0, 180.0, self.num_sides))
-            runnerW1.insert(pya.Box(int((-self.L2/2.0 + padding)/dbu), int((self.L1/2.0)/dbu), int((-self.L2/2.0 + self.w2 - padding)/dbu), int((self.L1/2.0 + self.g2/2.0)/dbu)))
+            runnerW1.insert(pya.Box(snap((-self.L2/2.0 + padding)/dbu), snap((self.L1/2.0)/dbu), snap((-self.L2/2.0 + self.w2 - padding)/dbu), snap((self.L1/2.0 + self.g2/2.0)/dbu)))
             
-            numPeriods = int(math.floor((self.L1 - 2.0 * self.r) / (4.0 * self.r)))
+            numPeriods = count((self.L1 - 2.0 * self.r) / (4.0 * self.r))
             extraLengthPerSide = (self.L1 - 2.0 * self.r - numPeriods * 4.0 * self.r) / 2.0
             negL2p = -self.L2 / 2.0 + padding + self.w1 / 2.0 + self.r
             posL2p = self.L2 / 2.0 - padding - self.w1 / 2.0 - self.r
             
-            runnerW1.insert(pya.Box(int((-self.L2/2.0 + padding)/dbu), int((self.L1/2.0 - extraLengthPerSide)/dbu), int((-self.L2/2.0 + padding + self.w1)/dbu), int((self.L1/2.0)/dbu)))
+            runnerW1.insert(pya.Box(snap((-self.L2/2.0 + padding)/dbu), snap((self.L1/2.0 - extraLengthPerSide)/dbu), snap((-self.L2/2.0 + padding + self.w1)/dbu), snap((self.L1/2.0)/dbu)))
             
             temp_r1 = runnerW1.dup()
             temp_r1.transform(pya.Trans(pya.Trans.R180, 0, 0))
@@ -1604,30 +1614,30 @@ class BolometerPCell(pya.PCellDeclarationHelper):
             startY = self.L1 / 2.0 - extraLengthPerSide
             meander = pya.Region()
             meander.insert(ex.draw_torus_arc(dbu, startX - self.w1 / 2.0 + self.r, startY, self.r, self.w1, 180.0, 270.0, self.num_sides))
-            meander.insert(pya.Box(int(negL2p/dbu), int((startY - self.r - self.w1/2.0)/dbu), int(posL2p/dbu), int((startY - self.r + self.w1/2.0)/dbu)))
+            meander.insert(pya.Box(snap(negL2p/dbu), snap((startY - self.r - self.w1/2.0)/dbu), snap(posL2p/dbu), snap((startY - self.r + self.w1/2.0)/dbu)))
             meander.insert(ex.draw_torus_arc(dbu, posL2p, startY - 2.0 * self.r, self.r, self.w1, 270.0, 90.0, self.num_sides))
-            meander.insert(pya.Box(int(negL2p/dbu), int((startY - 3.0 * self.r - self.w1/2.0)/dbu), int(posL2p/dbu), int((startY - 3.0 * self.r + self.w1/2.0)/dbu)))
+            meander.insert(pya.Box(snap(negL2p/dbu), snap((startY - 3.0 * self.r - self.w1/2.0)/dbu), snap(posL2p/dbu), snap((startY - 3.0 * self.r + self.w1/2.0)/dbu)))
             meander.insert(ex.draw_torus_arc(dbu, negL2p, startY - 4.0 * self.r, self.r, self.w1, 90.0, 180.0, self.num_sides))
             
             pitch = 2.0 * self.r
             cnt = 0
             for i in range(numPeriods):
                 temp_m = meander.dup()
-                temp_m.transform(pya.Trans(0, int((-i * 2.0 * pitch)/dbu)))
+                temp_m.transform(pya.Trans(0, snap((-i * 2.0 * pitch)/dbu)))
                 runnerW1.insert(temp_m)
                 cnt += 1
                 
             meanderLast = pya.Region(ex.draw_torus_arc(dbu, startX - self.w1 / 2.0 + self.r, startY, self.r, self.w1, 180.0, 270.0, self.num_sides))
-            meanderLast.insert(pya.Box(int(negL2p/dbu), int((startY - self.r - self.w1/2.0)/dbu), int(posL2p/dbu), int((startY - self.r + self.w1/2.0)/dbu)))
+            meanderLast.insert(pya.Box(snap(negL2p/dbu), snap((startY - self.r - self.w1/2.0)/dbu), snap(posL2p/dbu), snap((startY - self.r + self.w1/2.0)/dbu)))
             meanderLast.insert(ex.draw_torus_arc(dbu, posL2p, startY - 2.0 * self.r, self.r, self.w1, 0.0, 90.0, self.num_sides))
-            meanderLast.transform(pya.Trans(0, int((-cnt * 2.0 * pitch)/dbu)))
+            meanderLast.transform(pya.Trans(0, snap((-cnt * 2.0 * pitch)/dbu)))
             runnerW1.insert(meanderLast)
             
             self.cell.shapes(lyr_b).insert(runnerW1)
 
 
 # 25. Anchored Flexures (Section 2.10.4)
-class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
+class AnchoredFlexuresPCell(ex.MergedPCell):
     def __init__(self, default_type="V4A"):
         super(AnchoredFlexuresPCell, self).__init__()
         self.param("type", self.TypeString, "Type", default = default_type, choices = [["V2A", "V2A"], ["V2B", "V2B"], ["V2C", "V2C"], ["V2D", "V2D"], ["V2E", "V2E"], ["V4A", "V4A"], ["V4B", "V4B"], ["V4C", "V4C"], ["V4D", "V4D"], ["V4E", "V4E"]])
@@ -1674,60 +1684,60 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
         anchors = pya.Region()
         
         if self.type == "V4A":
-            ga.insert(pya.Box(int(-self.width_mass/(2.0*dbu)), int(-self.length_mass/(2.0*dbu)), int(self.width_mass/(2.0*dbu)), int(self.length_mass/(2.0*dbu))))
-            ga.insert(pya.Box(int(-self.width1/(2.0*dbu)), int(-self.length1/(2.0*dbu)), int(self.width1/(2.0*dbu)), int(self.length1/(2.0*dbu))))
-            ga.insert(pya.Box(int(-self.length2/(2.0*dbu)), int(-self.width1/(2.0*dbu)), int(self.length2/(2.0*dbu)), int(self.width1/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width_mass/(2.0*dbu)), snap(-self.length_mass/(2.0*dbu)), snap(self.width_mass/(2.0*dbu)), snap(self.length_mass/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width1/(2.0*dbu)), snap(-self.length1/(2.0*dbu)), snap(self.width1/(2.0*dbu)), snap(self.length1/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.length2/(2.0*dbu)), snap(-self.width1/(2.0*dbu)), snap(self.length2/(2.0*dbu)), snap(self.width1/(2.0*dbu))))
             
-            base = pya.Region(pya.Box(int((-self.base_extent - self.width1/2.0)/dbu), int(-self.base_height/(2.0*dbu)), int((self.base_extent + self.width1/2.0)/dbu), int(self.base_height/(2.0*dbu))))
+            base = pya.Region(pya.Box(snap((-self.base_extent - self.width1/2.0)/dbu), snap(-self.base_height/(2.0*dbu)), snap((self.base_extent + self.width1/2.0)/dbu), snap(self.base_height/(2.0*dbu))))
             
             # Translate bases:
-            b_top = base.dup().transform(pya.Trans(0, int((self.length1/2.0 + self.base_height/2.0)/dbu)))
-            b_bot = base.dup().transform(pya.Trans(0, int((-self.length1/2.0 - self.base_height/2.0)/dbu)))
-            b_right = base.dup().transform(pya.Trans(pya.Trans.R90, int((self.length2/2.0 + self.base_height/2.0)/dbu), 0))
-            b_left = base.dup().transform(pya.Trans(pya.Trans.R90, int((-self.length2/2.0 - self.base_height/2.0)/dbu), 0))
+            b_top = base.dup().transform(pya.Trans(0, snap((self.length1/2.0 + self.base_height/2.0)/dbu)))
+            b_bot = base.dup().transform(pya.Trans(0, snap((-self.length1/2.0 - self.base_height/2.0)/dbu)))
+            b_right = base.dup().transform(pya.Trans(pya.Trans.R90, snap((self.length2/2.0 + self.base_height/2.0)/dbu), 0))
+            b_left = base.dup().transform(pya.Trans(pya.Trans.R90, snap((-self.length2/2.0 - self.base_height/2.0)/dbu), 0))
             ga.insert(b_top).insert(b_bot).insert(b_right).insert(b_left)
             
             if self.anchor_distance < self.base_extent + self.width1/2.0:
-                anchor_box = pya.Box(int((-self.base_extent - self.width1/2.0 + self.anchor_distance)/dbu), int((-self.base_height/2.0 + self.anchor_distance)/dbu), int((self.base_extent + self.width1/2.0 - self.anchor_distance)/dbu), int((self.base_height/2.0 - self.anchor_distance)/dbu))
+                anchor_box = pya.Box(snap((-self.base_extent - self.width1/2.0 + self.anchor_distance)/dbu), snap((-self.base_height/2.0 + self.anchor_distance)/dbu), snap((self.base_extent + self.width1/2.0 - self.anchor_distance)/dbu), snap((self.base_height/2.0 - self.anchor_distance)/dbu))
                 base_anc = pya.Region(anchor_box)
                 
-                a_top = base_anc.dup().transform(pya.Trans(0, int((self.length1/2.0 + self.base_height/2.0)/dbu)))
-                a_bot = base_anc.dup().transform(pya.Trans(0, int((-self.length1/2.0 - self.base_height/2.0)/dbu)))
-                a_right = base_anc.dup().transform(pya.Trans(pya.Trans.R90, int((self.length2/2.0 + self.base_height/2.0)/dbu), 0))
-                a_left = base_anc.dup().transform(pya.Trans(pya.Trans.R90, int((-self.length2/2.0 - self.base_height/2.0)/dbu), 0))
+                a_top = base_anc.dup().transform(pya.Trans(0, snap((self.length1/2.0 + self.base_height/2.0)/dbu)))
+                a_bot = base_anc.dup().transform(pya.Trans(0, snap((-self.length1/2.0 - self.base_height/2.0)/dbu)))
+                a_right = base_anc.dup().transform(pya.Trans(pya.Trans.R90, snap((self.length2/2.0 + self.base_height/2.0)/dbu), 0))
+                a_left = base_anc.dup().transform(pya.Trans(pya.Trans.R90, snap((-self.length2/2.0 - self.base_height/2.0)/dbu), 0))
                 anchors.insert(a_top).insert(a_bot).insert(a_right).insert(a_left)
                 
         elif self.type == "V4B":
             lengthMass = 2.0 * self.length2 + 2.0 * self.base_height + self.gap
-            ga.insert(pya.Box(int(-self.width_mass/(2.0*dbu)), int(-lengthMass/(2.0*dbu)), int(self.width_mass/(2.0*dbu)), int(lengthMass/(2.0*dbu))))
-            ga.insert(pya.Box(int((-self.width_mass/2.0 - self.length1)/dbu), int(-lengthMass/(2.0*dbu)), int((self.width_mass/2.0 + self.length1)/dbu), int((-lengthMass/2.0 + self.width1)/dbu)))
-            ga.insert(pya.Box(int((-self.width_mass/2.0 - self.length1)/dbu), int((lengthMass/2.0 - self.width1)/dbu), int((self.width_mass/2.0 + self.length1)/dbu), int(lengthMass/(2.0*dbu))))
-            ga.insert(pya.Box(int((-self.width_mass/2.0 - self.length1)/dbu), int(-lengthMass/(2.0*dbu)), int((-self.width_mass/2.0 - self.length1 + self.width1)/dbu), int((-lengthMass/2.0 + self.length2)/dbu)))
-            ga.insert(pya.Box(int((self.width_mass/2.0 + self.length1 - self.width1)/dbu), int(-lengthMass/(2.0*dbu)), int((self.width_mass/2.0 + self.length1)/dbu), int((-lengthMass/2.0 + self.length2)/dbu)))
-            ga.insert(pya.Box(int((-self.width_mass/2.0 - self.length1)/dbu), int((lengthMass/2.0 - self.length2)/dbu), int((-self.width_mass/2.0 - self.length1 + self.width1)/dbu), int(lengthMass/(2.0*dbu))))
-            ga.insert(pya.Box(int((self.width_mass/2.0 + self.length1 - self.width1)/dbu), int((lengthMass/2.0 - self.length2)/dbu), int((self.width_mass/2.0 + self.length1)/dbu), int(lengthMass/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width_mass/(2.0*dbu)), snap(-lengthMass/(2.0*dbu)), snap(self.width_mass/(2.0*dbu)), snap(lengthMass/(2.0*dbu))))
+            ga.insert(pya.Box(snap((-self.width_mass/2.0 - self.length1)/dbu), snap(-lengthMass/(2.0*dbu)), snap((self.width_mass/2.0 + self.length1)/dbu), snap((-lengthMass/2.0 + self.width1)/dbu)))
+            ga.insert(pya.Box(snap((-self.width_mass/2.0 - self.length1)/dbu), snap((lengthMass/2.0 - self.width1)/dbu), snap((self.width_mass/2.0 + self.length1)/dbu), snap(lengthMass/(2.0*dbu))))
+            ga.insert(pya.Box(snap((-self.width_mass/2.0 - self.length1)/dbu), snap(-lengthMass/(2.0*dbu)), snap((-self.width_mass/2.0 - self.length1 + self.width1)/dbu), snap((-lengthMass/2.0 + self.length2)/dbu)))
+            ga.insert(pya.Box(snap((self.width_mass/2.0 + self.length1 - self.width1)/dbu), snap(-lengthMass/(2.0*dbu)), snap((self.width_mass/2.0 + self.length1)/dbu), snap((-lengthMass/2.0 + self.length2)/dbu)))
+            ga.insert(pya.Box(snap((-self.width_mass/2.0 - self.length1)/dbu), snap((lengthMass/2.0 - self.length2)/dbu), snap((-self.width_mass/2.0 - self.length1 + self.width1)/dbu), snap(lengthMass/(2.0*dbu))))
+            ga.insert(pya.Box(snap((self.width_mass/2.0 + self.length1 - self.width1)/dbu), snap((lengthMass/2.0 - self.length2)/dbu), snap((self.width_mass/2.0 + self.length1)/dbu), snap(lengthMass/(2.0*dbu))))
             
-            bondPad = pya.Region(pya.Box(0, 0, int(self.base_width/dbu), int(self.base_height/dbu)))
+            bondPad = pya.Region(pya.Box(0, 0, snap(self.base_width/dbu), snap(self.base_height/dbu)))
             
-            t1 = bondPad.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), int((-lengthMass/2.0 + self.length2)/dbu)))
-            t2 = bondPad.dup().transform(pya.Trans(int((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), int((-lengthMass/2.0 + self.length2)/dbu)))
-            t3 = bondPad.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), int((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
-            t4 = bondPad.dup().transform(pya.Trans(int((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), int((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
+            t1 = bondPad.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), snap((-lengthMass/2.0 + self.length2)/dbu)))
+            t2 = bondPad.dup().transform(pya.Trans(snap((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), snap((-lengthMass/2.0 + self.length2)/dbu)))
+            t3 = bondPad.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), snap((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
+            t4 = bondPad.dup().transform(pya.Trans(snap((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), snap((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
             ga.insert(t1).insert(t2).insert(t3).insert(t4)
             
             if self.anchor_distance < self.base_width/2.0 and self.anchor_distance < self.base_height/2.0:
-                anchor_box = pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((self.base_width - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu))
+                anchor_box = pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((self.base_width - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu))
                 base_anc = pya.Region(anchor_box)
                 
-                a1 = base_anc.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), int((-lengthMass/2.0 + self.length2)/dbu)))
-                a2 = base_anc.dup().transform(pya.Trans(int((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), int((-lengthMass/2.0 + self.length2)/dbu)))
-                a3 = base_anc.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), int((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
-                a4 = base_anc.dup().transform(pya.Trans(int((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), int((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
+                a1 = base_anc.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), snap((-lengthMass/2.0 + self.length2)/dbu)))
+                a2 = base_anc.dup().transform(pya.Trans(snap((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), snap((-lengthMass/2.0 + self.length2)/dbu)))
+                a3 = base_anc.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length1 - self.base_width/2.0 + self.width1/2.0)/dbu), snap((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
+                a4 = base_anc.dup().transform(pya.Trans(snap((self.width_mass/2.0 + self.length1 - self.base_width/2.0 - self.width1/2.0)/dbu), snap((lengthMass/2.0 - self.length2 - self.base_height)/dbu)))
                 anchors.insert(a1).insert(a2).insert(a3).insert(a4)
                 
         elif self.type == "V4C":
             lengthMass = 2.0 * self.base_height + self.gap
-            ga.insert(pya.Box(int(-self.width_mass/(2.0*dbu)), int(-lengthMass/(2.0*dbu)), int(self.width_mass/(2.0*dbu)), int(lengthMass/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width_mass/(2.0*dbu)), snap(-lengthMass/(2.0*dbu)), snap(self.width_mass/(2.0*dbu)), snap(lengthMass/(2.0*dbu))))
             
             # Upper-Right meander:
             # Polyline: (0,0) -> (0, L1 - W/2) -> (-L2 + W, L1 - W/2) -> (-L2 + W, L1 + L3 - 3*W/2)
@@ -1740,11 +1750,11 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
                 pya.DPoint(self.length4 + self.base_width/2.0 + self.width1/2.0, self.length1 + self.length3 - 1.5 * self.width1),
                 pya.DPoint(self.length4 + self.base_width/2.0 + self.width1/2.0, 0.0)
             ]
-            path = pya.Path([pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts_poly], int(self.width1/dbu))
+            path = pya.Path([pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_poly], snap(self.width1/dbu))
             meander = pya.Region(path.simple_polygon())
             
             # top-right
-            t_tr = meander.dup().transform(pya.Trans(int((self.width_mass/2.0 - self.width1/2.0)/dbu), int(lengthMass/(2.0*dbu))))
+            t_tr = meander.dup().transform(pya.Trans(snap((self.width_mass/2.0 - self.width1/2.0)/dbu), snap(lengthMass/(2.0*dbu))))
             # mirror top-left
             t_tl = t_tr.dup().transform(pya.Trans(pya.Trans.M90, 0, 0)) # reflection about Y axis
             
@@ -1754,38 +1764,38 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
             
             ga.insert(t_tr).insert(t_tl).insert(t_br).insert(t_bl)
             
-            bondPad = pya.Region(pya.Box(0, 0, int(self.base_width/dbu), int(self.base_height/dbu)))
+            bondPad = pya.Region(pya.Box(0, 0, snap(self.base_width/dbu), snap(self.base_height/dbu)))
             
             # base pads:
-            bp_bl = bondPad.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length4 - self.base_width)/dbu), int(-lengthMass/(2.0*dbu))))
+            bp_bl = bondPad.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length4 - self.base_width)/dbu), snap(-lengthMass/(2.0*dbu))))
             bp_br = bp_bl.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
-            bp_tr = bondPad.dup().transform(pya.Trans(int((self.width_mass/2.0 + self.length4)/dbu), int((lengthMass/2.0 - self.base_height)/dbu)))
+            bp_tr = bondPad.dup().transform(pya.Trans(snap((self.width_mass/2.0 + self.length4)/dbu), snap((lengthMass/2.0 - self.base_height)/dbu)))
             bp_tl = bp_tr.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
             
             ga.insert(bp_bl).insert(bp_br).insert(bp_tr).insert(bp_tl)
             
             if self.anchor_distance < self.base_width/2.0 and self.anchor_distance < self.base_height/2.0:
-                anchor_box = pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((self.base_width - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu))
+                anchor_box = pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((self.base_width - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu))
                 base_anc = pya.Region(anchor_box)
                 
-                a_bl = base_anc.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length4 - self.base_width)/dbu), int(-lengthMass/(2.0*dbu))))
+                a_bl = base_anc.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length4 - self.base_width)/dbu), snap(-lengthMass/(2.0*dbu))))
                 a_br = a_bl.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
-                a_tr = base_anc.dup().transform(pya.Trans(int((self.width_mass/2.0 + self.length4)/dbu), int((lengthMass/2.0 - self.base_height)/dbu)))
+                a_tr = base_anc.dup().transform(pya.Trans(snap((self.width_mass/2.0 + self.length4)/dbu), snap((lengthMass/2.0 - self.base_height)/dbu)))
                 a_tl = a_tr.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
                 anchors.insert(a_bl).insert(a_br).insert(a_tr).insert(a_tl)
                 
         elif self.type == "V4D":
             extraWidth = self.width2 + self.length1 + self.length2 + self.base_width
-            ga.insert(pya.Box(int((-self.width_mass/2.0 - extraWidth)/dbu), int(-self.length_mass/(2.0*dbu)), int((self.width_mass/2.0 + extraWidth)/dbu), int(self.length_mass/(2.0*dbu))))
+            ga.insert(pya.Box(snap((-self.width_mass/2.0 - extraWidth)/dbu), snap(-self.length_mass/(2.0*dbu)), snap((self.width_mass/2.0 + extraWidth)/dbu), snap(self.length_mass/(2.0*dbu))))
             
-            temp_sub = pya.Box(int((-self.width_mass/2.0 - extraWidth + self.width2)/dbu), int((-self.length_mass/2.0 + self.width1)/dbu), int((self.width_mass/2.0 + extraWidth - self.width2)/dbu), int((self.length_mass/2.0 - self.width1)/dbu))
+            temp_sub = pya.Box(snap((-self.width_mass/2.0 - extraWidth + self.width2)/dbu), snap((-self.length_mass/2.0 + self.width1)/dbu), snap((self.width_mass/2.0 + extraWidth - self.width2)/dbu), snap((self.length_mass/2.0 - self.width1)/dbu))
             ga -= pya.Region(temp_sub)
             
-            ga.insert(pya.Box(int(-self.width_mass/(2.0*dbu)), int(-self.length_mass/(2.0*dbu)), int(self.width_mass/(2.0*dbu)), int(self.length_mass/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width_mass/(2.0*dbu)), snap(-self.length_mass/(2.0*dbu)), snap(self.width_mass/(2.0*dbu)), snap(self.length_mass/(2.0*dbu))))
             
             # horizontal connection bars on left side:
-            temp_left = pya.Region(pya.Box(int((-self.width_mass/2.0 - extraWidth + self.width2)/dbu), int((self.base_height/2.0 + self.gap/2.0 - self.width3/2.0)/dbu), int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), int((self.base_height/2.0 + self.gap/2.0 + self.width3/2.0)/dbu)))
-            temp_left.insert(pya.Box(int((-self.width_mass/2.0 - extraWidth + self.width2)/dbu), int((-self.base_height/2.0 - self.gap/2.0 - self.width3/2.0)/dbu), int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), int((-self.base_height/2.0 - self.gap/2.0 + self.width3/2.0)/dbu)))
+            temp_left = pya.Region(pya.Box(snap((-self.width_mass/2.0 - extraWidth + self.width2)/dbu), snap((self.base_height/2.0 + self.gap/2.0 - self.width3/2.0)/dbu), snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), snap((self.base_height/2.0 + self.gap/2.0 + self.width3/2.0)/dbu)))
+            temp_left.insert(pya.Box(snap((-self.width_mass/2.0 - extraWidth + self.width2)/dbu), snap((-self.base_height/2.0 - self.gap/2.0 - self.width3/2.0)/dbu), snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), snap((-self.base_height/2.0 - self.gap/2.0 + self.width3/2.0)/dbu)))
             ga.insert(temp_left)
             
             # mirror to right side
@@ -1793,8 +1803,8 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
             ga.insert(temp_right)
             
             # pads on left side:
-            temp_pads_l = pya.Region(pya.Box(int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), int((self.gap/2.0)/dbu), int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width)/dbu), int((self.gap/2.0 + self.base_height)/dbu)))
-            temp_pads_l.insert(pya.Box(int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), int((-self.gap/2.0 - self.base_height)/dbu), int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width)/dbu), int((-self.gap/2.0)/dbu)))
+            temp_pads_l = pya.Region(pya.Box(snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), snap((self.gap/2.0)/dbu), snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width)/dbu), snap((self.gap/2.0 + self.base_height)/dbu)))
+            temp_pads_l.insert(pya.Box(snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2)/dbu), snap((-self.gap/2.0 - self.base_height)/dbu), snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width)/dbu), snap((-self.gap/2.0)/dbu)))
             ga.insert(temp_pads_l)
             
             # mirror pads to right
@@ -1803,31 +1813,31 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
             
             if self.anchor_distance < self.base_width/2.0 and self.anchor_distance < self.base_height/2.0:
                 # anchor box templates left
-                anc_l = pya.Region(pya.Box(int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.anchor_distance)/dbu), int((self.gap/2.0 + self.anchor_distance)/dbu), int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width - self.anchor_distance)/dbu), int((self.gap/2.0 + self.base_height - self.anchor_distance)/dbu)))
-                anc_l.insert(pya.Box(int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.anchor_distance)/dbu), int((-self.gap/2.0 - self.base_height + self.anchor_distance)/dbu), int((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width - self.anchor_distance)/dbu), int((-self.gap/2.0 - self.anchor_distance)/dbu)))
+                anc_l = pya.Region(pya.Box(snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.anchor_distance)/dbu), snap((self.gap/2.0 + self.anchor_distance)/dbu), snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width - self.anchor_distance)/dbu), snap((self.gap/2.0 + self.base_height - self.anchor_distance)/dbu)))
+                anc_l.insert(pya.Box(snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.anchor_distance)/dbu), snap((-self.gap/2.0 - self.base_height + self.anchor_distance)/dbu), snap((-self.width_mass/2.0 - extraWidth + self.width2 + self.length2 + self.base_width - self.anchor_distance)/dbu), snap((-self.gap/2.0 - self.anchor_distance)/dbu)))
                 # mirror to right
                 anc_r = anc_l.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
                 anchors.insert(anc_l).insert(anc_r)
                 
         elif self.type == "V4E":
             # Rect(-width1 / 2.0, -length1 / 2.0, width1 / 2.0, length1 / 2.0)
-            ga.insert(pya.Box(int(-self.width1/(2.0*dbu)), int(-self.length1/(2.0*dbu)), int(self.width1/(2.0*dbu)), int(self.length1/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width1/(2.0*dbu)), snap(-self.length1/(2.0*dbu)), snap(self.width1/(2.0*dbu)), snap(self.length1/(2.0*dbu))))
             
             startX = -self.width1 / 2.0 - self.length3
-            ga.insert(pya.Box(int(startX/dbu), int((-self.length1/2.0 - self.width3)/dbu), int((-startX)/dbu), int((-self.length1/2.0)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((self.length1/2.0)/dbu), int((-startX)/dbu), int((self.length1/2.0 + self.width3)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-self.length1/2.0 - self.width3)/dbu), snap((-startX)/dbu), snap((-self.length1/2.0)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((self.length1/2.0)/dbu), snap((-startX)/dbu), snap((self.length1/2.0 + self.width3)/dbu)))
             
             startX = -self.width1 / 2.0 - self.length2
-            ga.insert(pya.Box(int(startX/dbu), int((-self.length1/2.0 + self.length4)/dbu), int((-startX)/dbu), int((-self.length1/2.0 + self.length4 + self.width2)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((self.length1/2.0 - self.length4 - self.width2)/dbu), int((-startX)/dbu), int((self.length1/2.0 - self.length4)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-self.length1/2.0 + self.length4)/dbu), snap((-startX)/dbu), snap((-self.length1/2.0 + self.length4 + self.width2)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((self.length1/2.0 - self.length4 - self.width2)/dbu), snap((-startX)/dbu), snap((self.length1/2.0 - self.length4)/dbu)))
             
             startY = -self.length1/2.0 + self.length4 - self.length5
-            ga.insert(pya.Box(int((startX - self.width4)/dbu), int(startY/dbu), int(startX/dbu), int((startY + self.length5 + self.width2)/dbu)))
-            ga.insert(pya.Box(int((-startX)/dbu), int(startY/dbu), int((-startX + self.width4)/dbu), int((startY + self.length5 + self.width2)/dbu)))
+            ga.insert(pya.Box(snap((startX - self.width4)/dbu), snap(startY/dbu), snap(startX/dbu), snap((startY + self.length5 + self.width2)/dbu)))
+            ga.insert(pya.Box(snap((-startX)/dbu), snap(startY/dbu), snap((-startX + self.width4)/dbu), snap((startY + self.length5 + self.width2)/dbu)))
             
             startY = self.length1/2.0 - self.length4 - self.width2
-            ga.insert(pya.Box(int((startX - self.width4)/dbu), int(startY/dbu), int(startX/dbu), int((startY + self.length5 + self.width2)/dbu)))
-            ga.insert(pya.Box(int((-startX)/dbu), int(startY/dbu), int((-startX + self.width4)/dbu), int((startY + self.length5 + self.width2)/dbu)))
+            ga.insert(pya.Box(snap((startX - self.width4)/dbu), snap(startY/dbu), snap(startX/dbu), snap((startY + self.length5 + self.width2)/dbu)))
+            ga.insert(pya.Box(snap((-startX)/dbu), snap(startY/dbu), snap((-startX + self.width4)/dbu), snap((startY + self.length5 + self.width2)/dbu)))
             
             # anchor pads templates:
             # startX = startX + width4 / 2.0 - baseWidth / 2.0 (but wait, in Java it updates startX inside the box call!)
@@ -1835,21 +1845,21 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
             startX_pad = startX - self.width4/2.0 - self.base_width/2.0
             startY_top = self.length1/2.0 - self.length4 + self.length5
             
-            ga.insert(pya.Box(int(startX_pad/dbu), int(startY_top/dbu), int((startX_pad + self.base_width)/dbu), int((startY_top + self.base_height)/dbu)))
-            ga.insert(pya.Box(int((-startX_pad - self.base_width)/dbu), int(startY_top/dbu), int((-startX_pad)/dbu), int((startY_top + self.base_height)/dbu)))
+            ga.insert(pya.Box(snap(startX_pad/dbu), snap(startY_top/dbu), snap((startX_pad + self.base_width)/dbu), snap((startY_top + self.base_height)/dbu)))
+            ga.insert(pya.Box(snap((-startX_pad - self.base_width)/dbu), snap(startY_top/dbu), snap((-startX_pad)/dbu), snap((startY_top + self.base_height)/dbu)))
             
-            anchors.insert(pya.Box(int((startX_pad + self.anchor_distance)/dbu), int((startY_top + self.anchor_distance)/dbu), int((startX_pad + self.base_width - self.anchor_distance)/dbu), int((startY_top + self.base_height - self.anchor_distance)/dbu)))
-            anchors.insert(pya.Box(int((-startX_pad - self.base_width + self.anchor_distance)/dbu), int((startY_top + self.anchor_distance)/dbu), int((-startX_pad - self.anchor_distance)/dbu), int((startY_top + self.base_height - self.anchor_distance)/dbu)))
+            anchors.insert(pya.Box(snap((startX_pad + self.anchor_distance)/dbu), snap((startY_top + self.anchor_distance)/dbu), snap((startX_pad + self.base_width - self.anchor_distance)/dbu), snap((startY_top + self.base_height - self.anchor_distance)/dbu)))
+            anchors.insert(pya.Box(snap((-startX_pad - self.base_width + self.anchor_distance)/dbu), snap((startY_top + self.anchor_distance)/dbu), snap((-startX_pad - self.anchor_distance)/dbu), snap((startY_top + self.base_height - self.anchor_distance)/dbu)))
             
             startY_bot = -self.length1/2.0 + self.length4 - self.length5 - self.base_height
-            ga.insert(pya.Box(int(startX_pad/dbu), int(startY_bot/dbu), int((startX_pad + self.base_width)/dbu), int((startY_bot + self.base_height)/dbu)))
-            ga.insert(pya.Box(int((-startX_pad - self.base_width)/dbu), int(startY_bot/dbu), int((-startX_pad)/dbu), int((startY_bot + self.base_height)/dbu)))
+            ga.insert(pya.Box(snap(startX_pad/dbu), snap(startY_bot/dbu), snap((startX_pad + self.base_width)/dbu), snap((startY_bot + self.base_height)/dbu)))
+            ga.insert(pya.Box(snap((-startX_pad - self.base_width)/dbu), snap(startY_bot/dbu), snap((-startX_pad)/dbu), snap((startY_bot + self.base_height)/dbu)))
             
-            anchors.insert(pya.Box(int((startX_pad + self.anchor_distance)/dbu), int((startY_bot + self.anchor_distance)/dbu), int((startX_pad + self.base_width - self.anchor_distance)/dbu), int((startY_bot + self.base_height - self.anchor_distance)/dbu)))
-            anchors.insert(pya.Box(int((-startX_pad - self.base_width + self.anchor_distance)/dbu), int((startY_bot + self.anchor_distance)/dbu), int((-startX_pad - self.anchor_distance)/dbu), int((startY_bot + self.base_height - self.anchor_distance)/dbu)))
+            anchors.insert(pya.Box(snap((startX_pad + self.anchor_distance)/dbu), snap((startY_bot + self.anchor_distance)/dbu), snap((startX_pad + self.base_width - self.anchor_distance)/dbu), snap((startY_bot + self.base_height - self.anchor_distance)/dbu)))
+            anchors.insert(pya.Box(snap((-startX_pad - self.base_width + self.anchor_distance)/dbu), snap((startY_bot + self.anchor_distance)/dbu), snap((-startX_pad - self.anchor_distance)/dbu), snap((startY_bot + self.base_height - self.anchor_distance)/dbu)))
             
         elif self.type == "V2B":
-            ga.insert(pya.Box(int(-self.width_mass/(2.0*dbu)), int(-self.length_mass/(2.0*dbu)), int(self.width_mass/(2.0*dbu)), int(self.length_mass/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width_mass/(2.0*dbu)), snap(-self.length_mass/(2.0*dbu)), snap(self.width_mass/(2.0*dbu)), snap(self.length_mass/(2.0*dbu))))
             
             # Polyline: (L1/2 + W/2, -cH/2 + W/2) -> (L1/2 + W/2, cH/2 - W/2) -> (sW/2 - W/2, L2/2 + W/2) -> (-sW/2 + W/2, L2/2 + W/2)
             # -> (-L1/2 - W/2, bH/2 - W/2) -> (-L1/2 - W/2, -bH/2 + W/2) -> (-sW/2 + W/2, -L2/2 - W/2) -> (sW/2 - W/2, -L2/2 - W/2)
@@ -1863,86 +1873,86 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
                 pya.DPoint(-self.square_width/2.0 + self.width1/2.0, -self.length2/2.0 - self.width1/2.0),
                 pya.DPoint(self.square_width/2.0 - self.width1/2.0, -self.length2/2.0 - self.width1/2.0)
             ]
-            path = pya.Path([pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts_poly], int(self.width1/dbu))
+            path = pya.Path([pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_poly], snap(self.width1/dbu))
             diamond = pya.Region(path.simple_polygon())
             
             # Union base: Rect(-baseWidth / 2.0, -baseHeight / 2.0, baseWidth / 2.0, baseHeight / 2.0) at (-length1/2 - baseWidth/2, 0)
-            bp = pya.Region(pya.Box(int(-self.base_width/(2.0*dbu)), int(-self.base_height/(2.0*dbu)), int(self.base_width/(2.0*dbu)), int(self.base_height/(2.0*dbu))))
-            diamond.insert(bp.dup().transform(pya.Trans(int((-self.length1/2.0 - self.base_width/2.0)/dbu), 0)))
+            bp = pya.Region(pya.Box(snap(-self.base_width/(2.0*dbu)), snap(-self.base_height/(2.0*dbu)), snap(self.base_width/(2.0*dbu)), snap(self.base_height/(2.0*dbu))))
+            diamond.insert(bp.dup().transform(pya.Trans(snap((-self.length1/2.0 - self.base_width/2.0)/dbu), 0)))
             
             # Union connector: Rect(-connectorWidth / 2.0, -connectorHeight / 2.0, connectorWidth / 2.0, connectorHeight / 2.0) at (length1/2 + connectorWidth/2, 0)
-            conn = pya.Region(pya.Box(int(-self.connector_width/(2.0*dbu)), int(-self.connector_height/(2.0*dbu)), int(self.connector_width/(2.0*dbu)), int(self.connector_height/(2.0*dbu))))
-            diamond.insert(conn.transform(pya.Trans(int((self.length1/2.0 + self.connector_width/2.0)/dbu), 0)))
+            conn = pya.Region(pya.Box(snap(-self.connector_width/(2.0*dbu)), snap(-self.connector_height/(2.0*dbu)), snap(self.connector_width/(2.0*dbu)), snap(self.connector_height/(2.0*dbu))))
+            diamond.insert(conn.transform(pya.Trans(snap((self.length1/2.0 + self.connector_width/2.0)/dbu), 0)))
             
             # Union squares at (0, length2/2 + sH/2) and (0, -length2/2 - sH/2)
-            sq = pya.Region(pya.Box(int(-self.square_width/(2.0*dbu)), int(-self.square_height/(2.0*dbu)), int(self.square_width/(2.0*dbu)), int(self.square_height/(2.0*dbu))))
-            diamond.insert(sq.dup().transform(pya.Trans(0, int((self.length2/2.0 + self.square_height/2.0)/dbu))))
-            diamond.insert(sq.dup().transform(pya.Trans(0, int((-self.length2/2.0 - self.square_height/2.0)/dbu))))
+            sq = pya.Region(pya.Box(snap(-self.square_width/(2.0*dbu)), snap(-self.square_height/(2.0*dbu)), snap(self.square_width/(2.0*dbu)), snap(self.square_height/(2.0*dbu))))
+            diamond.insert(sq.dup().transform(pya.Trans(0, snap((self.length2/2.0 + self.square_height/2.0)/dbu))))
+            diamond.insert(sq.dup().transform(pya.Trans(0, snap((-self.length2/2.0 - self.square_height/2.0)/dbu))))
             
             # Place left side:
-            left_side = diamond.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length1/2.0 - self.connector_width)/dbu), 0))
+            left_side = diamond.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length1/2.0 - self.connector_width)/dbu), 0))
             # Place mirrored right side:
             right_side = left_side.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
             ga.insert(left_side).insert(right_side)
             
             if self.anchor_distance < self.base_width/2.0 and self.anchor_distance < self.base_height/2.0:
-                anc_t = pya.Region(pya.Box(int((-self.base_width/2.0 + self.anchor_distance)/dbu), int((-self.base_height/2.0 + self.anchor_distance)/dbu), int((self.base_width/2.0 - self.anchor_distance)/dbu), int((self.base_height/2.0 - self.anchor_distance)/dbu)))
-                a_left = anc_t.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length1 - self.connector_width - self.base_width/2.0)/dbu), 0))
+                anc_t = pya.Region(pya.Box(snap((-self.base_width/2.0 + self.anchor_distance)/dbu), snap((-self.base_height/2.0 + self.anchor_distance)/dbu), snap((self.base_width/2.0 - self.anchor_distance)/dbu), snap((self.base_height/2.0 - self.anchor_distance)/dbu)))
+                a_left = anc_t.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length1 - self.connector_width - self.base_width/2.0)/dbu), 0))
                 a_right = a_left.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
                 anchors.insert(a_left).insert(a_right)
                 
         elif self.type == "V2E":
-            ga.insert(pya.Box(int(-self.width1/(2.0*dbu)), int(-self.length1/(2.0*dbu)), int(self.width1/(2.0*dbu)), int(self.length1/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width1/(2.0*dbu)), snap(-self.length1/(2.0*dbu)), snap(self.width1/(2.0*dbu)), snap(self.length1/(2.0*dbu))))
             
             startX = -self.width1/2.0 - self.length3
             startY = -self.length1/2.0 - self.width3
-            ga.insert(pya.Box(int(startX/dbu), int(startY/dbu), int((-startX)/dbu), int((startY + self.width3)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((-startY - self.width3)/dbu), int((-startX)/dbu), int((-startY)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((-startX)/dbu), snap((startY + self.width3)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-startY - self.width3)/dbu), snap((-startX)/dbu), snap((-startY)/dbu)))
             
             startX = -self.width1/2.0 - self.gap - self.base_width - self.length2
             startY = -self.length1/2.0 - self.width3/2.0 - self.width4/2.0
-            ga.insert(pya.Box(int(startX/dbu), int(startY/dbu), int((-startX)/dbu), int((startY + self.width4)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((-startY - self.width4)/dbu), int((-startX)/dbu), int((-startY)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((-startX)/dbu), snap((startY + self.width4)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-startY - self.width4)/dbu), snap((-startX)/dbu), snap((-startY)/dbu)))
             
             startY = -self.base_width/2.0 + self.base_extent
-            ga.insert(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + self.length2)/dbu), int((startY + self.width2)/dbu)))
-            ga.insert(pya.Box(int((-startX - self.length2)/dbu), int(startY/dbu), int((-startX)/dbu), int((startY + self.width2)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((-startY - self.width2)/dbu), int((startX + self.length2)/dbu), int((-startY)/dbu)))
-            ga.insert(pya.Box(int((-startX - self.length2)/dbu), int((-startY - self.width2)/dbu), int((-startX)/dbu), int((-startY)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + self.length2)/dbu), snap((startY + self.width2)/dbu)))
+            ga.insert(pya.Box(snap((-startX - self.length2)/dbu), snap(startY/dbu), snap((-startX)/dbu), snap((startY + self.width2)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-startY - self.width2)/dbu), snap((startX + self.length2)/dbu), snap((-startY)/dbu)))
+            ga.insert(pya.Box(snap((-startX - self.length2)/dbu), snap((-startY - self.width2)/dbu), snap((-startX)/dbu), snap((-startY)/dbu)))
             
             startX_pad = startX + self.length2
-            ga.insert(pya.Box(int(startX_pad/dbu), int(-self.base_height/(2.0*dbu)), int((startX_pad + self.base_width)/dbu), int(self.base_height/(2.0*dbu))))
-            ga.insert(pya.Box(int((-startX_pad - self.base_width)/dbu), int(-self.base_height/(2.0*dbu)), int((-startX_pad)/dbu), int(self.base_height/(2.0*dbu))))
+            ga.insert(pya.Box(snap(startX_pad/dbu), snap(-self.base_height/(2.0*dbu)), snap((startX_pad + self.base_width)/dbu), snap(self.base_height/(2.0*dbu))))
+            ga.insert(pya.Box(snap((-startX_pad - self.base_width)/dbu), snap(-self.base_height/(2.0*dbu)), snap((-startX_pad)/dbu), snap(self.base_height/(2.0*dbu))))
             
-            anchors.insert(pya.Box(int((startX_pad + self.anchor_distance)/dbu), int((-self.base_height/2.0 + self.anchor_distance)/dbu), int((startX_pad + self.base_width - self.anchor_distance)/dbu), int((self.base_height/2.0 - self.anchor_distance)/dbu)))
-            anchors.insert(pya.Box(int((-startX_pad - self.base_width + self.anchor_distance)/dbu), int((-self.base_height/2.0 + self.anchor_distance)/dbu), int((-startX_pad - self.anchor_distance)/dbu), int((self.base_height/2.0 - self.anchor_distance)/dbu)))
+            anchors.insert(pya.Box(snap((startX_pad + self.anchor_distance)/dbu), snap((-self.base_height/2.0 + self.anchor_distance)/dbu), snap((startX_pad + self.base_width - self.anchor_distance)/dbu), snap((self.base_height/2.0 - self.anchor_distance)/dbu)))
+            anchors.insert(pya.Box(snap((-startX_pad - self.base_width + self.anchor_distance)/dbu), snap((-self.base_height/2.0 + self.anchor_distance)/dbu), snap((-startX_pad - self.anchor_distance)/dbu), snap((self.base_height/2.0 - self.anchor_distance)/dbu)))
             
             startX_side = startX_pad - self.length2 - self.width5
             startY_side = -self.length1/2.0 - self.width3/2.0 - self.width4/2.0 - self.length4
-            ga.insert(pya.Box(int(startX_side/dbu), int(startY_side/dbu), int((startX_side + self.width5)/dbu), int((-startY_side)/dbu)))
-            ga.insert(pya.Box(int((-startX_side - self.width5)/dbu), int(startY_side/dbu), int((-startX_side)/dbu), int((-startY_side)/dbu)))
+            ga.insert(pya.Box(snap(startX_side/dbu), snap(startY_side/dbu), snap((startX_side + self.width5)/dbu), snap((-startY_side)/dbu)))
+            ga.insert(pya.Box(snap((-startX_side - self.width5)/dbu), snap(startY_side/dbu), snap((-startX_side)/dbu), snap((-startY_side)/dbu)))
         elif self.type == "V2A":
-            ga.insert(pya.Box(int(-self.width_mass/(2.0*dbu)), int(-self.length_mass/(2.0*dbu)), int(self.width_mass/(2.0*dbu)), int(self.length_mass/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width_mass/(2.0*dbu)), snap(-self.length_mass/(2.0*dbu)), snap(self.width_mass/(2.0*dbu)), snap(self.length_mass/(2.0*dbu))))
             boxW = 1.5 * self.width1 + self.length2 + self.base_width / 2.0
             boxH = 2.0 * self.length1 + self.length_mass
-            meander = pya.Region(pya.Box(int(-boxW/(2.0*dbu)), int(-boxH/(2.0*dbu)), int(boxW/(2.0*dbu)), int(boxH/(2.0*dbu))))
-            meander -= pya.Region(pya.Box(int((-boxW/2.0 + self.width1)/dbu), int((-boxH/2.0 + self.width1)/dbu), int((boxW/2.0 - self.width1)/dbu), int((boxH/2.0 - self.width1)/dbu)))
-            temp = meander.dup().transform(pya.Trans(int((-self.width_mass/2.0 - boxW/2.0 + self.width1)/dbu), 0))
+            meander = pya.Region(pya.Box(snap(-boxW/(2.0*dbu)), snap(-boxH/(2.0*dbu)), snap(boxW/(2.0*dbu)), snap(boxH/(2.0*dbu))))
+            meander -= pya.Region(pya.Box(snap((-boxW/2.0 + self.width1)/dbu), snap((-boxH/2.0 + self.width1)/dbu), snap((boxW/2.0 - self.width1)/dbu), snap((boxH/2.0 - self.width1)/dbu)))
+            temp = meander.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - boxW/2.0 + self.width1)/dbu), 0))
             ga.insert(temp)
             mirror = temp.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
             ga.insert(mirror)
-            bp = pya.Region(pya.Box(int(-self.base_width/(2.0*dbu)), int(-self.base_height/(2.0*dbu)), int(self.base_width/(2.0*dbu)), int(self.base_height/(2.0*dbu))))
-            bp_left = bp.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length2 - self.base_width/2.0)/dbu), 0))
+            bp = pya.Region(pya.Box(snap(-self.base_width/(2.0*dbu)), snap(-self.base_height/(2.0*dbu)), snap(self.base_width/(2.0*dbu)), snap(self.base_height/(2.0*dbu))))
+            bp_left = bp.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length2 - self.base_width/2.0)/dbu), 0))
             ga.insert(bp_left)
             bp_right = bp_left.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
             ga.insert(bp_right)
             if self.anchor_distance < self.base_width/2.0 and self.anchor_distance < self.base_height/2.0:
-                anc_t = pya.Region(pya.Box(int((-self.base_width/2.0 + self.anchor_distance)/dbu), int((-self.base_height/2.0 + self.anchor_distance)/dbu), int((self.base_width/2.0 - self.anchor_distance)/dbu), int((self.base_height/2.0 - self.anchor_distance)/dbu)))
-                a_left = anc_t.dup().transform(pya.Trans(int((-self.width_mass/2.0 - self.length2 - self.base_width/2.0)/dbu), 0))
+                anc_t = pya.Region(pya.Box(snap((-self.base_width/2.0 + self.anchor_distance)/dbu), snap((-self.base_height/2.0 + self.anchor_distance)/dbu), snap((self.base_width/2.0 - self.anchor_distance)/dbu), snap((self.base_height/2.0 - self.anchor_distance)/dbu)))
+                a_left = anc_t.dup().transform(pya.Trans(snap((-self.width_mass/2.0 - self.length2 - self.base_width/2.0)/dbu), 0))
                 a_right = a_left.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
                 anchors.insert(a_left).insert(a_right)
         elif self.type == "V2C":
-            ga.insert(pya.Box(int(-self.width_mass/(2.0*dbu)), int(-self.length_mass/(2.0*dbu)), int(self.width_mass/(2.0*dbu)), int(self.length_mass/(2.0*dbu))))
+            ga.insert(pya.Box(snap(-self.width_mass/(2.0*dbu)), snap(-self.length_mass/(2.0*dbu)), snap(self.width_mass/(2.0*dbu)), snap(self.length_mass/(2.0*dbu))))
             startX = self.base_width / 2.0
             pts_path = [pya.DPoint(startX, 0.0), pya.DPoint(startX + self.length1, 0.0)]
             delta = self.length2 / (float(self.periods) * 2.0)
@@ -1956,46 +1966,46 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
                 i_val += 2.0 * delta
             pts_path.append(pya.DPoint(startX + self.length1 + self.length2, 0.0))
             pts_path.append(pya.DPoint(startX + self.length1 + self.length2 + self.length3, 0.0))
-            path_pts = [pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts_path]
-            path = pya.Path(path_pts, int(self.width1/dbu))
+            path_pts = [pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_path]
+            path = pya.Path(path_pts, snap(self.width1/dbu))
             meander = pya.Region(path.simple_polygon())
-            bp = pya.Region(pya.Box(int(-self.base_width/(2.0*dbu)), int(-self.base_height/(2.0*dbu)), int(self.base_width/(2.0*dbu)), int(self.base_height/(2.0*dbu))))
+            bp = pya.Region(pya.Box(snap(-self.base_width/(2.0*dbu)), snap(-self.base_height/(2.0*dbu)), snap(self.base_width/(2.0*dbu)), snap(self.base_height/(2.0*dbu))))
             meander.insert(bp)
             dx_m = -self.base_width / 2.0 - self.length1 - self.length2 - self.length3 - self.width_mass / 2.0
-            meander.transform(pya.Trans(int(dx_m/dbu), 0))
+            meander.transform(pya.Trans(snap(dx_m/dbu), 0))
             mirror = meander.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
             ga.insert(meander).insert(mirror)
             if self.anchor_distance < self.base_width/2.0 and self.anchor_distance < self.base_height/2.0:
-                anc_t = pya.Region(pya.Box(int((-self.base_width/2.0 + self.anchor_distance)/dbu), int((-self.base_height/2.0 + self.anchor_distance)/dbu), int((self.base_width/2.0 - self.anchor_distance)/dbu), int((self.base_height/2.0 - self.anchor_distance)/dbu)))
-                a_left = anc_t.dup().transform(pya.Trans(int(dx_m/dbu), 0))
+                anc_t = pya.Region(pya.Box(snap((-self.base_width/2.0 + self.anchor_distance)/dbu), snap((-self.base_height/2.0 + self.anchor_distance)/dbu), snap((self.base_width/2.0 - self.anchor_distance)/dbu), snap((self.base_height/2.0 - self.anchor_distance)/dbu)))
+                a_left = anc_t.dup().transform(pya.Trans(snap(dx_m/dbu), 0))
                 a_right = a_left.dup().transform(pya.Trans(pya.Trans.M90, 0, 0))
                 anchors.insert(a_left).insert(a_right)
         elif self.type == "V2D":
-            ga.insert(pya.Box(int(-self.width1/(2.0*dbu)), int((-self.length1/2.0 - self.width4)/dbu), int(self.width1/(2.0*dbu)), int((self.length1/2.0 + self.width4)/dbu)))
+            ga.insert(pya.Box(snap(-self.width1/(2.0*dbu)), snap((-self.length1/2.0 - self.width4)/dbu), snap(self.width1/(2.0*dbu)), snap((self.length1/2.0 + self.width4)/dbu)))
             w_ext = self.width1 / 2.0 + self.length4 + self.width2 + self.length5
-            ga.insert(pya.Box(int(-w_ext/dbu), int((-self.length1/2.0 - self.width4)/dbu), int(w_ext/dbu), int((-self.length1/2.0)/dbu)))
-            ga.insert(pya.Box(int(-w_ext/dbu), int((self.length1/2.0)/dbu), int(w_ext/dbu), int((self.length1/2.0 + self.width4)/dbu)))
+            ga.insert(pya.Box(snap(-w_ext/dbu), snap((-self.length1/2.0 - self.width4)/dbu), snap(w_ext/dbu), snap((-self.length1/2.0)/dbu)))
+            ga.insert(pya.Box(snap(-w_ext/dbu), snap((self.length1/2.0)/dbu), snap(w_ext/dbu), snap((self.length1/2.0 + self.width4)/dbu)))
             startX = -self.width1 / 2.0 - self.length4 - self.width2
-            ga.insert(pya.Box(int(startX/dbu), int((self.length1/2.0 - self.length2 - self.width3)/dbu), int((startX + self.width2)/dbu), int((self.length1/2.0)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((-self.length1/2.0)/dbu), int((startX + self.width2)/dbu), int((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((self.length1/2.0 - self.length2 - self.width3)/dbu), snap((startX + self.width2)/dbu), snap((self.length1/2.0)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-self.length1/2.0)/dbu), snap((startX + self.width2)/dbu), snap((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
             startX = self.width1 / 2.0 + self.length4
-            ga.insert(pya.Box(int(startX/dbu), int((self.length1/2.0 - self.length2 - self.width3)/dbu), int((startX + self.width2)/dbu), int((self.length1/2.0)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((-self.length1/2.0)/dbu), int((startX + self.width2)/dbu), int((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((self.length1/2.0 - self.length2 - self.width3)/dbu), snap((startX + self.width2)/dbu), snap((self.length1/2.0)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-self.length1/2.0)/dbu), snap((startX + self.width2)/dbu), snap((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
             startX = -self.width1 / 2.0 - self.length4 - self.width2 - self.length3
-            ga.insert(pya.Box(int(startX/dbu), int((-self.length1/2.0 + self.length2)/dbu), int((startX + self.length3)/dbu), int((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((self.length1/2.0 - self.length2 - self.width3)/dbu), int((startX + self.length3)/dbu), int((self.length1/2.0 - self.length2)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-self.length1/2.0 + self.length2)/dbu), snap((startX + self.length3)/dbu), snap((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((self.length1/2.0 - self.length2 - self.width3)/dbu), snap((startX + self.length3)/dbu), snap((self.length1/2.0 - self.length2)/dbu)))
             startX = self.width1 / 2.0 + self.length4 + self.width2
-            ga.insert(pya.Box(int(startX/dbu), int((-self.length1/2.0 + self.length2)/dbu), int((startX + self.length3)/dbu), int((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
-            ga.insert(pya.Box(int(startX/dbu), int((self.length1/2.0 - self.length2 - self.width3)/dbu), int((startX + self.length3)/dbu), int((self.length1/2.0 - self.length2)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((-self.length1/2.0 + self.length2)/dbu), snap((startX + self.length3)/dbu), snap((-self.length1/2.0 + self.length2 + self.width3)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap((self.length1/2.0 - self.length2 - self.width3)/dbu), snap((startX + self.length3)/dbu), snap((self.length1/2.0 - self.length2)/dbu)))
             startX = -self.width1 / 2.0 - self.length4 - self.width2 - self.length3 - self.base_width
             startY = -self.length1 / 2.0 + self.length2 - self.length6
             middleElectrodeHeight = self.length1 - 2.0 * self.length2
             h_base = 2.0 * self.length6 + middleElectrodeHeight
-            ga.insert(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + self.base_width)/dbu), int((startY + h_base)/dbu)))
-            anchors.insert(pya.Box(int((startX + self.anchor_distance)/dbu), int((startY + self.anchor_distance)/dbu), int((startX + self.base_width - self.anchor_distance)/dbu), int((startY + h_base - self.anchor_distance)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + self.base_width)/dbu), snap((startY + h_base)/dbu)))
+            anchors.insert(pya.Box(snap((startX + self.anchor_distance)/dbu), snap((startY + self.anchor_distance)/dbu), snap((startX + self.base_width - self.anchor_distance)/dbu), snap((startY + h_base - self.anchor_distance)/dbu)))
             startX = self.width1 / 2.0 + self.length4 + self.width2 + self.length3
-            ga.insert(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + self.base_width)/dbu), int((startY + h_base)/dbu)))
-            anchors.insert(pya.Box(int((startX + self.anchor_distance)/dbu), int((startY + self.anchor_distance)/dbu), int((startX + self.base_width - self.anchor_distance)/dbu), int((startY + h_base - self.anchor_distance)/dbu)))
+            ga.insert(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + self.base_width)/dbu), snap((startY + h_base)/dbu)))
+            anchors.insert(pya.Box(snap((startX + self.anchor_distance)/dbu), snap((startY + self.anchor_distance)/dbu), snap((startX + self.base_width - self.anchor_distance)/dbu), snap((startY + h_base - self.anchor_distance)/dbu)))
             
         ga.merge()
         anchors.merge()
@@ -2004,73 +2014,8 @@ class AnchoredFlexuresPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(anchor_idx).insert(anchors)
 
 
-# 26. cantileverCEPaddle Cantilevers (Section 2.10.5)
-class CantileverCEPaddlePCell(pya.PCellDeclarationHelper):
-    def __init__(self):
-        super(CantileverCEPaddlePCell, self).__init__()
-        self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
-        self.param("anchor_layer", self.TypeLayer, "Anchor Layer", default = pya.LayerInfo(2, 0))
-        self.param("width", self.TypeDouble, "Beam Width (um)", default = 5.0)
-        self.param("length", self.TypeDouble, "Beam Length (um)", default = 100.0)
-        self.param("rX1", self.TypeDouble, "Anchor Fillet rX1 (um)", default = 5.0)
-        self.param("rY1", self.TypeDouble, "Anchor Fillet rY1 (um)", default = 5.0)
-        self.param("rX2", self.TypeDouble, "Paddle Fillet rX2 (um)", default = 5.0)
-        self.param("rY2", self.TypeDouble, "Paddle Fillet rY2 (um)", default = 5.0)
-        self.param("num_sides", self.TypeInt, "Fillet Resolution", default = 32)
-        self.param("paddle_w", self.TypeDouble, "Paddle Extra Width (um)", default = 10.0)
-        self.param("paddle_l", self.TypeDouble, "Paddle Length (um)", default = 30.0)
-        self.param("base_height", self.TypeDouble, "Anchor Base Height (um)", default = 20.0)
-        self.param("base_extent", self.TypeDouble, "Anchor Base Extent (um)", default = 15.0)
-        self.param("anchor_distance", self.TypeDouble, "Anchor Offset (um)", default = 2.0)
-
-    def display_text_impl(self):
-        return f"CantileverCEPaddle(W={self.width:.1f}, L={self.length:.1f})"
-
-    def coerce_parameters_impl(self):
-        if self.width <= 0: self.width = 0.5
-        if self.length <= 0: self.length = 1.0
-
-    def produce_impl(self):
-        dbu = self.layout.dbu
-        layer_idx = self.layout.layer(self.layer)
-        anchor_idx = self.layout.layer(self.anchor_layer)
-        
-        ga = pya.Region()
-        w_tot = 2.0 * self.base_extent + self.width + 2.0 * self.rX1
-        h_tot = self.base_height + self.rY1
-        ga.insert(pya.Box(0, 0, int(w_tot/dbu), int(h_tot/dbu)))
-        
-        ellipse1 = ex.draw_ellipse(dbu, self.base_extent, self.base_height + self.rY1, self.rX1, self.rY1, self.num_sides * 4)
-        ga -= pya.Region(ellipse1)
-        ga -= pya.Box(0, int(self.base_height/dbu), int(self.base_extent/dbu), int((self.base_height + self.rY1)/dbu))
-        
-        ellipse2 = ex.draw_ellipse(dbu, self.base_extent + self.width + 2.0 * self.rX1, self.base_height + self.rY1, self.rX1, self.rY1, self.num_sides * 4)
-        ga -= pya.Region(ellipse2)
-        x_start = self.base_extent + self.width + 2.0 * self.rX1
-        ga -= pya.Box(int(x_start/dbu), int(self.base_height/dbu), int(w_tot/dbu), int((self.base_height + self.rY1)/dbu))
-        
-        ga.insert(pya.Box(int((self.base_extent + self.rX1)/dbu), int((self.base_height + self.rY1)/dbu), int((self.base_extent + self.rX1 + self.width)/dbu), int((self.base_height + self.rY1 + self.length)/dbu)))
-        
-        ga.insert(pya.Box(int((self.base_extent + self.rX1 - self.rX2)/dbu), int((self.base_height + self.rY1 + self.length)/dbu), int((self.base_extent + self.rX1 + self.width + self.rX2)/dbu), int((self.base_height + self.rY1 + self.length + self.rY2)/dbu)))
-        
-        ellipse3 = ex.draw_ellipse(dbu, self.base_extent + self.rX1 - self.rX2, self.base_height + self.rY1 + self.length, self.rX2, self.rY2, self.num_sides * 4)
-        ga -= pya.Region(ellipse3)
-        
-        ellipse4 = ex.draw_ellipse(dbu, self.base_extent + self.rX1 + self.width + self.rX2, self.base_height + self.rY1 + self.length, self.rX2, self.rY2, self.num_sides * 4)
-        ga -= pya.Region(ellipse4)
-        
-        ga.insert(pya.Box(int((self.base_extent + self.rX1 - self.rX2 - self.paddle_w)/dbu), int((self.base_height + self.rY1 + self.length + self.rY2)/dbu), int((self.base_extent + self.rX1 + self.width + self.rX2 + self.paddle_w)/dbu), int((self.base_height + self.rY1 + self.length + self.rY2 + self.paddle_l)/dbu)))
-        
-        ga.merge()
-        self.cell.shapes(layer_idx).insert(ga)
-        
-        if self.anchor_distance < self.base_extent + (self.width + 2.0 * self.rX1) / 2.0:
-            anchor = pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((w_tot - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu))
-            self.cell.shapes(anchor_idx).insert(anchor)
-
-
 # 27. dcBeamR (Section 2.10.5)
-class dcBeamRPCell(pya.PCellDeclarationHelper):
+class dcBeamRPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamRPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2095,22 +2040,22 @@ class dcBeamRPCell(pya.PCellDeclarationHelper):
         
         ga = pya.Region()
         w_tot = 2.0 * self.base_extent + self.width
-        ga.insert(pya.Box(0, 0, int(w_tot/dbu), int(self.base_height/dbu)))
-        ga.insert(pya.Box(int(self.base_extent/dbu), int(self.base_height/dbu), int((self.base_extent + self.width)/dbu), int((self.base_height + self.length)/dbu)))
-        ga.insert(pya.Box(0, int((self.base_height + self.length)/dbu), int(w_tot/dbu), int((2.0 * self.base_height + self.length)/dbu)))
+        ga.insert(pya.Box(0, 0, snap(w_tot/dbu), snap(self.base_height/dbu)))
+        ga.insert(pya.Box(snap(self.base_extent/dbu), snap(self.base_height/dbu), snap((self.base_extent + self.width)/dbu), snap((self.base_height + self.length)/dbu)))
+        ga.insert(pya.Box(0, snap((self.base_height + self.length)/dbu), snap(w_tot/dbu), snap((2.0 * self.base_height + self.length)/dbu)))
         
         ga.merge()
         self.cell.shapes(layer_idx).insert(ga)
         
         if self.anchor_distance < self.base_extent + self.width / 2.0:
-            bot_anchor = pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((w_tot - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu))
+            bot_anchor = pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((w_tot - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu))
             self.cell.shapes(anchor_idx).insert(bot_anchor)
-            top_anchor = bot_anchor.moved(0, int((self.base_height + self.length)/dbu))
+            top_anchor = bot_anchor.moved(0, snap((self.base_height + self.length)/dbu))
             self.cell.shapes(anchor_idx).insert(top_anchor)
 
 
 # 28. dcBeamT (Section 2.10.5)
-class dcBeamTorsionalPCell(pya.PCellDeclarationHelper):
+class dcBeamTorsionalPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamTorsionalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2137,26 +2082,26 @@ class dcBeamTorsionalPCell(pya.PCellDeclarationHelper):
         
         ga = pya.Region()
         w_tot = 2.0 * self.base_extent + self.width1
-        ga.insert(pya.Box(0, 0, int(w_tot/dbu), int(self.base_height/dbu)))
-        ga.insert(pya.Box(int(self.base_extent/dbu), int(self.base_height/dbu), int((self.base_extent + self.width1)/dbu), int((self.base_height + self.length1)/dbu)))
-        ga.insert(pya.Box(0, int((self.base_height + self.length1)/dbu), int(w_tot/dbu), int((2.0 * self.base_height + self.length1)/dbu)))
+        ga.insert(pya.Box(0, 0, snap(w_tot/dbu), snap(self.base_height/dbu)))
+        ga.insert(pya.Box(snap(self.base_extent/dbu), snap(self.base_height/dbu), snap((self.base_extent + self.width1)/dbu), snap((self.base_height + self.length1)/dbu)))
+        ga.insert(pya.Box(0, snap((self.base_height + self.length1)/dbu), snap(w_tot/dbu), snap((2.0 * self.base_height + self.length1)/dbu)))
         
         cx = self.base_extent + self.width1 / 2.0
         cy = self.base_height + self.length1 / 2.0
-        ga.insert(pya.Box(int((cx - self.width2/2.0)/dbu), int((cy - self.length2/2.0)/dbu), int((cx + self.width2/2.0)/dbu), int((cy + self.length2/2.0)/dbu)))
+        ga.insert(pya.Box(snap((cx - self.width2/2.0)/dbu), snap((cy - self.length2/2.0)/dbu), snap((cx + self.width2/2.0)/dbu), snap((cy + self.length2/2.0)/dbu)))
         
         ga.merge()
         self.cell.shapes(layer_idx).insert(ga)
         
         if self.anchor_distance < self.base_extent + self.width1 / 2.0:
-            bot_anchor = pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((w_tot - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu))
+            bot_anchor = pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((w_tot - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu))
             self.cell.shapes(anchor_idx).insert(bot_anchor)
-            top_anchor = bot_anchor.moved(0, int((self.base_height + self.length1)/dbu))
+            top_anchor = bot_anchor.moved(0, snap((self.base_height + self.length1)/dbu))
             self.cell.shapes(anchor_idx).insert(top_anchor)
 
 
 # 29. Doubly clamped array of N interacting beams (Section 2.10.5)
-class dcBeamCoupledBeamsPCell(pya.PCellDeclarationHelper):
+class dcBeamCoupledBeamsPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamCoupledBeamsPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2184,21 +2129,21 @@ class dcBeamCoupledBeamsPCell(pya.PCellDeclarationHelper):
         electrodesALL = pya.Region()
         anchorsALL = pya.Region()
         
-        electrodesALL.insert(pya.Box(0, 0, int(self.base_width/dbu), int(self.base_height/dbu)))
-        anchorsALL.insert(pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((self.base_width - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu)))
+        electrodesALL.insert(pya.Box(0, 0, snap(self.base_width/dbu), snap(self.base_height/dbu)))
+        anchorsALL.insert(pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((self.base_width - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu)))
         
         lengthX = self.length_start + self.base_width
         deltaL = (self.length_end - self.length_start) / float(self.num_elements - 1)
         
         for i in range(1, self.num_elements + 1):
-            electrodesALL.insert(pya.Box(int(lengthX/dbu), 0, int((lengthX + self.base_width)/dbu), int(self.base_height/dbu)))
-            anchorsALL.insert(pya.Box(int((lengthX + self.anchor_distance)/dbu), int(self.anchor_distance/dbu), int((lengthX + self.base_width - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu)))
+            electrodesALL.insert(pya.Box(snap(lengthX/dbu), 0, snap((lengthX + self.base_width)/dbu), snap(self.base_height/dbu)))
+            anchorsALL.insert(pya.Box(snap((lengthX + self.anchor_distance)/dbu), snap(self.anchor_distance/dbu), snap((lengthX + self.base_width - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu)))
             
             if i == self.num_elements:
                 continue
             lengthX = lengthX + self.length_start + i * deltaL + self.base_width
             
-        electrodesALL.insert(pya.Box(int(self.base_width/dbu), int((self.base_height/2.0 - self.width/2.0)/dbu), int(lengthX/dbu), int((self.base_height/2.0 + self.width/2.0)/dbu)))
+        electrodesALL.insert(pya.Box(snap(self.base_width/dbu), snap((self.base_height/2.0 - self.width/2.0)/dbu), snap(lengthX/dbu), snap((self.base_height/2.0 + self.width/2.0)/dbu)))
         
         electrodesALL.merge()
         anchorsALL.merge()
@@ -2208,7 +2153,7 @@ class dcBeamCoupledBeamsPCell(pya.PCellDeclarationHelper):
 
 
 # 30. dcBeamC (Section 2.10.5)
-class dcBeamCPCell(pya.PCellDeclarationHelper):
+class dcBeamCPCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamCPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2239,19 +2184,19 @@ class dcBeamCPCell(pya.PCellDeclarationHelper):
         
         ga = pya.Region()
         w_tot_bot = 2.0 * self.base_extent + self.width + 2.0 * self.rX1
-        ga.insert(pya.Box(0, 0, int(w_tot_bot/dbu), int((self.base_height + self.rY1)/dbu)))
-        ga.insert(pya.Box(int(self.base_extent/dbu), int(self.base_height/dbu), int((self.base_extent + self.width + 2.0 * self.rX1)/dbu), int((self.base_height + self.rY1)/dbu)))
+        ga.insert(pya.Box(0, 0, snap(w_tot_bot/dbu), snap((self.base_height + self.rY1)/dbu)))
+        ga.insert(pya.Box(snap(self.base_extent/dbu), snap(self.base_height/dbu), snap((self.base_extent + self.width + 2.0 * self.rX1)/dbu), snap((self.base_height + self.rY1)/dbu)))
         
         ellipse1 = ex.draw_ellipse(dbu, self.base_extent, self.base_height + self.rY1, self.rX1, self.rY1, numSides)
         ga -= pya.Region(ellipse1)
-        ga -= pya.Box(0, int(self.base_height/dbu), int(self.base_extent/dbu), int((self.base_height + self.rY1)/dbu))
+        ga -= pya.Box(0, snap(self.base_height/dbu), snap(self.base_extent/dbu), snap((self.base_height + self.rY1)/dbu))
         
         ellipse2 = ex.draw_ellipse(dbu, self.base_extent + self.width + 2.0 * self.rX1, self.base_height + self.rY1, self.rX1, self.rY1, numSides)
         ga -= pya.Region(ellipse2)
-        ga -= pya.Box(int((self.base_extent + self.width + 2.0 * self.rX1)/dbu), int(self.base_height/dbu), int(w_tot_bot/dbu), int((self.base_height + self.rY1)/dbu))
+        ga -= pya.Box(snap((self.base_extent + self.width + 2.0 * self.rX1)/dbu), snap(self.base_height/dbu), snap(w_tot_bot/dbu), snap((self.base_height + self.rY1)/dbu))
         
-        ga.insert(pya.Box(int((self.base_extent + self.rX1)/dbu), int((self.base_height + self.rY1)/dbu), int((self.base_extent + self.rX1 + self.width)/dbu), int((self.base_height + self.rY1 + self.length)/dbu)))
-        ga.insert(pya.Box(int((self.base_extent + self.rX1 - self.rX2)/dbu), int((self.base_height + self.rY1 + self.length)/dbu), int((self.base_extent + self.rX1 + self.width + self.rX2)/dbu), int((self.base_height + self.rY1 + self.length + self.rY2)/dbu)))
+        ga.insert(pya.Box(snap((self.base_extent + self.rX1)/dbu), snap((self.base_height + self.rY1)/dbu), snap((self.base_extent + self.rX1 + self.width)/dbu), snap((self.base_height + self.rY1 + self.length)/dbu)))
+        ga.insert(pya.Box(snap((self.base_extent + self.rX1 - self.rX2)/dbu), snap((self.base_height + self.rY1 + self.length)/dbu), snap((self.base_extent + self.rX1 + self.width + self.rX2)/dbu), snap((self.base_height + self.rY1 + self.length + self.rY2)/dbu)))
         
         ellipse3 = ex.draw_ellipse(dbu, self.base_extent + self.rX1 - self.rX2, self.base_height + self.rY1 + self.length, self.rX2, self.rY2, numSides)
         ga -= pya.Region(ellipse3)
@@ -2261,23 +2206,23 @@ class dcBeamCPCell(pya.PCellDeclarationHelper):
         
         w_tot_top = 2.0 * self.base_extent + self.width + 2.0 * self.rX2
         x_min_top = self.base_extent + self.rX1 - self.rX2 - self.base_extent
-        ga.insert(pya.Box(int(x_min_top/dbu), int((self.base_height + self.rY1 + self.length + self.rY2)/dbu), int((x_min_top + w_tot_top)/dbu), int((self.base_height + self.rY1 + self.length + self.rY2 + self.base_height)/dbu)))
+        ga.insert(pya.Box(snap(x_min_top/dbu), snap((self.base_height + self.rY1 + self.length + self.rY2)/dbu), snap((x_min_top + w_tot_top)/dbu), snap((self.base_height + self.rY1 + self.length + self.rY2 + self.base_height)/dbu)))
         
         ga.merge()
         self.cell.shapes(layer_idx).insert(ga)
         
         if self.anchor_distance < self.base_extent + (self.width + 2.0 * self.rX1) / 2.0:
-            bot_anchor = pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((w_tot_bot - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu))
+            bot_anchor = pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((w_tot_bot - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu))
             self.cell.shapes(anchor_idx).insert(bot_anchor)
             
         if self.anchor_distance < self.base_extent + (self.width + 2.0 * self.rX2) / 2.0:
-            top_anchor = pya.Box(int(self.anchor_distance/dbu), int(self.anchor_distance/dbu), int((w_tot_top - self.anchor_distance)/dbu), int((self.base_height - self.anchor_distance)/dbu))
-            top_anchor = top_anchor.moved(int((self.rX1 - self.rX2)/dbu), int((self.base_height + self.rY1 + self.length + self.rY2)/dbu))
+            top_anchor = pya.Box(snap(self.anchor_distance/dbu), snap(self.anchor_distance/dbu), snap((w_tot_top - self.anchor_distance)/dbu), snap((self.base_height - self.anchor_distance)/dbu))
+            top_anchor = top_anchor.moved(snap((self.rX1 - self.rX2)/dbu), snap((self.base_height + self.rY1 + self.length + self.rY2)/dbu))
             self.cell.shapes(anchor_idx).insert(top_anchor)
 
 
 # 31. Guckel Rings (Section 2.10.8.1)
-class GuckelRingPCell(pya.PCellDeclarationHelper):
+class GuckelRingPCell(ex.MergedPCell):
     def __init__(self):
         super(GuckelRingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2318,31 +2263,31 @@ class GuckelRingPCell(pya.PCellDeclarationHelper):
         radius = radius_start
         while radius <= radius_end + 1e-9:
             ga = pya.Region(ex.draw_torus_arc(dbu, 0.0, 0.0, radius, self.ring_width, 0.0, 360.0, self.num_sides))
-            ga.insert(pya.Box(int(-self.beam_width/(2.0*dbu)), int(-radius/dbu), int(self.beam_width/(2.0*dbu)), int(radius/dbu)))
+            ga.insert(pya.Box(snap(-self.beam_width/(2.0*dbu)), snap(-radius/dbu), snap(self.beam_width/(2.0*dbu)), snap(radius/dbu)))
             
-            temp = pya.Region(pya.Box(int(-self.base/(2.0*dbu)), int(-self.base/(2.0*dbu)), int(self.base/(2.0*dbu)), int(self.base/(2.0*dbu))))
-            temp.insert(pya.Box(int(self.base/(2.0*dbu)), int(-self.connector_width/(2.0*dbu)), int((self.base/2.0 + self.connector_length + self.ring_width/2.0)/dbu), int(self.connector_width/(2.0*dbu))))
+            temp = pya.Region(pya.Box(snap(-self.base/(2.0*dbu)), snap(-self.base/(2.0*dbu)), snap(self.base/(2.0*dbu)), snap(self.base/(2.0*dbu))))
+            temp.insert(pya.Box(snap(self.base/(2.0*dbu)), snap(-self.connector_width/(2.0*dbu)), snap((self.base/2.0 + self.connector_length + self.ring_width/2.0)/dbu), snap(self.connector_width/(2.0*dbu))))
             
             bondPadOffset = -radius - self.base / 2.0 - self.connector_length - self.ring_width / 2.0
-            temp.transform(pya.Trans(int(bondPadOffset/dbu), 0))
+            temp.transform(pya.Trans(snap(bondPadOffset/dbu), 0))
             ga.insert(temp)
             
             mirror = temp.dup()
             mirror.transform(pya.Trans(pya.Trans.R180, 0, 0))
             ga.insert(mirror)
             
-            ga.transform(pya.Trans(int(offsetX/dbu), 0))
+            ga.transform(pya.Trans(snap(offsetX/dbu), 0))
             ga.merge()
             self.cell.shapes(layer_idx).insert(ga)
             
-            bondpads = pya.Region(pya.Box(int((-self.base/2.0 + self.anchor_distance)/dbu), int((-self.base/2.0 + self.anchor_distance)/dbu), int((self.base/2.0 - self.anchor_distance)/dbu), int((self.base/2.0 - self.anchor_distance)/dbu)))
-            bondpads.transform(pya.Trans(int(bondPadOffset/dbu), 0))
+            bondpads = pya.Region(pya.Box(snap((-self.base/2.0 + self.anchor_distance)/dbu), snap((-self.base/2.0 + self.anchor_distance)/dbu), snap((self.base/2.0 - self.anchor_distance)/dbu), snap((self.base/2.0 - self.anchor_distance)/dbu)))
+            bondpads.transform(pya.Trans(snap(bondPadOffset/dbu), 0))
             
             mirror_anc = bondpads.dup()
             mirror_anc.transform(pya.Trans(pya.Trans.R180, 0, 0))
             bondpads.insert(mirror_anc)
             
-            bondpads.transform(pya.Trans(int(offsetX/dbu), 0))
+            bondpads.transform(pya.Trans(snap(offsetX/dbu), 0))
             bondpads.merge()
             self.cell.shapes(anchor_idx).insert(bondpads)
             
@@ -2353,7 +2298,7 @@ class GuckelRingPCell(pya.PCellDeclarationHelper):
 
 
 # 32. Diamond Ring (Section 2.10.8.2)
-class DiamondRingPCell(pya.PCellDeclarationHelper):
+class DiamondRingPCell(ex.MergedPCell):
     def __init__(self):
         super(DiamondRingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2385,41 +2330,41 @@ class DiamondRingPCell(pya.PCellDeclarationHelper):
         width1Prime = math.sqrt(2.0) * self.width1 / 2.0
         middleBar = self.length3 + 2.0 * width1Prime + 2.0 * self.length1
         
-        diamond = pya.Region(pya.Box(int(-outerBoxX/(2.0*dbu)), int(-outerBoxX/(2.0*dbu)), int(outerBoxX/(2.0*dbu)), int(outerBoxX/(2.0*dbu))))
-        diamond -= pya.Region(pya.Box(int(-innerBoxX/(2.0*dbu)), int(-innerBoxX/(2.0*dbu)), int(innerBoxX/(2.0*dbu)), int(innerBoxX/(2.0*dbu))))
+        diamond = pya.Region(pya.Box(snap(-outerBoxX/(2.0*dbu)), snap(-outerBoxX/(2.0*dbu)), snap(outerBoxX/(2.0*dbu)), snap(outerBoxX/(2.0*dbu))))
+        diamond -= pya.Region(pya.Box(snap(-innerBoxX/(2.0*dbu)), snap(-innerBoxX/(2.0*dbu)), snap(innerBoxX/(2.0*dbu)), snap(innerBoxX/(2.0*dbu))))
         
         # 45 deg complex rotation
         diamond.transform(pya.ICplxTrans(1.0, 45.0, False, 0, 0))
         
-        diamond.insert(pya.Box(int(-middleBar/(2.0*dbu)), int(-self.width3/(2.0*dbu)), int(middleBar/(2.0*dbu)), int(self.width3/(2.0*dbu))))
-        diamond.insert(pya.Box(int(-self.width2/(2.0*dbu)), int((self.length3/2.0)/dbu), int(self.width2/(2.0*dbu)), int((self.length3/2.0 + self.length2)/dbu)))
-        diamond.insert(pya.Box(int(-self.width2/(2.0*dbu)), int((-self.length3/2.0 - self.length2)/dbu), int(self.width2/(2.0*dbu)), int((-self.length3/2.0)/dbu)))
+        diamond.insert(pya.Box(snap(-middleBar/(2.0*dbu)), snap(-self.width3/(2.0*dbu)), snap(middleBar/(2.0*dbu)), snap(self.width3/(2.0*dbu))))
+        diamond.insert(pya.Box(snap(-self.width2/(2.0*dbu)), snap((self.length3/2.0)/dbu), snap(self.width2/(2.0*dbu)), snap((self.length3/2.0 + self.length2)/dbu)))
+        diamond.insert(pya.Box(snap(-self.width2/(2.0*dbu)), snap((-self.length3/2.0 - self.length2)/dbu), snap(self.width2/(2.0*dbu)), snap((-self.length3/2.0)/dbu)))
         
         dy_tb = self.length2 + self.length3 / 2.0 + self.base_height / 2.0
-        diamond.insert(pya.Box(int(-self.base_width/(2.0*dbu)), int((dy_tb - self.base_height/2.0)/dbu), int(self.base_width/(2.0*dbu)), int((dy_tb + self.base_height/2.0)/dbu)))
-        diamond.insert(pya.Box(int(-self.base_width/(2.0*dbu)), int((-dy_tb - self.base_height/2.0)/dbu), int(self.base_width/(2.0*dbu)), int((-dy_tb + self.base_height/2.0)/dbu)))
+        diamond.insert(pya.Box(snap(-self.base_width/(2.0*dbu)), snap((dy_tb - self.base_height/2.0)/dbu), snap(self.base_width/(2.0*dbu)), snap((dy_tb + self.base_height/2.0)/dbu)))
+        diamond.insert(pya.Box(snap(-self.base_width/(2.0*dbu)), snap((-dy_tb - self.base_height/2.0)/dbu), snap(self.base_width/(2.0*dbu)), snap((-dy_tb + self.base_height/2.0)/dbu)))
         
         dx_lr = middleBar / 2.0 + self.base_width / 2.0
-        diamond.insert(pya.Box(int((-dx_lr - self.base_width/2.0)/dbu), int(-self.base_height/(2.0*dbu)), int((-dx_lr + self.base_width/2.0)/dbu), int(self.base_height/(2.0*dbu))))
-        diamond.insert(pya.Box(int((dx_lr - self.base_width/2.0)/dbu), int(-self.base_height/(2.0*dbu)), int((dx_lr + self.base_width/2.0)/dbu), int(self.base_height/(2.0*dbu))))
+        diamond.insert(pya.Box(snap((-dx_lr - self.base_width/2.0)/dbu), snap(-self.base_height/(2.0*dbu)), snap((-dx_lr + self.base_width/2.0)/dbu), snap(self.base_height/(2.0*dbu))))
+        diamond.insert(pya.Box(snap((dx_lr - self.base_width/2.0)/dbu), snap(-self.base_height/(2.0*dbu)), snap((dx_lr + self.base_width/2.0)/dbu), snap(self.base_height/(2.0*dbu))))
         
         diamond.merge()
         self.cell.shapes(layer_idx).insert(diamond)
         
         anchors = pya.Region()
-        anc_template = pya.Box(int((-self.base_width/2.0 + self.anchor_distance)/dbu), int((-self.base_height/2.0 + self.anchor_distance)/dbu), int((self.base_width/2.0 - self.anchor_distance)/dbu), int((self.base_height/2.0 - self.anchor_distance)/dbu))
+        anc_template = pya.Box(snap((-self.base_width/2.0 + self.anchor_distance)/dbu), snap((-self.base_height/2.0 + self.anchor_distance)/dbu), snap((self.base_width/2.0 - self.anchor_distance)/dbu), snap((self.base_height/2.0 - self.anchor_distance)/dbu))
         
-        anchors.insert(anc_template.moved(0, int(dy_tb/dbu)))
-        anchors.insert(anc_template.moved(0, int(-dy_tb/dbu)))
-        anchors.insert(anc_template.moved(int(-dx_lr/dbu), 0))
-        anchors.insert(anc_template.moved(int(dx_lr/dbu), 0))
+        anchors.insert(anc_template.moved(0, snap(dy_tb/dbu)))
+        anchors.insert(anc_template.moved(0, snap(-dy_tb/dbu)))
+        anchors.insert(anc_template.moved(snap(-dx_lr/dbu), 0))
+        anchors.insert(anc_template.moved(snap(dx_lr/dbu), 0))
         
         anchors.merge()
         self.cell.shapes(anchor_idx).insert(anchors)
 
 
 # 33. Suspended Fluid Cell (Section 2.10.9)
-class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
+class SuspendedFluidCellPCell(ex.MergedPCell):
     def __init__(self):
         super(SuspendedFluidCellPCell, self).__init__()
         self.param("layer_a", self.TypeLayer, "Layer A (Gold Pad)", default = pya.LayerInfo(1, 0))
@@ -2472,10 +2417,10 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         
         # 2. Fluid channel (layer Lc)
         fluidChannel = pya.Region(ex.draw_ellipse(dbu, 0.0, 0.0, self.r2, self.r2, self.num_sides))
-        fluidChannel.insert(pya.Box(int((self.r2 - self.w2)/dbu), 0, int(self.r2/dbu), int(self.L1/dbu)))
+        fluidChannel.insert(pya.Box(snap((self.r2 - self.w2)/dbu), 0, snap(self.r2/dbu), snap(self.L1/dbu)))
         
         funnel = pya.Region(ex.draw_sbend_funnel(dbu, self.L2, self.w2T / 2.0, self.w2, self.num_sides))
-        funnel.transform(pya.ICplxTrans(1.0, 90.0, False, int((self.r2 - self.w2 / 2.0)/dbu), int(self.L1/dbu)))
+        funnel.transform(pya.ICplxTrans(1.0, 90.0, False, snap((self.r2 - self.w2 / 2.0)/dbu), snap(self.L1/dbu)))
         fluidChannel.insert(funnel)
         
         temp_fc = fluidChannel.dup()
@@ -2487,8 +2432,8 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         # 3. Release (layer Ld)
         release = pya.Region(ex.draw_ellipse(dbu, 0.0, 0.0, self.r3, self.r3, self.num_sides))
         releaseGap = pya.Region(ex.draw_ellipse(dbu, 0.0, 0.0, self.r2 + self.i, self.r2 + self.i, self.num_sides))
-        releaseGap.insert(pya.Box(int((self.r2 - self.w2 - self.i)/dbu), 0, int((self.r2 + self.i)/dbu), int(self.L1/dbu)))
-        releaseGap.insert(pya.Box(int((-self.r2 - self.i)/dbu), int(-self.L1/dbu), int((-self.r2 + self.w2 + self.i)/dbu), 0))
+        releaseGap.insert(pya.Box(snap((self.r2 - self.w2 - self.i)/dbu), 0, snap((self.r2 + self.i)/dbu), snap(self.L1/dbu)))
+        releaseGap.insert(pya.Box(snap((-self.r2 - self.i)/dbu), snap(-self.L1/dbu), snap((-self.r2 + self.w2 + self.i)/dbu), 0))
         release -= releaseGap
         self.cell.shapes(lyr_d).insert(release)
         
@@ -2503,7 +2448,7 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         ring2 = pya.Region(ex.draw_torus_arc(dbu, 0.0, 0.0, trenchRin + 2.0 * self.w4 + 1.5 * self.w3, self.w3, 0.0, 360.0, self.num_sides))
         trench -= ring2
         
-        trenchRectSub = pya.Region(pya.Box(int((self.r2 - self.w2 - self.b)/dbu), 0, int((self.r2 + self.b)/dbu), int((trenchRin + trenchWtot)/dbu)))
+        trenchRectSub = pya.Region(pya.Box(snap((self.r2 - self.w2 - self.b)/dbu), 0, snap((self.r2 + self.b)/dbu), snap((trenchRin + trenchWtot)/dbu)))
         trench -= trenchRectSub
         
         temp_trs = trenchRectSub.dup()
@@ -2513,7 +2458,7 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         xR = self.r2 + self.b
         yRbot = math.sqrt(max(0.0, (self.r3 + self.h)**2 - xR**2))
         yRtop = math.sqrt(max(0.0, (self.r3 + self.h + 2.0*self.w3 + 2.0*self.w4)**2 - xR**2))
-        block1 = pya.Region(pya.Box(int(xR/dbu), int(yRbot/dbu), int((xR + self.w4)/dbu), int(yRtop/dbu)))
+        block1 = pya.Region(pya.Box(snap(xR/dbu), snap(yRbot/dbu), snap((xR + self.w4)/dbu), snap(yRtop/dbu)))
         trench.insert(block1)
         temp_b1 = block1.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
         trench.insert(temp_b1)
@@ -2521,7 +2466,7 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         xL = self.r2 - self.w2 - self.b - self.w4
         yLbot = math.sqrt(max(0.0, (self.r3 + self.h + self.w4)**2 - (self.r2 - self.w2 - self.b)**2))
         yLtop = math.sqrt(max(0.0, (self.r3 + self.h + 2.0*self.w3 + 3.0*self.w4)**2 - (self.r2 - self.w2 - self.b)**2))
-        block2 = pya.Region(pya.Box(int(xL/dbu), int(yLbot/dbu), int((xL + self.w4)/dbu), int(yLtop/dbu)))
+        block2 = pya.Region(pya.Box(snap(xL/dbu), snap(yLbot/dbu), snap((xL + self.w4)/dbu), snap(yLtop/dbu)))
         trench.insert(block2)
         temp_b2 = block2.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
         trench.insert(temp_b2)
@@ -2531,7 +2476,7 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         
         # 5. Spiral Delay Line (layer Lb)
         rCrit = self.r2 - self.w2 / 2.0
-        nTurns = int(rCrit / (4.0 * self.w1))
+        nTurns = count(rCrit / (4.0 * self.w1))
         if nTurns < 1:
             nTurns = 1
         extraSpace = rCrit - nTurns * 4.0 * self.w1
@@ -2542,11 +2487,11 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         
         # 6. Connecting waveguide and bondPad (layer Lb)
         temp_wg = pya.Region(ex.draw_torus_arc(dbu, self.r2 - self.w2 / 2.0 + self.r, self.a, self.r, self.w1, 90.0, 180.0, self.num_sides))
-        temp_wg.insert(pya.Box(int((self.r2 - self.w2 / 2.0 - self.w1 / 2.0)/dbu), 0, int((self.r2 - self.w2 / 2.0 + self.w1 / 2.0)/dbu), int(self.a/dbu)))
+        temp_wg.insert(pya.Box(snap((self.r2 - self.w2 / 2.0 - self.w1 / 2.0)/dbu), 0, snap((self.r2 - self.w2 / 2.0 + self.w1 / 2.0)/dbu), snap(self.a/dbu)))
         
         startX = self.r2 - self.w2 / 2.0 + self.r
         startY = self.a + self.r - self.w1 / 2.0
-        temp_wg.insert(pya.Box(int(startX/dbu), int(startY/dbu), int((startX + self.c)/dbu), int((startY + self.w1)/dbu)))
+        temp_wg.insert(pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + self.c)/dbu), snap((startY + self.w1)/dbu)))
         
         pts_bp = [
             pya.DPoint(startX + self.c, startY + self.w1),
@@ -2556,7 +2501,7 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
             pya.DPoint(startX + self.c + self.d, startY + self.w1/2.0 - self.e/2.0),
             pya.DPoint(startX + self.c, startY)
         ]
-        bondPad = pya.Region(pya.Polygon([pya.Point(int(p.x/dbu), int(p.y/dbu)) for p in pts_bp]))
+        bondPad = pya.Region(pya.Polygon([pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_bp]))
         temp_wg.insert(bondPad)
         
         temp_wg_mirr = temp_wg.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
@@ -2565,8 +2510,8 @@ class SuspendedFluidCellPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr_b).insert(temp_wg)
         
         # 7. Smaller bondPad (layer Lf)
-        smallerBondPad = bondPad.sized(int(-self.f/dbu))
-        smallerBondPad.insert(pya.Box(int((startX + self.c + self.d + self.g - self.f)/dbu), int((startY + self.w1/2.0 - self.e/2.0 + self.f)/dbu), int((startX + self.c + self.d + self.g)/dbu), int((startY + self.w1/2.0 + self.e/2.0 - self.f)/dbu)))
+        smallerBondPad = bondPad.sized(snap(-self.f/dbu))
+        smallerBondPad.insert(pya.Box(snap((startX + self.c + self.d + self.g - self.f)/dbu), snap((startY + self.w1/2.0 - self.e/2.0 + self.f)/dbu), snap((startX + self.c + self.d + self.g)/dbu), snap((startY + self.w1/2.0 + self.e/2.0 - self.f)/dbu)))
         
         temp_sbp = smallerBondPad.dup().transform(pya.Trans(pya.Trans.R180, 0, 0))
         smallerBondPad.insert(temp_sbp)
@@ -2593,7 +2538,7 @@ class ResoPatternLSAPCell(ResolutionTestPatternPCell):
 
 
 # 2. Spirals (Archimedean, Fermat, Logarithmic)
-class SpiralArchPCell(pya.PCellDeclarationHelper):
+class SpiralArchPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralArchPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2617,7 +2562,7 @@ class SpiralArchPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralFermatPCell(pya.PCellDeclarationHelper):
+class SpiralFermatPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralFermatPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2641,7 +2586,7 @@ class SpiralFermatPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralLogPCell(pya.PCellDeclarationHelper):
+class SpiralLogPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralLogPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2667,7 +2612,7 @@ class SpiralLogPCell(pya.PCellDeclarationHelper):
 
 
 # 3. Spiral Delay Lines
-class SpiralDelayLineArchPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2692,7 +2637,7 @@ class SpiralDelayLineArchPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineFermatPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineFermatPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineFermatPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2717,7 +2662,7 @@ class SpiralDelayLineFermatPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineArchV2PCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchV2PCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchV2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2744,7 +2689,7 @@ class SpiralDelayLineArchV2PCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineArchInvPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchInvPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchInvPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2771,7 +2716,7 @@ class SpiralDelayLineArchInvPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineFermatInvPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineFermatInvPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineFermatInvPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2798,7 +2743,7 @@ class SpiralDelayLineFermatInvPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(layer_idx).insert(region)
 
 
-class SpiralDelayLineArchV2InvPCell(pya.PCellDeclarationHelper):
+class SpiralDelayLineArchV2InvPCell(ex.MergedPCell):
     def __init__(self):
         super(SpiralDelayLineArchV2InvPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -2828,7 +2773,7 @@ class SpiralDelayLineArchV2InvPCell(pya.PCellDeclarationHelper):
 
 
 # 4. MEMS Actuators & Drives
-class BentBeamActuatorPCell(pya.PCellDeclarationHelper):
+class BentBeamActuatorPCell(ex.MergedPCell):
     def __init__(self):
         super(BentBeamActuatorPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2861,7 +2806,7 @@ class BentBeamActuatorPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(anchor_idx).insert(r_anc)
 
 
-class BentBeamArrayPCell(pya.PCellDeclarationHelper):
+class BentBeamArrayPCell(ex.MergedPCell):
     def __init__(self):
         super(BentBeamArrayPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -2903,7 +2848,7 @@ class BentBeamArrayPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(dimple_idx).insert(r_dimp)
 
 
-class CombDriveV1PCell(pya.PCellDeclarationHelper):
+class CombDriveV1PCell(ex.MergedPCell):
     def __init__(self):
         super(CombDriveV1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer 1", default = pya.LayerInfo(1, 0))
@@ -2941,7 +2886,7 @@ class CombDriveV1PCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr_anc).insert(r_anchor)
 
 
-class LinearDriveV1PCell(pya.PCellDeclarationHelper):
+class LinearDriveV1PCell(ex.MergedPCell):
     def __init__(self):
         super(LinearDriveV1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Electrodes Layer", default = pya.LayerInfo(1, 0))
@@ -2989,7 +2934,7 @@ class LinearDriveV1PCell(pya.PCellDeclarationHelper):
 
 
 # 5. MEMS Springs
-class StraightSpringPCell(pya.PCellDeclarationHelper):
+class StraightSpringPCell(ex.MergedPCell):
     def __init__(self):
         super(StraightSpringPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -3021,7 +2966,7 @@ class StraightSpringPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr_anc).insert(r_anc)
 
 
-class StraightSpringEPCell(pya.PCellDeclarationHelper):
+class StraightSpringEPCell(ex.MergedPCell):
     def __init__(self):
         super(StraightSpringEPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -3061,7 +3006,7 @@ class StraightSpringEPCell(pya.PCellDeclarationHelper):
         self.cell.shapes(lyr_anc).insert(r_anc)
 
 
-class CircularSpringEPCell(pya.PCellDeclarationHelper):
+class CircularSpringEPCell(ex.MergedPCell):
     def __init__(self):
         super(CircularSpringEPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(4, 0))
@@ -3102,7 +3047,7 @@ class CircularSpringEPCell(pya.PCellDeclarationHelper):
 
 
 # 6. Radial Comb Drives
-class CombRadialV1PCell(pya.PCellDeclarationHelper):
+class CombRadialV1PCell(ex.MergedPCell):
     def __init__(self):
         super(CombRadialV1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -3139,7 +3084,7 @@ class CombRadialV1PCell(pya.PCellDeclarationHelper):
         self.cell.shapes(anchor_idx).insert(r_anc)
 
 
-class CombRadialV2PCell(pya.PCellDeclarationHelper):
+class CombRadialV2PCell(ex.MergedPCell):
     def __init__(self):
         super(CombRadialV2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -3177,7 +3122,7 @@ class CombRadialV2PCell(pya.PCellDeclarationHelper):
 
 
 # 7. Folded Springs Subclasses
-class FoldedSpringBasePCell(pya.PCellDeclarationHelper):
+class FoldedSpringBasePCell(ex.MergedPCell):
     def __init__(self, style_str="1A"):
         super(FoldedSpringBasePCell, self).__init__()
         self.style_str = style_str
@@ -3269,7 +3214,7 @@ class Flexure4EPCell(AnchoredFlexuresPCell):
 
 
 # 9. Cantilever Arrays Subclasses
-class CantileverArrayBasePCell(pya.PCellDeclarationHelper):
+class CantileverArrayBasePCell(ex.MergedPCell):
     def __init__(self, style_str="Linear"):
         super(CantileverArrayBasePCell, self).__init__()
         self.style_str = style_str
@@ -3318,7 +3263,7 @@ class CantileverCustomPCell(CantileverArrayBasePCell):
 
 
 # 10. Cantilever Singles Subclasses
-class CantileverSingleBasePCell(pya.PCellDeclarationHelper):
+class CantileverSingleBasePCell(ex.MergedPCell):
     def __init__(self, style_str="SRect"):
         super(CantileverSingleBasePCell, self).__init__()
         self.style_str = style_str
@@ -3410,7 +3355,7 @@ class CantileverCEPaddlePCell(CantileverSingleBasePCell):
 
 
 # 11. Gear T PCell
-class GearTPCell(pya.PCellDeclarationHelper):
+class GearTPCell(ex.MergedPCell):
     def __init__(self):
         super(GearTPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3438,7 +3383,7 @@ class GearTPCell(pya.PCellDeclarationHelper):
 
 
 # 12. Doubly Clamped Torsional V2 Beam
-class dcBeamT2PCell(pya.PCellDeclarationHelper):
+class dcBeamT2PCell(ex.MergedPCell):
     def __init__(self):
         super(dcBeamT2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -3477,7 +3422,7 @@ class dcBeamT2PCell(pya.PCellDeclarationHelper):
 
 
 # 13. Coupled Arrays Base PCell
-class CoupledArrayBasePCell(pya.PCellDeclarationHelper):
+class CoupledArrayBasePCell(ex.MergedPCell):
     def __init__(self, style_str="Rect", is_electrode=False, force_const_w=False):
         super(CoupledArrayBasePCell, self).__init__()
         self.style_str = style_str
@@ -3554,7 +3499,7 @@ class MARCPCell(CoupledArrayBasePCell):
 
 # --- NEW PCELL DECLARATIONS ---
 
-class CircleThreePCell(pya.PCellDeclarationHelper):
+class CircleThreePCell(ex.MergedPCell):
     def __init__(self):
         super(CircleThreePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3574,7 +3519,7 @@ class CircleThreePCell(pya.PCellDeclarationHelper):
         poly = ex.draw_circle_three(self.layout, self.x1, self.y1, self.x2, self.y2, self.x3, self.y3, self.num_sides)
         self.cell.shapes(lyr).insert(poly)
 
-class CircleWavePCell(pya.PCellDeclarationHelper):
+class CircleWavePCell(ex.MergedPCell):
     def __init__(self):
         super(CircleWavePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3594,7 +3539,7 @@ class CircleWavePCell(pya.PCellDeclarationHelper):
         poly = ex.draw_circle_wave(self.layout, self.radius, self.n, self.amp, self.num_sides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class CrossPCell(pya.PCellDeclarationHelper):
+class CrossPCell(ex.MergedPCell):
     def __init__(self):
         super(CrossPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3612,7 +3557,7 @@ class CrossPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_cross(self.layout, self.width, self.length, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class RectSUshapePCell(pya.PCellDeclarationHelper):
+class RectSUshapePCell(ex.MergedPCell):
     def __init__(self):
         super(RectSUshapePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3632,7 +3577,7 @@ class RectSUshapePCell(pya.PCellDeclarationHelper):
         poly = ex.draw_rectangular_su_shape(self.layout, self.L1, self.L2, self.L3, self.W, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class RectTaperPCell(pya.PCellDeclarationHelper):
+class RectTaperPCell(ex.MergedPCell):
     def __init__(self):
         super(RectTaperPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3652,7 +3597,7 @@ class RectTaperPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_rectangular_taper(self.layout, self.w1, self.L1, self.w2, self.L2, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TorusWPCell(pya.PCellDeclarationHelper):
+class TorusWPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3673,7 +3618,7 @@ class TorusWPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_torus_w(self.layout, self.r, self.w, self.angleStart, self.angleEnd, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TorusWaveInPCell(pya.PCellDeclarationHelper):
+class TorusWaveInPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWaveInPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3694,7 +3639,7 @@ class TorusWaveInPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_torus_wave_in(self.layout, self.rIn, self.rOut, self.n, self.amp, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TorusWaveOutPCell(pya.PCellDeclarationHelper):
+class TorusWaveOutPCell(ex.MergedPCell):
     def __init__(self):
         super(TorusWaveOutPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3715,7 +3660,7 @@ class TorusWaveOutPCell(pya.PCellDeclarationHelper):
         poly = ex.draw_torus_wave_out(self.layout, self.rIn, self.rOut, self.n, self.amp, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(poly)
 
-class TJunctionPCell(pya.PCellDeclarationHelper):
+class TJunctionPCell(ex.MergedPCell):
     def __init__(self):
         super(TJunctionPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3737,7 +3682,7 @@ class TJunctionPCell(pya.PCellDeclarationHelper):
         reg = ex.draw_t_junction(self.layout, self.w1, self.w2, self.L1, self.L2, self.rad, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(reg)
 
-class HJunctionPCell(pya.PCellDeclarationHelper):
+class HJunctionPCell(ex.MergedPCell):
     def __init__(self):
         super(HJunctionPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3759,7 +3704,7 @@ class HJunctionPCell(pya.PCellDeclarationHelper):
         reg = ex.draw_h_junction(self.layout, self.w1, self.w2, self.L1, self.L2, self.rad, self.numSides, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(reg)
 
-class ArrowJunctionPCell(pya.PCellDeclarationHelper):
+class ArrowJunctionPCell(ex.MergedPCell):
     def __init__(self):
         super(ArrowJunctionPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3782,7 +3727,7 @@ class ArrowJunctionPCell(pya.PCellDeclarationHelper):
         reg = ex.draw_arrow_junction(self.layout, self.w1, self.w2, self.L1, self.L2, self.rad, self.numSides, self.junctionAngle, self.theta, self.x, self.y)
         self.cell.shapes(lyr).insert(reg)
 
-class MeanderBasePCell(pya.PCellDeclarationHelper):
+class MeanderBasePCell(ex.MergedPCell):
     def __init__(self, style):
         super(MeanderBasePCell, self).__init__()
         self.style = style
@@ -3828,7 +3773,7 @@ class MeanderTriPCell(MeanderBasePCell):
 class MeanderSqrPCell(MeanderBasePCell):
     def __init__(self): super(MeanderSqrPCell, self).__init__(style=3)
 
-class DirectionalCoupler1PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler1PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler1PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3857,7 +3802,7 @@ class DirectionalCoupler1PCell(pya.PCellDeclarationHelper):
         )
         self.cell.shapes(lyr).insert(reg)
 
-class DirectionalCoupler2PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler2PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler2PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3886,7 +3831,7 @@ class DirectionalCoupler2PCell(pya.PCellDeclarationHelper):
         )
         self.cell.shapes(lyr).insert(reg)
 
-class DirectionalCoupler3PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler3PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler3PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -3911,7 +3856,7 @@ class DirectionalCoupler3PCell(pya.PCellDeclarationHelper):
         )
         self.cell.shapes(lyr).insert(reg)
 
-class DirectionalCoupler4PCell(pya.PCellDeclarationHelper):
+class DirectionalCoupler4PCell(ex.MergedPCell):
     def __init__(self):
         super(DirectionalCoupler4PCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
