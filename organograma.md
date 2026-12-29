@@ -55,7 +55,7 @@ android/
 - [x] Chave de assinatura própria desde a 0.5.1 (certificado SHA-256 `17:DB:12:D2…42:D4:4A`). **Fora do repositório:** o dono
       recebeu `litho-toolbox.p12` e `signing.properties`; peça os dois a ele para montar uma atualização. Trocar da 0.5.0
       ou anterior para a 0.5.1 exige desinstalar uma vez
-- [x] Licença na raiz proposta no PR #2: GPL-3 ou posterior (o dono revisa)
+- [x] Licença na raiz GPL-3 ou posterior, aprovada pelo usuário
 
 #### Versão 0.2: editor de layout (pedido do usuário: "algo bem parecido com o KLayout ou LayoutEditor")
 
@@ -257,11 +257,13 @@ Editor do app Android: `python android/python/test_editor.py`
 
 ## A fazer
 
-- [ ] Revisar o PR #2 (rascunho), do app: `feature/app-android` para a `main`
+- [x] PR #2, do app, juntado à `main` a pedido do usuário, sem teste da versão 0.9.0 em tablet real
+- [ ] Testar a 0.9.0 no tablet: visão 3D e corte com dois dedos, salvar imagem, códigos de barras
 - [x] PR #1 juntado à `main` em 29/12/2026 (commit `c2ab6cb`). Conferido depois, pela IA, no programa KLayout 0.28.16 com a
       `main` instalada pelo `install.sh`: `Rectangular_Array` de `Ring_Disk` mostra 25 anéis, e os dentes dos dois acopladores
-      de grade saem a cada 0,600 µm. **O usuário não fez essas conferências**; falta ele confirmar que 0,600 µm serve ao projeto
-- [ ] Revisar a licença proposta no PR #2: GPL-3 ou posterior no repositório todo (`LICENSE`, `grain.xml`, READMEs; antes o
+      de grade saem a cada 0,600 µm. **O usuário não fez essas conferências**. Ele não fabricou nada com a
+      versão antiga (0,629 µm) e não sabe se 0,600 µm serve: definir o período no projeto do acoplador, antes de fabricar
+- [x] Licença aprovada pelo usuário: GPL-3 ou posterior no repositório todo (`LICENSE`, `grain.xml`, READMEs; antes o
       `grain.xml` dizia "Public Domain"). Domínio público do original segundo a busca na web; a página do NIST não abriu daqui
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
