@@ -3,6 +3,7 @@
     python3 android/python/test_editor.py      (needs the "klayout" package)
     python3 android/python/test_editor.py tools   only the tests with names that start so
 """
+import ast
 import json
 import os
 import pathlib
@@ -18,7 +19,9 @@ sys.path[:0] = [str(HERE), str(HERE.parent.parent / "python")]
 import pya  # noqa: E402
 
 import app_bridge  # noqa: E402
+import cnst_extended as ex  # noqa: E402
 import drc  # noqa: E402
+import messages  # noqa: E402
 import tools  # noqa: E402
 import view3d  # noqa: E402
 from editor import Editor  # noqa: E402
@@ -1030,6 +1033,47 @@ def test_section():
     diagonal = view3d.section(e.view, top, pya.DPoint(0, 0), pya.DPoint(10, 10))[1][0][2]
     check("diagonal", [[round(v, 3) for v in s] for s in diagonal], [[0, 14.142]])
     raises("short", "too short", view3d.section, e.view, top, pya.DPoint(1, 1), pya.DPoint(1, 1))
+
+
+def test_messages():
+    """Every message that the code raises has a translation."""
+    def templates(node):
+        if isinstance(node, ast.IfExp):
+            return templates(node.body) + templates(node.orelse)
+        if isinstance(node, ast.BinOp):  # invalid + "expected ..."
+            return templates(node.right)
+        if isinstance(node, ast.JoinedStr):
+            return ["".join(p.value if isinstance(p, ast.Constant) else "{}" for p in node.values)]
+        return [node.value] if isinstance(node, ast.Constant) else []
+    root = HERE.parent.parent
+    files = [HERE / f"{n}.py" for n in ("editor", "drc", "view3d", "app_bridge", "dxf")] + [root / "python" / "cnst_extended.py"]
+    found = [t for f in files for n in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
+             if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) for a in n.exc.args for t in templates(a)]
+    check("messages found", len(found) > 60)
+    check("not translated", sorted({t for t in found if messages.portuguese(t.replace("{}", "7")) == t.replace("{}", "7")}), [])
+    for english, portuguese in messages.PORTUGUESE.items():
+        check("parts of " + english, english.count("{}"), portuguese.count("{}"))
+    e = fresh()
+    check("english kept", e.translate("Nothing is selected"), "Nothing is selected")
+    e.set_language("pt")
+    try:
+        for english, expected in (
+                ("Radius: invalid value 'x'", "Raio: valor inválido 'x'"),
+                ("Line 3: not supported by the app: a.b(1)", "Linha 3: o app não aceita: a.b(1)"),
+                ("Line 3: Layer: invalid value 'x': a.b(1)", "Linha 3: Camada: valor inválido 'x': a.b(1)"),
+                ("Invalid value 'a' for parameter 'b': expected an integer", "Valor inválido 'a' para o parâmetro 'b': deve ser um número inteiro"),
+                ("something else", "something else")):
+            check("translated", e.translate(english), expected)
+        for period in (0.1, 5):
+            try:
+                ex.grating_coupling_angle(1.55, 2.85, 1.44, period)
+            except RuntimeError as error:
+                text = e.translate(str(error))
+                check("grating", "incompatíveis" in text and "use um período de no mínimo" in text and "at " not in text or text)
+            else:
+                check("grating fails", False)
+    finally:
+        e.set_language("en")
 
 
 def test_view():
