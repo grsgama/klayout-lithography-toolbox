@@ -244,6 +244,10 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       Não usa `copy_tree` do KLayout, que transforma as PCells em desenho fixo. Uma célula com nome já usado vira `NOME$1`
 - [x] Sessão: `files/session/` guarda todos os layouts com alterações; a `session.oas` até a 0.11 ainda é lida
 - [x] Desfazer: uma ação que cria camada (nova camada, colar) agora volta com um só toque
+- [x] Testes: editor e biblioteca passam no Linux e no motor Android x86_64 e ARM (simulado). No emulador: atualização da
+      0.11.0 com desenho não salvo, copiar/colar entre abas, encerramento forçado, fechar, abrir e salvar em GDS
+- [ ] Testar a 0.12.0 em um tablet real
+- [ ] Quando a barra de abas aparece, o desenho já enquadrado fica um pouco cortado (tocar em Enquadrar)
 - [ ] Layouts abertos sem alterações não voltam se o Android fechar o app (como antes)
 
 ### Como montar o APK
