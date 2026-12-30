@@ -257,6 +257,10 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] **Ferramentas → Comparar com outro layout aberto (XOR)**: célula mostrada em cada aba, por camada, separando o que
       existe só em um ou só no outro. Aceita outra unidade (`dbu`) e camada com nome em só um dos dois. Não compara rótulos
 - [x] Comparar com um arquivo e importar como célula agora aceitam Gerber
+- [x] Conferido no emulador: abas sem corte, comparação de layouts diferentes e do mesmo desenho em Gerber e GDS
+- **Não é defeito:** salvar em GDS ou OASIS corta polígonos com furos até a borda, na grade de 1 nm, e a comparação exata mostra
+      lascas menores que isso. Com tolerância de 0,002 µm elas somem
+- [ ] Testar a 0.13.0 em um tablet real
 
 ### Como montar o APK
 
