@@ -238,6 +238,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Testes do editor e da biblioteca: passam no Linux e no motor Android x86_64 e ARM (simulado)
 - [x] No emulador: ZIP do KiCad aberto pela tela (4 camadas) e exportado de novo, sem nenhuma diferença
 - [ ] Testar a 0.11.0 em um tablet real
+- [x] No KLayout do computador, os dois defeitos são contornados pelo item Abrir Gerber do menu
 - [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
 - [x] Furação sem unidade ou formato: o KLayout a deixava vazia sem avisar; o app mostra um erro (`_check_drills`)
 
@@ -297,8 +298,17 @@ Decisão: levar as ferramentas exclusivas do app para um menu do próprio KLayou
 - [x] Testado no KLayout 0.28.16, sem tela (`python/test_menu.py`); os 10 códigos do GDS foram lidos com o ZXing
 - [x] App com os arquivos movidos: APK montado, testes no Linux e no motor Android (x86_64 e ARM simulado) aprovados
 - [ ] Testar no KLayout do computador do usuário (com tela, e na versão que ele usa)
-- [ ] Ver quais das outras ferramentas do app fazem falta no KLayout. A leitura de Gerber do KLayout 0.30.14 tem dois defeitos
-      corrigidos só no app (arcos com poucos lados e alguns furos ignorados)
+- [ ] Ver quais das outras ferramentas do app fazem falta no KLayout
+
+#### Abrir Gerber (branch `feature/abrir-gerber`, pedido do usuário)
+
+- [x] Item **Abrir Gerber**: um ou mais arquivos ou ZIP, uma camada por arquivo, em uma aba nova (`litho_menu.show_gerber`)
+- [x] Contorna os dois defeitos do KLayout (até a 0.30.14) sem alterá-lo: `litho_gerber.corrected` reescreve o Gerber antes da
+      leitura, com arcos em 128 segmentos por volta e furos redondos como macros. No app não é usado, porque o motor dele já
+      é corrigido (`CORRECTED_KLAYOUT`)
+- [x] Conferido: 40 Gerber aleatórios e 5 de exemplo iguais aos do motor corrigido, a menos do arredondamento de 0,25 µm dos
+      arquivos; KLayout 0.28.16 e 0.30.14 idênticos; 5 arquivos comparados com o `gerbonara`, até 0,03% de diferença
+- [ ] Testar no KLayout do computador do usuário. **Macros com comentários `G04` no meio** continuam sem abrir
 
 ## Como testar
 

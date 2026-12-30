@@ -53,6 +53,9 @@ PORTUGUESE = {
     "The ZIP cannot be read": "Não foi possível ler o ZIP",
     "There are no Gerber files in the ZIP": "Não há arquivos Gerber no ZIP",
     "The drill file has no unit or number format: {}": "O arquivo de furação não informa a unidade ou o formato dos números: {}",
+    "The Gerber file has no number format": "O arquivo Gerber não informa o formato dos números",
+    "The Gerber file is cut": "O arquivo Gerber está incompleto",
+    "This is not a Gerber file: {}": "Este não é um arquivo Gerber: {}",
     "The layout is too large for Gerber": "O layout é grande demais para Gerber",
     "There is nothing to save": "Não há nada a salvar",
     # view3d.py

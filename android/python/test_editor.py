@@ -779,13 +779,13 @@ def test_gerber():
         near("line", area("D10*\nX0Y0D02*\nX10000Y0D01*\n"), 0.04 + round_hole, 1e-3)
         near("clear", area("D11*\nX0Y0D03*\n%LPC*%\nD10*\nX0Y0D03*\n"), 0.005 - round_hole, 1e-3)
         near("hole of four sides", area("D14*\nX0Y0D03*\n"), 0.01 - 0.0008, 1e-3)
-        # Corrected in android.patch, not in the KLayout of PyPI
-        if sys.platform == "android":
-            near("arc", area(circle), math.pi / 4, 1e-3)
-            near("round hole of a rectangle", area("D12*\nX0Y0D03*\n"), 0.01 - round_hole, 1e-3)
-            near("round hole of a polygon", area("D13*\nX0Y0D03*\n"), 0.005 - round_hole, 1e-3)
-        else:
-            near("arc", area(circle), math.pi / 4, 1e-2)
+        # KLayout does not do these well. Corrected in android.patch for Android, and in the file for the others
+        near("arc", area(circle), math.pi / 4, 1e-3)
+        near("round hole of a rectangle", area("D12*\nX0Y0D03*\n"), 0.01 - round_hole, 1e-3)
+        near("round hole of a polygon", area("D13*\nX0Y0D03*\n"), 0.005 - round_hole, 1e-3)
+        near("quarter of a circle", area("G74*\nG36*\nX20000Y0D02*\nG03X10000Y10000I10000J0D01*\nG01X10000Y0D01*\nG37*\n"), math.pi / 4, 1e-3)
+        ring = math.pi * (0.52 ** 2 - 0.48 ** 2)
+        near("ring drawn by an arc", area("G75*\nD10*\nX20000Y0D02*\nG02X20000Y0I-5000J0D01*\n"), ring, 1e-3)
 
         pathlib.Path(path).write_text(drill)
         e = fresh()

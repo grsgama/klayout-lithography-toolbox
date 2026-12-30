@@ -38,8 +38,9 @@ Você pode instalar facilmente usando o script de instalação incluído:
 Os parâmetros não informados mantêm o valor padrão, e a camada é a do array. Se a célula não for encontrada ou um parâmetro for inválido, aparece um erro. Para repetir uma célula do seu próprio layout, use o array nativo de instâncias do KLayout: uma PCell de biblioteca não a enxerga.
 
 ## O menu Litho Toolbox
-O KLayout ganha o menu **Litho Toolbox**, com o que o app para Android tem e o KLayout não:
+O KLayout ganha o menu **Litho Toolbox**, com o que o app para Android tem e o KLayout não, ou não tão bem:
 *   **Código de barras, QR ou Data Matrix** e **Série numerada de códigos:** escolha antes uma camada na lista. Cada código é uma célula, e o desfazer o remove. Abra o KLayout com `klayout -e`, porque o modo de visualização não edita.
+*   **Abrir Gerber:** um ou mais arquivos, ou um ZIP, com uma camada para cada arquivo. Use-o no lugar de File > Open: ao menos até a versão 0.30.14, o KLayout desenha arcos com só 32 lados por volta e ignora furos redondos em ilhas retangulares e poligonais.
 *   **Salvar como Gerber (.zip):** a célula mostrada, com um arquivo para cada camada. Os rótulos não são incluídos.
 
 QR e Data Matrix precisam de dois pacotes pequenos (`segno` e `ppf.datamatrix`), que o `install.sh` baixa. Na instalação manual, o KLayout oferece o download na primeira vez. O Code 128 e o Gerber não precisam deles.

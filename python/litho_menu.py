@@ -1,6 +1,6 @@
 """The menu "Litho Toolbox" of the KLayout program (pymacros/litho_menu.lym).
 
-It has what the Android app can do and KLayout cannot: bar codes and saving as Gerber.
+It has what the Android app can do and KLayout cannot, or not as well: bar codes and Gerber.
 """
 import importlib
 import locale
@@ -22,7 +22,15 @@ _last = {}  # title: the values typed the last time
 GERBER_PORTUGUESE = {
     "There is nothing to save": "Não há nada a salvar",
     "The layout is too large for Gerber": "O layout é grande demais para Gerber",
+    "The ZIP is too large": "O ZIP é grande demais",
+    "The ZIP cannot be read": "Não foi possível ler o ZIP",
+    "There are no Gerber files in the ZIP": "Não há arquivos Gerber no ZIP",
+    "The Gerber file has no number format": "O arquivo Gerber não informa o formato dos números",
+    "The Gerber file is cut": "O arquivo Gerber está incompleto",
+    "This is not a Gerber file": "Este não é um arquivo Gerber",
+    "The drill file has no unit or number format": "O arquivo de furação não informa a unidade ou o formato dos números",
 }
+GERBER_FILES = "*.zip *.gbr *.ger *.gb? *.gt? *.gm? *.gko *.g? *.drl *.xln *.exc *.txt"
 
 
 def _is_portuguese():
@@ -261,6 +269,44 @@ def _layer_is_chosen(view):
 
 # -- Gerber
 
+def _gerber_error(error):
+    """Some have the name of the file after the text."""
+    english, sign, rest = str(error).partition(": ")
+    return ValueError(say(str(error), GERBER_PORTUGUESE.get(english, english) + sign + rest))
+
+
+def open_gerber():
+    paths = pya.FileDialog.ask_open_file_names(
+        say("Open Gerber: one layer for each file", "Abrir Gerber: uma camada para cada arquivo"), "",
+        f"Gerber ({GERBER_FILES});;" + say("All files (*)", "Todos os arquivos (*)"))
+    if paths:
+        show_gerber(sorted(paths))
+
+
+def show_gerber(paths):
+    """In a new tab, which is only made if all files can be read."""
+    layout = pya.Layout()
+    try:
+        with litho_gerber.readable_files(paths) as project:
+            layout.read(project)
+    except ValueError as error:
+        raise _gerber_error(error) from None
+    except RuntimeError as error:  # of KLayout, with the name of a temporary file
+        text = str(error).split(", reading file")[0]
+        raise ValueError(say(f"KLayout could not read the file: {text}", f"O KLayout não conseguiu ler o arquivo: {text}")) from None
+    window = pya.Application.instance().main_window()
+    window.create_layout(1)
+    view = window.current_view()
+    cellview = view.active_cellview()
+    cellview.layout().assign(layout)
+    folder = os.path.basename(os.path.dirname(paths[0]))
+    cellview.name = os.path.splitext(os.path.basename(paths[0]))[0] if len(paths) == 1 else folder or "Gerber"
+    cellview.cell = cellview.layout().top_cell()
+    view.add_missing_layers()
+    view.max_hier()
+    view.zoom_fit()
+
+
 def save_gerber():
     _view, cellview = _current()
     name = os.path.splitext(cellview.filename() or "layout")[0] + "-gerber.zip"
@@ -285,7 +331,7 @@ def write_gerber(layout, cell, path):
         litho_gerber.write(layout, cell, temporary)
         os.replace(temporary, path)
     except ValueError as error:
-        raise ValueError(say(str(error), GERBER_PORTUGUESE.get(str(error), str(error)))) from None
+        raise _gerber_error(error) from None
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
@@ -307,6 +353,7 @@ def install():
     for name, title, function in (
             ("barcode", say(*litho_barcodes.SINGLE_TITLE), barcode),
             ("barcode_series", say(*litho_barcodes.SERIES_TITLE), barcode_series),
+            ("open_gerber", say("Open Gerber", "Abrir Gerber"), open_gerber),
             ("save_gerber", say("Save as Gerber (.zip)", "Salvar como Gerber (.zip)"), save_gerber)):
         action = pya.Action()
         action.title = title + "..."

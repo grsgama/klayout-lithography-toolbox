@@ -48,7 +48,7 @@ def tests(folder):
     fake.__dict__.update(pya.__dict__)
     fake.MessageBox = Messages
     m.pya = fake
-    check("items", [i.split(".")[-1] for i in menu.items(m.MENU)], ["barcode", "barcode_series", "save_gerber"])
+    check("items", [i.split(".")[-1] for i in menu.items(m.MENU)], ["barcode", "barcode_series", "open_gerber", "save_gerber"])
 
     def choose(name, *steps):
         """Triggers the item. The steps are called with its window, one at a time."""
@@ -128,6 +128,7 @@ def tests(folder):
     view.zoom_fit()
     view.save_image(os.path.join(folder, "codes.png"), 900, 600)
 
+    codes_box = pya.Region(cell.begin_shapes_rec(layer)).bbox()
     target = os.path.join(folder, "codes-gerber")
     if os.path.exists(target + ".zip"):  # of an earlier test
         os.remove(target + ".zip")
@@ -138,7 +139,7 @@ def tests(folder):
     check("asks before replacing", [k for k, _ in choose("save_gerber")], ["question"])
 
     m.install()
-    check("installed again", ([i for i in menu.items("") if "litho" in i], len(menu.items(m.MENU))), ([m.MENU], 3))
+    check("installed again", ([i for i in menu.items("") if "litho" in i], len(menu.items(m.MENU))), ([m.MENU], 4))
     window.cm_undo()
     check("undo", cell.child_instances(), 1)
     window.cm_undo()
@@ -165,6 +166,44 @@ def tests(folder):
     with open(target + ".zip", "rb") as f:
         check("old file kept", f.read() == before)
     check("no other files", [n for n in os.listdir(folder) if n.endswith(".new")], [])
+
+
+    # Opened again in a new tab, which leaves the first one as it was
+    region = pya.Region(cell.begin_shapes_rec(layer))
+    fake.FileDialog = types.SimpleNamespace(ask_open_file_names=lambda *_: [target + ".zip"])
+    views = window.views()
+    check("opened", choose("open_gerber"), [])
+    check("one more tab", window.views(), views + 1)
+    opened = window.current_view().active_cellview()
+    check("title", opened.name, "codes-gerber")
+    check("layers", [i.to_s() for i in opened.layout().layer_infos()], ["5/0"])
+    found = pya.Region(opened.cell.begin_shapes_rec(opened.layout().find_layer(5, 0)))
+    check("the ten codes", (found.is_empty(), found.bbox()), (False, codes_box))
+    check("first tab not changed", (region.is_empty(), sorted(c.name for c in layout.each_cell())), (True, ["EMPTY", "TOP"]))
+    head = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,1X1X0.4*%\n"
+    files = {"top.gbr": head + "D10*\nX0Y0D03*\nM02*\n", "round.gbr": head + "G75*\nG36*\nX20000Y0D02*\nG03X20000Y0I-10000J0D01*\nG37*\nM02*\n"}
+    for name, text in files.items():
+        with open(os.path.join(folder, name), "w") as f:
+            f.write(text)
+    fake.FileDialog = types.SimpleNamespace(ask_open_file_names=lambda *_: [os.path.join(folder, n) for n in files])
+    check("two files", choose("open_gerber"), [])
+    opened = window.current_view().active_cellview()
+    areas = {i.name: pya.Region(opened.cell.begin_shapes_rec(opened.layout().find_layer(i))).area() / 1e12 for i in opened.layout().layer_infos()}
+    check("names of the layers", sorted(areas), ["round", "top"])
+    check("arc and round hole", (abs(areas["round"] / 3.14159265 - 1) < 1e-3, abs(areas["top"] / (1 - 0.12566371) - 1) < 1e-3), (True, True))
+    views = window.views()
+    with open(os.path.join(folder, "notes.txt"), "w") as f:
+        f.write("nothing")
+    fake.FileDialog = types.SimpleNamespace(ask_open_file_names=lambda *_: [os.path.join(folder, "notes.txt")])
+    check("other file", choose("open_gerber"), [("warning", "This is not a Gerber file: notes.txt")])
+    with open(os.path.join(folder, "bad.gbr"), "w") as f:
+        f.write(head + "D99*\nX0Y0D03*\nM02*\n")
+    fake.FileDialog = types.SimpleNamespace(ask_open_file_names=lambda *_: [os.path.join(folder, "bad.gbr")])
+    said_now = choose("open_gerber")
+    check("bad file", len(said_now) == 1 and "D99" in said_now[0][1] or said_now)
+    fake.FileDialog = types.SimpleNamespace(ask_open_file_names=lambda *_: None)
+    check("canceled opening", choose("open_gerber"), [])
+    check("no tab for the errors", window.views(), views)
 
 
 def main():
