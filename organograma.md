@@ -35,6 +35,7 @@ android/
 ├── app/                        app em Kotlin (Compose) + Chaquopy; usa os arquivos de `python/` da raiz
 ├── klayout/                    receita que compila o motor do KLayout para Android
 ├── python/editor.py            o editor: traduz toques e ações para a tela do KLayout
+├── python/documents.py         os layouts abertos ao mesmo tempo, cada um com o seu editor
 ├── python/app_bridge.py        lista das PCells e seus parâmetros
 └── python/test_editor.py       testa o editor no Linux, com as 166 PCells
 ```
@@ -134,7 +135,7 @@ com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferrame
 - [x] Testado na tela do emulador: anel, área, script, salvar PNG, imagem de fundo, busca de ferramenta e de formas. As
       outras ferramentas foram testadas só pelo editor (Linux, Android x86_64 e ARM em `qemu`), não pela tela
 - [ ] **Falta do KLayout:** LVS e extração de netlist, LEF/DEF, tecnologias, propriedades de usuário,
-      várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
+      macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
 - [ ] **Falta do LayoutEditor:** editor de esquemas, macros em C++, vetorizar imagem.
       Inventário feito só pela documentação pública: o programa não foi instalado
 - [x] Arquivo vazio deixado por um salvamento que falha: tratado na 0.9.1
@@ -233,6 +234,22 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
 - [x] Furação sem unidade ou formato: o KLayout a deixava vazia sem avisar; o app mostra um erro (`_check_drills`)
 
+#### Versão 0.12: vários layouts abertos (pedido do usuário)
+
+- [x] `documents.py`: até 10 layouts, cada um com o seu `Editor` (desfazer, seleção, zoom e erros de DRC próprios). O app
+      fala com `Documents`, que repassa ao editor mostrado o que não é dele. Regras de DRC, alturas, grade, fundo e
+      script acompanham a troca de aba
+- [x] Tela: uma aba por layout quando há mais de um; Novo e Abrir criam uma aba; **Arquivo → Fechar** pergunta se há alterações
+- [x] Copiar e colar entre layouts (`copy_cell`): células, PCells ainda editáveis e tamanho em µm mantido com outro `dbu`.
+      Não usa `copy_tree` do KLayout, que transforma as PCells em desenho fixo. Uma célula com nome já usado vira `NOME$1`
+- [x] Sessão: `files/session/` guarda todos os layouts com alterações; a `session.oas` até a 0.11 ainda é lida
+- [x] Desfazer: uma ação que cria camada (nova camada, colar) agora volta com um só toque
+- [x] Testes: editor e biblioteca passam no Linux e no motor Android x86_64 e ARM (simulado). No emulador: atualização da
+      0.11.0 com desenho não salvo, copiar/colar entre abas, encerramento forçado, fechar, abrir e salvar em GDS
+- [ ] Testar a 0.12.0 em um tablet real
+- [ ] Quando a barra de abas aparece, o desenho já enquadrado fica um pouco cortado (tocar em Enquadrar)
+- [ ] Layouts abertos sem alterações não voltam se o Android fechar o app (como antes)
+
 ### Como montar o APK
 
 Precisa do Android SDK (platform 36, build-tools 36.0.0, NDK 28.2.13676358), JDK 17+, Python 3.13, CMake e Ninja.
@@ -322,6 +339,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/exportar-stl` (app 0.10.0) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/gerber` (app 0.11.0) juntada à `develop` por pull request, a pedido do usuário
-- [ ] Levar a `develop` para a `main` depois do teste da 0.11.0 (que inclui a 0.10.0) no tablet
+- [x] `feature/varios-layouts` (app 0.12.0) juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` para a `main` depois do teste da 0.12.0 (que inclui a 0.10.0 e a 0.11.0) no tablet
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
