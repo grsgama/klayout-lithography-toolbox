@@ -295,7 +295,7 @@ Decisão: levar as ferramentas exclusivas do app para um menu do próprio KLayou
 - [x] Um desfazer remove cada ação; se a gravação falha, o arquivo que já existia é mantido
 - [x] `install.sh` baixa `segno` e `ppf.datamatrix`; sem eles (Windows, sem internet), o menu oferece o download
 - [x] Testado no KLayout 0.28.16, sem tela (`python/test_menu.py`); os 10 códigos do GDS foram lidos com o ZXing
-- [x] App com os arquivos movidos: APK montado, testes no Linux e no motor Android x86_64 aprovados
+- [x] App com os arquivos movidos: APK montado, testes no Linux e no motor Android (x86_64 e ARM simulado) aprovados
 - [ ] Testar no KLayout do computador do usuário (com tela, e na versão que ele usa)
 - [ ] Ver quais das outras ferramentas do app fazem falta no KLayout. A leitura de Gerber do KLayout 0.30.14 tem dois defeitos
       corrigidos só no app (arcos com poucos lados e alguns furos ignorados)
