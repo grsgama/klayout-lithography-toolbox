@@ -178,6 +178,9 @@ private fun MenuBar(
     val exportCif = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.export(it, "cif", exported) }
     }
+    val exportGerber = rememberLauncherForActivityResult(CreateFile()) { uri ->
+        uri?.let { model.export(it, "zip", exported) }
+    }
     val openRules = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::openRules) }
     val saveRules = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.saveRules(it, saved) }
@@ -198,6 +201,7 @@ private fun MenuBar(
                 item(R.string.save_oas, true) { saveOas.launch("$base.oas") }
                 item(R.string.export_dxf, true) { exportDxf.launch("$base.dxf") }
                 item(R.string.export_cif, true) { exportCif.launch("$base.cif") }
+                item(R.string.export_gerber, true) { exportGerber.launch("$base-gerber.zip") }
                 item(R.string.share, true) { model.share { share(context, it) } }
             }
             Menu(R.string.menu_edit) { item ->

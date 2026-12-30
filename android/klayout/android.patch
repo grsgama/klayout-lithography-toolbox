@@ -35,3 +35,45 @@
    std::vector< std::pair<double, double> > table;
  
    if (mp_dm) {
+--- a/src/plugins/streamers/pcb/db_plugin/dbRS274XReader.cc
++++ b/src/plugins/streamers/pcb/db_plugin/dbRS274XReader.cc
+@@ -623,8 +623,7 @@
+ 
+               if (has_center) {
+ 
+-                // TODO: 16 is an arbitrary choice (32 points/full circle)
+-                int n = int (ceil (fabs (a1 - a0) / (M_PI / 16.0) - 1e-4));
++                int n = int (ceil (fabs (a1 - a0) / (2.0 * M_PI / get_circle_points ()) - 1e-4));
+                 double da = (a1 - a0) / n;
+ 
+                 for (int i = 0; i < n; ++i) {
+--- a/src/plugins/streamers/pcb/db_plugin/dbRS274XApertures.cc
++++ b/src/plugins/streamers/pcb/db_plugin/dbRS274XApertures.cc
+@@ -356,7 +356,12 @@
+   add_point (db::DPoint (-m_dx * 0.5, m_dy * 0.5));
+   produce_polygon (false);
+   
+-  if (m_hx > 0.0 && m_hy > 0.0) {
++  if (m_hx > 0.0 && m_hy == 0.0) {
++
++    // produce circle hole
++    produce_circle (0.0, 0.0, m_hx * 0.5, true);
++
++  } else if (m_hx > 0.0 && m_hy > 0.0) {
+ 
+     // produce square hole
+     clear_points ();
+@@ -521,7 +526,12 @@
+ 
+   produce_polygon (false);
+   
+-  if (m_hx > 0.0 && m_hy > 0.0) {
++  if (m_hx > 0.0 && m_hy == 0.0) {
++
++    // produce circle hole
++    produce_circle (0.0, 0.0, m_hx * 0.5, true);
++
++  } else if (m_hx > 0.0 && m_hy > 0.0) {
+ 
+     // produce square hole
+     clear_points ();

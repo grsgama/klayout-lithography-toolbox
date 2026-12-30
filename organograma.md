@@ -133,7 +133,7 @@ com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferrame
       `tools.py` grava o PNG
 - [x] Testado na tela do emulador: anel, área, script, salvar PNG, imagem de fundo, busca de ferramenta e de formas. As
       outras ferramentas foram testadas só pelo editor (Linux, Android x86_64 e ARM em `qemu`), não pela tela
-- [ ] **Falta do KLayout:** LVS e extração de netlist, Gerber e LEF/DEF, tecnologias, propriedades de usuário,
+- [ ] **Falta do KLayout:** LVS e extração de netlist, LEF/DEF, tecnologias, propriedades de usuário,
       várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
 - [ ] **Falta do LayoutEditor:** editor de esquemas, macros em C++, vetorizar imagem.
       Inventário feito só pela documentação pública: o programa não foi instalado
@@ -213,6 +213,20 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [ ] Camadas encostadas ou sobrepostas são sólidos separados: não há união booleana. Limite: 300 mil triângulos
 - [ ] O STL não guarda cores nem nomes de camadas: para separar materiais, exportar uma camada por vez (a posição
       em X e Y é a mesma; em Z, cada arquivo começa em 0)
+
+#### Versão 0.11: Gerber (pedido do usuário)
+
+- [x] `gerber.py`, leitura: Gerber RS-274X e furação Excellon, sozinhos ou em ZIP (uma camada por arquivo, com o nome dele).
+      O KLayout lê por um projeto `.pcb` temporário. ZIP: até 200 arquivos e 200 MB descompactados
+- [x] Gravação: ZIP com um `.gbr` por camada da célula mostrada, em mm com 6 decimais (exato para 1 nm). O KLayout não grava
+      Gerber. O número da camada vai em um comentário (`G04 Layer 5/0 nome*`), que o app lê de volta
+- [x] Motor: módulo `pcb` incluído no `CMakeLists.txt`, e dois defeitos do KLayout corrigidos em `android.patch`: arcos com só
+      32 lados por volta e furo redondo ignorado em aberturas retangulares e poligonais. **O KLayout do computador (0.30.14)
+      continua com os dois defeitos.** Quem já tem o motor compilado precisa apagar a pasta `work` para aplicar o patch
+- [x] Conferido: 166 PCells gravadas e lidas sem nenhuma diferença; 4 arquivos do KiCad comparados com um leitor independente
+      (`gerbonara`), com até 0,03% de diferença, nas curvas
+- [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
+- [x] Furação sem unidade ou formato: o KLayout a deixava vazia sem avisar; o app mostra um erro (`_check_drills`)
 
 ### Como montar o APK
 

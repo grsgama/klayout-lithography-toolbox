@@ -5,12 +5,14 @@
 """
 import ast
 import json
+import math
 import os
 import pathlib
 import struct
 import sys
 import tempfile
 import traceback
+import zipfile
 import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -21,6 +23,7 @@ import pya  # noqa: E402
 import app_bridge  # noqa: E402
 import cnst_extended as ex  # noqa: E402
 import drc  # noqa: E402
+import gerber  # noqa: E402
 import messages  # noqa: E402
 import tools  # noqa: E402
 import view3d  # noqa: E402
@@ -421,6 +424,120 @@ def _run(e, *rules):
     for _ in rules:
         e.drc_step()
     return [r["count"] for r in state(e)["drc"]["rules"]]
+
+
+def test_gerber():
+    head = "%FSLAX24Y24*%\n%MOIN*%\n%ADD10C,0.04*%\n%ADD11R,0.1X0.05*%\n%ADD12R,0.1X0.1X0.04*%\n%ADD13P,0.1X4X0X0.04*%\n%ADD14R,0.1X0.1X0.04X0.02*%\n"
+    circle = "G75*\nG36*\nX20000Y0D02*\nG03*\nX20000Y0I5000J0D01*\nG37*\nG01*\n"
+    drill = "M48\nMETRIC,TZ\nT1C0.500\n%\nT1\nX1.0Y2.0\nX4.0Y2.0\nM30\n"
+    round_hole = math.pi * 0.02 ** 2
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "open.bin")
+
+        def area(body):
+            """In square inches."""
+            pathlib.Path(path).write_text(head + body + "M02*\n")
+            e = fresh()
+            check("nothing to ask", e.import_fields(path), "[]")
+            e.open(path)
+            check("nothing left behind", os.listdir(folder), ["open.bin"])
+            return pya.Region(e.cell.begin_shapes_rec(e.layout.layer_indexes()[0])).merged().area() / 25.4e6 ** 2
+
+        near("flash", area("D11*\nX0Y0D03*\n"), 0.005, 1e-4)
+        near("line", area("D10*\nX0Y0D02*\nX10000Y0D01*\n"), 0.04 + round_hole, 1e-3)
+        near("clear", area("D11*\nX0Y0D03*\n%LPC*%\nD10*\nX0Y0D03*\n"), 0.005 - round_hole, 1e-3)
+        near("hole of four sides", area("D14*\nX0Y0D03*\n"), 0.01 - 0.0008, 1e-3)
+        # Corrected in android.patch, not in the KLayout of PyPI
+        if sys.platform == "android":
+            near("arc", area(circle), math.pi / 4, 1e-3)
+            near("round hole of a rectangle", area("D12*\nX0Y0D03*\n"), 0.01 - round_hole, 1e-3)
+            near("round hole of a polygon", area("D13*\nX0Y0D03*\n"), 0.005 - round_hole, 1e-3)
+        else:
+            near("arc", area(circle), math.pi / 4, 1e-2)
+
+        pathlib.Path(path).write_text(drill)
+        e = fresh()
+        e.open(path)
+        check("drill", str(e.cell.dbbox()), "(750,1750;4250,2250)")
+        pathlib.Path(path).write_text(drill.replace("METRIC,TZ\n", "").replace(".0", "0000"))
+        raises("drill without unit", "no unit", e.open, path)
+        pathlib.Path(path).write_text("M48\nINCH,TZ\nT1C0.0200\n%\nT1\nX10000Y20000\nM30\n")
+        e.open(path)
+        check("drill in inches", str(e.cell.dbbox()), "(25146,50546;25654,51054)")
+        pathlib.Path(path).write_text("M48\nMETRIC,TZ\n%\nM30\n")
+        e.open(path)
+        check("no holes", e.cell.dbbox().empty())
+
+        def pack(**files):
+            with zipfile.ZipFile(path, "w") as f:
+                for name, data in files.items():
+                    f.writestr(name.replace("__", "/"), data)
+
+        flash = head + "D11*\nX0Y0D03*\nM02*\n"
+        pack(**{"b__Cu &<top>.gbr": flash, "b__drill.drl": drill, "notes.txt": "nothing", "a.gbr": flash, "..__..__evil.gbr": flash})
+        e = fresh()
+        e.open(path)
+        check("layers of the ZIP", sorted(i.to_s() for i in e.layout.layer_infos()), ["Cu_top (3/0)", "a (2/0)", "drill (4/0)", "evil (1/0)"])
+        check("not changed", state(e)["changed"], False)
+        check("nothing outside of the folder", os.listdir(folder), ["open.bin"])
+        width = e.cell.dbbox().width()
+        pack(**{"notes.txt": "nothing"})
+        raises("no Gerber", "no Gerber files", e.open, path)
+        pathlib.Path(path).write_bytes(b"PK\x03\x04 cut")
+        raises("bad ZIP", "", e.open, path)
+        pack(a=flash)
+        limit, gerber.MAX_SIZE = gerber.MAX_SIZE, 50
+        raises("large ZIP", "too large", e.open, path)
+        gerber.MAX_SIZE = limit
+        pathlib.Path(path).write_text(head + "D99*\nX0Y0D03*\nM02*\n")
+        raises("unknown aperture", "", e.open, path)
+        check("layout kept", e.cell.dbbox().width(), width)
+
+        # Written and read again: nothing may change
+        target = os.path.join(folder, "a.zip")
+
+        def same(name, layout, cell):
+            other = fresh()
+            other.open(target)
+            count = 0
+            for index in layout.layer_indexes():
+                region = pya.Region(cell.begin_shapes_rec(index)).merged()
+                if region.is_empty():
+                    continue
+                count += 1
+                found = other.layout.find_layer(layout.get_info(index))
+                check(name + " layer", found is not None)
+                if found is not None:
+                    check(name, (region ^ pya.Region(other.cell.begin_shapes_rec(found))).area(), 0)
+            check(name + " layers", len(other.layout.layer_indexes()), count)
+
+        e = drawn((0, 0, 10, 10), (10, 10, 20, 20), (-5000, -7000, -4990.001, -6999))
+        nested = pya.Region(pya.Box(0, 0, 1000, 1000))
+        for size, dark in ((100, False), (200, True), (300, False)):
+            box = pya.Region(pya.Box(size, size, 1000 - size, 1000 - size))
+            nested = nested + box if dark else nested - box
+        e.cell.shapes(e.layout.layer(12, 3, "metal*%é")).insert(nested)
+        e.cell.shapes(e.layout.layer(14, 0)).insert(pya.Text("only a label", pya.Trans()))
+        e.save(target)
+        with zipfile.ZipFile(target) as f:
+            check("names", sorted(f.namelist()), ["1_0.gbr", "metal-12_3.gbr"])
+        same("islands in holes", e.layout, e.cell)
+        raises("empty", "nothing to save", fresh().save, target)
+        huge = drawn((0, 0, 1, 1))
+        huge.layout.dbu = 100
+        huge.cell.shapes(0).insert(pya.Box(0, 0, 200000, 1))
+        raises("too large to write", "too large for Gerber", huge.save, target)
+        done = 0
+        for library in app_bridge.LIBRARIES:
+            for name in pya.Library.library_by_name(library).layout().pcell_names():
+                layout = pya.Layout()
+                cell = layout.create_cell(name, library, {})
+                if sum(pya.Region(cell.begin_shapes_rec(i)).count() for i in layout.layer_indexes()) > 2000:
+                    continue
+                gerber.write(layout, cell, target)
+                same(name, layout, cell)
+                done += 1
+        check("PCells in Gerber", done > 100)
 
 
 def test_drc():
@@ -1125,7 +1242,7 @@ def test_messages():
             return ["".join(p.value if isinstance(p, ast.Constant) else "{}" for p in node.values)]
         return [node.value] if isinstance(node, ast.Constant) else []
     root = HERE.parent.parent
-    files = [HERE / f"{n}.py" for n in ("editor", "drc", "view3d", "app_bridge", "dxf")] + [root / "python" / "cnst_extended.py"]
+    files = [HERE / f"{n}.py" for n in ("editor", "drc", "view3d", "app_bridge", "dxf", "gerber")] + [root / "python" / "cnst_extended.py"]
     found = [t for f in files for n in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
              if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) for a in n.exc.args for t in templates(a)]
     check("messages found", len(found) > 60)
