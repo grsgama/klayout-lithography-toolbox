@@ -80,7 +80,8 @@ def _layers(folder, files):
             while (number, 0) in used:
                 number += 1
             used.add((number, 0))
-            kept[i] = pya.LayerInfo(number, 0, re.sub(r"[^\w.+-]+", "_", title).strip("_"))
+            # KLayout puts names with other signs between quotes
+            kept[i] = pya.LayerInfo(number, 0, re.sub(r"\W+", "_", title).strip("_"))
     return kept
 
 

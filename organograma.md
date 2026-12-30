@@ -225,6 +225,8 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       continua com os dois defeitos.** Quem já tem o motor compilado precisa apagar a pasta `work` para aplicar o patch
 - [x] Conferido: 166 PCells gravadas e lidas sem nenhuma diferença; 4 arquivos do KiCad comparados com um leitor independente
       (`gerbonara`), com até 0,03% de diferença, nas curvas
+- [x] Defeito antigo do editor corrigido: o desenho saía incompleto em layouts pesados ou aparelhos lentos, porque o KLayout
+      desenhava em outra thread e `frame` não esperava. Agora `drawing-workers` é 0 (teste `complete_frame`)
 - [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
 - [x] Furação sem unidade ou formato: o KLayout a deixava vazia sem avisar; o app mostra um erro (`_check_drills`)
 

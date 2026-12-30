@@ -78,6 +78,8 @@ class Editor:
         self.view = LayoutView(True, self.manager)
         for key, value in CONFIG.items():
             self.view.set_config(key, value)
+        # Without another thread: frame would not wait for it, and show only part of the shapes
+        self.view.set_config("drawing-workers", "0")
         self.size = (800, 600)
         self.mode = "select"
         self.drag = None

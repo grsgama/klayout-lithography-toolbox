@@ -11,6 +11,7 @@ import pathlib
 import struct
 import sys
 import tempfile
+import time
 import traceback
 import zipfile
 import zlib
@@ -1270,6 +1271,18 @@ def test_messages():
                 check("grating fails", False)
     finally:
         e.set_language("en")
+
+
+def test_complete_frame():
+    e = fresh()
+    shapes = e.cell.shapes(e.layout.find_layer(1, 0))
+    for i in range(200):
+        for j in range(300):
+            shapes.insert(pya.Polygon.ellipse(pya.Box(i * 1000, j * 1000, i * 1000 + 700, j * 1000 + 700), 16))
+    e.view.zoom_fit()
+    first = e.frame()
+    time.sleep(1)
+    check("all shapes in the first frame", first == e.frame())
 
 
 def test_view():
