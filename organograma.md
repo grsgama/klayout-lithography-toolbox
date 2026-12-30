@@ -211,7 +211,8 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       exportar com uma camada oculta em tamanho real, nome repetido
 - [ ] Não testado: tablet real, abrir o STL em um fatiador ou programa de CAD
 - [ ] Camadas encostadas ou sobrepostas são sólidos separados: não há união booleana. Limite: 300 mil triângulos
-- [ ] O STL não guarda cores nem nomes de camadas: para separar materiais, exportar uma camada por vez (a posição é a mesma)
+- [ ] O STL não guarda cores nem nomes de camadas: para separar materiais, exportar uma camada por vez (a posição
+      em X e Y é a mesma; em Z, cada arquivo começa em 0)
 
 ### Como montar o APK
 
@@ -300,5 +301,7 @@ Editor do app Android: `python android/python/test_editor.py`
       acessível com `git checkout 08af84e`. A sessão do Claude não consegue enviar tags (erro 403)
 - [x] Branch `develop` criada a partir da `main` em 29/12/2026. Fluxo: `feature/*` → `develop` → `main`
 - [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/exportar-stl` (app 0.10.0) juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` para a `main` depois do teste da 0.10.0 no tablet
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
