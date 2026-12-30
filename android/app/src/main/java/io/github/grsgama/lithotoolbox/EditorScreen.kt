@@ -76,8 +76,6 @@ private val TOOLS = listOf(
     "path" to R.string.tool_path, "text" to R.string.tool_text, "instance" to R.string.tool_instance,
 )
 
-private const val MIME = "application/octet-stream"
-
 @Composable
 fun EditorScreen(model: EditorModel) {
     var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
@@ -167,24 +165,24 @@ private fun MenuBar(
     val saved = stringResource(R.string.saved)
     val some = state.selected > 0
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::open) }
-    val saveGds = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val saveGds = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.saveAs(it, "gds", saved) }
     }
-    val saveOas = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val saveOas = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.saveAs(it, "oas", saved) }
     }
     val exported = stringResource(R.string.exported)
-    val exportDxf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val exportDxf = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.export(it, "dxf", exported) }
     }
-    val exportCif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val exportCif = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.export(it, "cif", exported) }
     }
     val openRules = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::openRules) }
-    val saveRules = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val saveRules = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.saveRules(it, saved) }
     }
-    val exportErrors = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val exportErrors = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.exportErrors(it, saved) }
     }
     val base = model.fileName.substringBeforeLast('.')
@@ -371,7 +369,7 @@ private fun StatusBar(model: EditorModel, dialog: (Dialog) -> Unit) {
 
 private fun share(context: Context, file: File) {
     val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-    val send = Intent(Intent.ACTION_SEND).setType(MIME).putExtra(Intent.EXTRA_STREAM, uri)
+    val send = Intent(Intent.ACTION_SEND).setType(UNKNOWN_TYPE).putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
         context.startActivity(Intent.createChooser(send, file.name))

@@ -9,7 +9,6 @@ import android.opengl.Matrix
 import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -489,7 +488,7 @@ private fun StlDialog(model: EditorModel, mesh: Mesh, stack: List<StackLayer>, v
     var zoomZ by rememberSaveable { mutableStateOf("1") }
     val done = stringResource(R.string.saved)
     val size = stlSize(mesh, stack, scale, zoomZ)
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/stl")) { uri ->
+    val save = rememberLauncherForActivityResult(CreateFile()) { uri ->
         if (uri != null) model.saveStl(uri, stack.map { it.name }, scale, zoomZ, visibleOnly, done)
         close()
     }

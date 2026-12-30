@@ -206,6 +206,10 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       porque o Delaunay do KLayout acrescenta pontos nas bordas. A malha da tela (`_solid`) **não** é fechada: não usar no STL
 - [x] Teste `stl`: nenhuma borda aberta, nenhuma face invertida e volume igual ao do KLayout nas PCells com até 5.000 bordas.
       Cinco arquivos conferidos também com um programa independente (`trimesh`)
+- [x] `CreateFile.kt`: pergunta ao Android o tipo de cada extensão. Com outro tipo, um nome repetido virava `a.stl (1)`
+- [x] Android x86_64 e ARM simulado sem falhas (ARM: 9,5 min com o emulador ligado). Na tela do emulador: exportar tudo,
+      exportar com uma camada oculta em tamanho real, nome repetido
+- [ ] Não testado: tablet real, abrir o STL em um fatiador ou programa de CAD
 - [ ] Camadas encostadas ou sobrepostas são sólidos separados: não há união booleana. Limite: 300 mil triângulos
 - [ ] O STL não guarda cores nem nomes de camadas: para separar materiais, exportar uma camada por vez (a posição é a mesma)
 
