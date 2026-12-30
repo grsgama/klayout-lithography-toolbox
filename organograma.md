@@ -284,5 +284,6 @@ Editor do app Android: `python android/python/test_editor.py`
 - [ ] Opcional: tag `v0.0.1` no commit `08af84e`, a versão anterior às correções do PR #1. Sem a tag, ela continua
       acessível com `git checkout 08af84e`. A sessão do Claude não consegue enviar tags (erro 403)
 - [x] Branch `develop` criada a partir da `main` em 29/12/2026. Fluxo: `feature/*` → `develop` → `main`
-- [ ] Juntar `feature/melhorias-0.9.1` à `develop` (ainda sem pull request)
+- [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` para a `main` depois do teste da 0.9.1 no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
