@@ -47,13 +47,20 @@ data class DrcResult(val name: String, val count: Int, val listed: Int, val miss
  */
 data class Drc(val check: Boolean, val results: List<DrcResult>, val rule: Int, val index: Int, val text: String, val outdated: Boolean)
 
+/** An open layout. */
+data class Document(val id: Int, val name: String, val changed: Boolean)
+
 /** What editor.py says after each action. Layers, cells and [drc] are null if they have not changed. */
 data class EditorState(
     val mode: String = "select",
     val undo: String? = null,
     val redo: String? = null,
     val changed: Boolean = false,
-    val changes: Int = 0,
+    val documents: List<Document> = emptyList(),
+    /** The id of the one being shown. */
+    val document: Int = 0,
+    /** The session does not have the last changes yet. */
+    val unkept: Boolean = false,
     val selected: Int = 0,
     val drawing: Boolean = false,
     val clipboard: Boolean = false,
@@ -77,7 +84,11 @@ fun parseState(text: String, decode: (String) -> ByteArray): EditorState {
         undo = optional("undo"),
         redo = optional("redo"),
         changed = json.getBoolean("changed"),
-        changes = json.getInt("changes"),
+        documents = json.getJSONArray("documents").objects().map {
+            Document(it.getInt("id"), it.getString("name"), it.getBoolean("changed"))
+        },
+        document = json.getInt("document"),
+        unkept = json.getBoolean("unkept"),
         selected = json.getInt("selected"),
         drawing = json.getBoolean("drawing"),
         clipboard = json.getBoolean("clipboard"),

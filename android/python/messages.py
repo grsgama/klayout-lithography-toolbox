@@ -45,6 +45,9 @@ PORTUGUESE = {
     "There is already a rule named '{}'": "Já existe uma regra chamada '{}'",
     "There are no rules": "Não há regras",
     "Run the check first": "Faça a verificação primeiro",
+    # documents.py
+    "This layout is not open any more": "Este layout não está mais aberto",
+    "No more than {} layouts can be open: close one first": "Só é possível abrir {} layouts ao mesmo tempo: feche um antes",
     # gerber.py
     "The ZIP is too large": "O ZIP é grande demais",
     "The ZIP cannot be read": "Não foi possível ler o ZIP",

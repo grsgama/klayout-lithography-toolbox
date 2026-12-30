@@ -72,7 +72,46 @@ def _parse_layer(text):
     return info
 
 
+def copy_cell(cell, target, done):
+    """Copies a cell with all those inside it to another layout. PCells stay PCells, and sizes in µm stay the
+    same. done has the cells already copied: index in the source, index in the target. Returns the new index."""
+    index = cell.cell_index()
+    if index in done:
+        return done[index]
+    library = cell.library() if cell.is_library_cell() else None
+    if library is not None and cell.is_pcell_variant():
+        done[index] = target.add_pcell_variant(library, cell.pcell_id(), cell.pcell_parameters())
+    elif library is not None:
+        done[index] = target.add_lib_cell(library, cell.library_cell_index())
+    else:
+        source = cell.layout()
+        children = {i: copy_cell(source.cell(i), target, done) for i in cell.each_child_cell()}
+        new = target.create_cell(cell.basic_name() if cell.is_proxy() else cell.name)
+        new.copy_shapes(cell)
+        for instance in cell.each_inst():
+            array = instance.dcell_inst
+            array.cell_index = children[instance.cell_index]
+            new.insert(array)
+        done[index] = new.cell_index()
+    return done[index]
+
+
+class Clipboard:
+    """Has its own copy of the cells: the layout they came from may be closed before they are pasted."""
+
+    def __init__(self, editor, layout, top, instances):
+        self.source = editor.opened
+        self.layout = layout
+        self.top = top
+        self.cells = {}  # index in the source: index in the copy
+        for instance in instances:
+            copy_cell(instance.cell, layout, self.cells)
+        self.instances = [(i.cell_index, i.cell.name, i.dcell_inst.dup()) for i in instances]
+
+
 class Editor:
+    count = 0
+
     def __init__(self):
         self.manager = pya.Manager()
         self.view = LayoutView(True, self.manager)
@@ -87,6 +126,8 @@ class Editor:
         self.last = (0, 0)
         self.start = None
         self.clipboard = None
+        self.pasted = None  # clipboard, {cell in it: (cell here, its name)}
+        self.opened = 0
         self.pcell = None  # (library, name, values) of the instance tool
         self.saved = 0
         self.changes = 0
@@ -110,7 +151,18 @@ class Editor:
     def cell(self):
         return self.view.active_cellview().cell
 
+    def close(self):
+        """The editor cannot be used after this."""
+        self.drc.clear()
+        self.view.cancel()
+        self.view._destroy()
+        self.manager._destroy()
+
     def _reset(self):
+        # Different for each layout, also after an editor is closed and another one takes its place in memory
+        Editor.count += 1
+        self.opened = Editor.count
+        self.pasted = None
         self.drc.clear()
         self.bookmarks = {}
         self.set_mode("select")
@@ -446,6 +498,8 @@ class Editor:
             self.view.transaction(name.replace("_", " ").capitalize())
             try:
                 method(*args)
+                # Now, so that one undo takes back the layout and the list of layers
+                self._update_layers()
             finally:
                 self.view.commit()
         self._guard(run)
@@ -510,46 +564,78 @@ class Editor:
         shapes, instances = self._split()
         clip = pya.Layout()
         clip.dbu = self.layout.dbu
-        top = clip.create_cell("CLIP")
+        top = clip.create_cell("$CLIPBOARD$")
         for layer, shape in shapes:
             top.shapes(clip.layer(self.layout.get_info(layer))).insert(shape)
-        # Cells are only valid in the layout where they were copied
-        self.clipboard = (clip, [(i.cell_index, i.cell.name, i.cell_inst.dup()) for i in instances])
+        self.clipboard = Clipboard(self, clip, top, instances)
 
     def do_cut(self):
         self.do_copy()
         self.do_delete()
 
     def do_paste(self):
-        """At the same place, selected, and moved a little so that it can be seen."""
-        if self.clipboard is None:
+        """Selected. In the same layout, moved a little so that it can be seen; in another one, at the same place."""
+        clip = self.clipboard
+        if clip is None:
             raise ValueError("Nothing was copied")
-        clip, cells = self.clipboard
-        grid = float(self.view.get_config("edit-grid") or 0) or self.layout.dbu
-        step = max(grid, math.ceil(24 * self.view.box().width() / self.size[0] / grid) * grid)
-        move = pya.Trans(pya.Vector(round(step / self.layout.dbu), -round(step / self.layout.dbu)))
+        here = clip.source == self.opened
+        move = pya.Vector()
+        if here:
+            grid = float(self.view.get_config("edit-grid") or 0) or self.layout.dbu
+            step = max(grid, math.ceil(24 * self.view.box().width() / self.size[0] / grid) * grid)
+            move = pya.Vector(round(step / self.layout.dbu), -round(step / self.layout.dbu))
+        scale = clip.layout.dbu / self.layout.dbu
+        same = abs(scale - 1) < 1e-9
+        trans = pya.Trans(move) if same else pya.ICplxTrans(scale, 0, False, move)
+        cells = []
+        for index, name, array in clip.instances:
+            if here:
+                if not self.layout.is_valid_cell_index(index) or self.layout.cell(index).name != name:
+                    raise ValueError(f"Cell '{name}' is not in this layout")
+                if index == self.cell.cell_index() or self.cell.cell_index() in self.layout.cell(index).called_cells():
+                    raise ValueError(f"Cell '{name}' cannot be placed inside itself")
+            else:
+                index = self._pasted_cell(clip, clip.cells[index])
+            cells.append((index, array))
         shapes, instances = [], []
-        for li in clip.layer_indexes():
-            layer = self.layout.layer(clip.get_info(li))
-            for shape in clip.top_cell().shapes(li).each():
-                shapes.append((layer, self.cell.shapes(layer).insert(shape, move)))
-        for index, name, array in cells:
-            if not self.layout.is_valid_cell_index(index) or self.layout.cell(index).name != name:
-                raise ValueError(f"Cell '{name}' is not in this layout")
-            if index == self.cell.cell_index() or self.cell.cell_index() in self.layout.cell(index).called_cells():
-                raise ValueError(f"Cell '{name}' cannot be placed inside itself")
-            instances.append(self.cell.insert(self._moved(array, move)))
+        for li in clip.layout.layer_indexes():
+            layer = None
+            for shape in clip.top.shapes(li).each():
+                if layer is None:
+                    layer = self.layout.layer(clip.layout.get_info(li))
+                shapes.append((layer, self.cell.shapes(layer).insert(shape, trans)))
+        for index, array in cells:
+            array = array.dup()
+            array.cell_index = index
+            array.transform(pya.DTrans(move.to_dtype(self.layout.dbu)))
+            instances.append(self.cell.insert(array))
         self._select(shapes, instances)
+        if not here and not self.view.box().overlaps(self.view.selection_bbox()):
+            self.view.zoom_fit_sel()
 
-    @staticmethod
-    def _moved(array, move):
-        array = array.dup()
-        array.transform(move)
-        return array
+    def _pasted_cell(self, clip, index):
+        """The copy in this layout of a cell of the clipboard. Pasted twice, it is still one cell."""
+        if self.pasted is None or self.pasted[0] is not clip:
+            self.pasted = (clip, {})
+        done = self.pasted[1]
+        if index in done:
+            old, name = done[index]
+            # An undo may have removed it
+            if (self.layout.is_valid_cell_index(old) and self.layout.cell(old).name == name
+                    and old != self.cell.cell_index() and self.cell.cell_index() not in self.layout.cell(old).called_cells()):
+                return old
+        new = copy_cell(clip.layout.cell(index), self.layout, {})
+        done[index] = (new, self.layout.cell(new).name)
+        return new
 
     def do_duplicate(self):
-        self.do_copy()
-        self.do_paste()
+        """What was copied before stays in the clipboard."""
+        before = self.clipboard
+        try:
+            self.do_copy()
+            self.do_paste()
+        finally:
+            self.clipboard = before
 
     def do_transform(self, kind):
         shapes, instances = self._split()

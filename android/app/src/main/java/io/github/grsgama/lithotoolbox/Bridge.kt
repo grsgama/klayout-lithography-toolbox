@@ -6,7 +6,7 @@ import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 
-/** Calls android/python/editor.py. Slow: never use it on the main thread. */
+/** Calls android/python/documents.py, and through it the editor of the layout being shown. Slow: never use it on the main thread. */
 class Bridge(context: Context) {
     private val library: PyObject
     private val editor: PyObject
@@ -14,7 +14,7 @@ class Bridge(context: Context) {
     init {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context))
         library = Python.getInstance().getModule("app_bridge")
-        editor = Python.getInstance().getModule("editor").callAttr("Editor")
+        editor = Python.getInstance().getModule("documents").callAttr("Documents")
     }
 
     fun catalog(): String = catching { library.callAttr("catalog") }.toString()
