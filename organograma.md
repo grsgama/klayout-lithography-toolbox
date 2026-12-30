@@ -1,7 +1,7 @@
 # Organograma do projeto
 
 > Leia este arquivo antes de começar qualquer tarefa e atualize-o ao terminar.
-> Última atualização: 2026-12-28
+> Última atualização: 2026-12-30
 
 ## Objetivo
 
@@ -18,6 +18,13 @@ KLayout (inicialização)
         ├── python/cnst_extended_pcells.py   demais classes PCell (parâmetros e produce_impl)
         └── python/cnst_extended.py          funções de desenho (geometria)
 
+pymacros/litho_menu.lym     cria o menu "Litho Toolbox" no KLayout do computador
+└── python/litho_menu.py    janelas e ações do menu (usa o Qt do KLayout; não vai no app)
+    ├── python/litho_barcodes.py    códigos de barras, QR e Data Matrix  ─┐ usados também
+    └── python/litho_gerber.py      lê e grava Gerber                    ─┘ pelo app
+python/install_packages.py  baixa segno e ppf.datamatrix, com hash (install.sh e android/klayout/build.py)
+
+python/test_menu.py         testa o menu dentro do programa KLayout
 python/test_all_pcells.py   instancia todas as PCells com os valores padrão
 install.sh                  copia o pacote para ~/.klayout/salt (Linux/macOS)
 grain.xml                   metadados do pacote (versão 0.0.1)
@@ -177,7 +184,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 
 #### Versão 0.9: códigos de barras (pedido do usuário)
 
-- [x] Ferramentas → Desenhar formas → "Código de barras, QR ou Data Matrix" e "Série numerada de códigos" (`barcodes.py`,
+- [x] Ferramentas → Desenhar formas → "Código de barras, QR ou Data Matrix" e "Série numerada de códigos" (`python/litho_barcodes.py`,
       `tools.py`): Data Matrix, QR e Code 128; texto legível embaixo; versão invertida (desenha o fundo)
 - [x] Cada código é uma célula `CODE_...`; a série troca `###` pelo número e recusa códigos encostados
 - [x] QR vem do `segno` (BSD) e Data Matrix do `ppf.datamatrix` (MIT): Python puro, baixados com hash por `klayout/build.py`
@@ -217,7 +224,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 
 #### Versão 0.11: Gerber (pedido do usuário)
 
-- [x] `gerber.py`, leitura: Gerber RS-274X e furação Excellon, sozinhos ou em ZIP (uma camada por arquivo, com o nome dele).
+- [x] `python/litho_gerber.py`, leitura: Gerber RS-274X e furação Excellon, sozinhos ou em ZIP (uma camada por arquivo, com o nome dele).
       O KLayout lê por um projeto `.pcb` temporário. ZIP: até 200 arquivos e 200 MB descompactados
 - [x] Gravação: ZIP com um `.gbr` por camada da célula mostrada, em mm com 6 decimais (exato para 1 nm). O KLayout não grava
       Gerber. O número da camada vai em um comentário (`G04 Layer 5/0 nome*`), que o app lê de volta
@@ -279,11 +286,29 @@ o APK sai com a chave de depuração da máquina e o Android não o aceita como 
 
 Cuidado: uma função Python sem retorno chega ao Kotlin como `null` (ver `Bridge.run`).
 
+## Menu Litho Toolbox no KLayout do computador (branch `feature/menu-klayout`, pedido do usuário)
+
+Decisão: levar as ferramentas exclusivas do app para um menu do próprio KLayout, em vez de criar outro programa.
+
+- [x] Código de barras/QR/Data Matrix, série numerada e **Salvar como Gerber (.zip)**, com a mesma geometria do app
+      (`litho_barcodes.py` e `litho_gerber.py` saíram de `android/python/` e servem aos dois). Português ou inglês, conforme o sistema
+- [x] Um desfazer remove cada ação; se a gravação falha, o arquivo que já existia é mantido
+- [x] `install.sh` baixa `segno` e `ppf.datamatrix`; sem eles (Windows, sem internet), o menu oferece o download
+- [x] Testado no KLayout 0.28.16, sem tela (`python/test_menu.py`); os 10 códigos do GDS foram lidos com o ZXing
+- [x] App com os arquivos movidos: APK montado, testes no Linux e no motor Android (x86_64 e ARM simulado) aprovados
+- [ ] Testar no KLayout do computador do usuário (com tela, e na versão que ele usa)
+- [ ] Ver quais das outras ferramentas do app fazem falta no KLayout. A leitura de Gerber do KLayout 0.30.14 tem dois defeitos
+      corrigidos só no app (arcos com poucos lados e alguns furos ignorados)
+
 ## Como testar
 
 Com o KLayout: `klayout -b -r python/test_all_pcells.py`
 
 Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
+
+Menu do KLayout: `./install.sh` e depois `klayout -e -rm python/test_menu.py` (sem tela: `QT_QPA_PLATFORM=offscreen`; nunca
+com `-z`, porque o Qt encerra ao fechar a primeira janela). O KLayout 0.28.16 do Ubuntu pode travar ao fechar no modo
+de visualização (`double free`), mesmo sem nada deste projeto instalado
 
 Editor do app Android: `python android/python/test_editor.py`
 
@@ -353,6 +378,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `feature/gerber` (app 0.11.0) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/varios-layouts` (app 0.12.0) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/comparar-abas` (app 0.13.0) juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/menu-klayout` (menu no KLayout do computador) juntada à `develop` por pull request, a pedido do usuário
 - [ ] Levar a `develop` para a `main` depois do teste da 0.13.0 (que inclui da 0.10.0 à 0.12.0) no tablet
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
