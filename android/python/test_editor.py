@@ -515,6 +515,80 @@ def test_documents():
         check("many times", len(state(d)["documents"]), 1)
 
 
+def test_fit_stays():
+    d = _documents()
+    d.fit()
+    d.resize(800, 500)
+    check("empty layout", d.view.box().height(), 100.0)
+    d.cell.shapes(0).insert(pya.DBox(0, 0, 300, 200))
+
+    def whole():
+        return d.cell.dbbox().inside(d.view.box())
+
+    d.fit()
+    d.resize(800, 400)  # the tabs appear
+    check("still whole", whole())
+    d.resize(300, 900)  # the tablet is turned
+    check("whole after turning", whole())
+    d.new()
+    d.resize(300, 850)
+    d.show(state(d)["documents"][0]["id"])
+    check("whole in the other tab", whole())
+    # A zoom that the user has chosen is kept
+    d.transform_view(0, 0, 3.0, 100, 100)
+    scale = d.view.box().width() / 300
+    d.resize(600, 800)
+    near("scale kept", d.view.box().width() / 600, scale, 1e-6)
+    # What is drawn after that does not make it jump
+    d.fit()
+    d.action("new_cell", "A")
+    scale = d.view.box().width() / 600
+    d.resize(500, 700)
+    near("scale kept after a change", d.view.box().width() / 500, scale, 1e-6)
+
+
+def test_compare_open():
+    d = _documents()
+    raises("only one", "another tab", d.tool_fields, "compare_open")
+    d.cell.shapes(0).insert(pya.DBox(0, 0, 10, 10))
+    d.cell.shapes(d.layout.layer(5, 0)).insert(pya.DBox(0, 0, 1, 1))
+    first = state(d)["document"]
+    d.new()
+    d.layout.dbu = 0.005
+    d.cell.shapes(d.layout.layer(1, 0)).insert(pya.DBox(0, 0, 10, 10))
+    d.cell.shapes(d.layout.layer(5, 0, "metal")).insert(pya.DBox(0, 0, 1, 1))
+    field = json.loads(d.tool_fields("compare_open"))[0]
+    check("choices", (field["choices"], field["default"]), ([["layout.gds", str(first)]], str(first)))
+
+    def compare(tolerance="0"):
+        text = d.run_tool("compare_open", json.dumps({"other": field["default"], "t": tolerance}))
+        return text, [(r["name"], r["count"]) for r in state(d)["drc"]["rules"]]
+
+    used.add("compare_open")
+    text, rows = compare()
+    check("equal, with another unit and a named layer", ("No differences" in text, rows), (True, [("1/0", 0), ("metal (5/0)", 0)]))
+    d.cell.shapes(0).insert(pya.DBox(20, 0, 21, 1))
+    d.cell.shapes(d.layout.layer(5, 0)).clear()
+    d.cell.shapes(d.layout.layer(7, 0)).insert(pya.DBox(0, 0, 10.02, 10))
+    text, rows = compare()
+    check("both sides", (text, rows), ("", [("1/0: only here", 1), ("metal (5/0): only in layout.gds", 1), ("7/0: only here", 1)]))
+    d.drc_go(1, 0)
+    check("goes to the place", pya.DBox(0, 0, 1, 1).inside(d.view.box()))
+    check("nothing to save or undo", (state(d)["changed"], state(d)["undo"]), (False, None))
+    second = state(d)["document"]
+    d.show(first)
+    d.cell.shapes(d.layout.layer(7, 0)).insert(pya.DBox(0, 0, 10, 10))
+    d.show(second)
+    check("small difference", compare()[1][-1], ("7/0: only here", 1))
+    check("tolerance", compare("0.05")[1][-1], ("7/0", 0))
+    d.new()
+    d.document_saved(state(d)["document"], "layout.gds")
+    d.show(second)
+    check("same names", [c[0] for c in json.loads(d.tool_fields("compare_open"))[0]["choices"]], ["layout.gds (1)", "layout.gds (2)"])
+    d.close(first)
+    raises("closed", "not open", compare)
+
+
 def test_paste_between():
     d = _documents()
     first = state(d)["document"]
@@ -1211,6 +1285,13 @@ def test_tools_files():
         e.cell.shapes(0).insert(pya.DBox(20, 0, 21, 1))
         run(e, "compare", path=path)
         check("different", sum(r["count"] for r in state(e)["drc"]["rules"]), 1)
+        packed = os.path.join(folder, "a.zip")
+        e.save(packed)
+        run(e, "compare", path=packed)
+        check("equal to a Gerber", sum(r["count"] for r in state(e)["drc"]["rules"]), 0)
+        run(e, "import_cell", path=packed, x=100, y=0)
+        check("import of a Gerber", e.cell.dbbox().to_s(), "(0,0;121,10)")
+        e.action("undo")
         run(e, "import_cell", path=path, x=100, y=0)
         check("import", (e.cell.dbbox().to_s(), state(e)["selected"]), ("(0,0;110,10)", 1))
         e.action("undo")
@@ -1295,6 +1376,7 @@ def test_tools_failure():
     # Every tool can at least describe its fields, even with nothing in the layout
     e = fresh()
     e.action("select_all")
+    e.others = lambda: [(1, "other", fresh())]
     for name in tools.TOOLS:
         json.loads(e.tool_fields(name))
     missing = sorted(set(tools.TOOLS) - used)

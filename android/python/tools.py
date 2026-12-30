@@ -19,6 +19,7 @@ from klayout.lay import Annotation, CellView, Image, LayoutView
 
 import barcodes
 import dxf
+import gerber
 
 CATEGORIES = [
     ("shapes", "Draw shapes", "Desenhar formas"),
@@ -1190,7 +1191,7 @@ def _bookmark_goto(e, v):
       Field("unit", "string", "Unit, for DXF only", "Unidade, só para DXF", "1.0", [(str(size), n, n) for n, size, _code in dxf.UNITS]), file="open")
 def _import_cell(e, v):
     other = pya.Layout()
-    with dxf.readable(v["path"]) as source:
+    with (gerber if gerber.is_gerber(v["path"]) else dxf).readable(v["path"]) as source:
         other.read(source, dxf.load_options({"unit": v["unit"]}))
     tops = other.top_cells()
     _need(tops, "The file is empty", "O arquivo está vazio")
@@ -1205,27 +1206,62 @@ def _import_cell(e, v):
     return _("Cells placed: ", "Células inseridas: ") + ", ".join(i.cell.name for i in done)
 
 
+def _differences(e, layout, cell, tolerance):
+    """Of the cell being shown to a cell of another layout: name of the layer, what is only here, only there."""
+    infos = {}
+    for info in [*e.layout.layer_infos(), *layout.layer_infos()]:
+        # The same layer may have a name in only one of them
+        infos.setdefault(info.name if info.is_named() else (info.layer, info.datatype), info)
+    result = []
+    for info in sorted(infos.values(), key=lambda i: (i.layer, i.datatype, i.name)):
+        a, b = (one.find_layer(info) for one in (e.layout, layout))
+        a = pya.Region() if a is None else pya.Region(e.cell.begin_shapes_rec(a))
+        b = pya.Region() if b is None else pya.Region(cell.begin_shapes_rec(b), pya.ICplxTrans(layout.dbu / e.layout.dbu))
+        if a.is_empty() and b.is_empty():
+            continue
+        size = _units(e, tolerance / 2) if tolerance > 0 else 0
+        result.append((info.to_s(), *((d.sized(-size).sized(size) if size else d) for d in (a - b, b - a))))
+    return result
+
+
 @tool("compare", "files", "Compare with a file (XOR)", "Comparar com um arquivo (XOR)", Field("t", "double", "Tolerance (µm)", "Tolerância (µm)", 0), edits=False, file="open")
 def _compare(e, v):
     other = pya.Layout()
-    with dxf.readable(v["path"]) as source:
+    with (gerber if gerber.is_gerber(v["path"]) else dxf).readable(v["path"]) as source:
         other.read(source, dxf.load_options({}))
     tops = [c for c in other.top_cells() if c.name == e.cell.name] or other.top_cells()
     _need(len(tops) == 1, "The file must have one top cell", "O arquivo deve ter uma só célula de topo")
-    results = []
-    infos = {i.to_s(): i for i in [*e.layout.layer_infos(), *other.layer_infos()]}
-    for name, info in sorted(infos.items()):
-        a, b = (layout.find_layer(info) for layout in (e.layout, other))
-        a = pya.Region() if a is None else pya.Region(e.cell.begin_shapes_rec(a))
-        b = pya.Region() if b is None else pya.Region(tops[0].begin_shapes_rec(b), pya.ICplxTrans(other.dbu / e.layout.dbu))
-        if a.is_empty() and b.is_empty():
-            continue
-        difference = a ^ b
-        if v["t"] > 0:
-            size = _units(e, v["t"] / 2)
-            difference = difference.sized(-size).sized(size)
-        results.append((name, difference))
+    results = [(name, (here + there).merged()) for name, here, there in _differences(e, other, tops[0], v["t"])]
     e._show_results(results or [("XOR", pya.Region())])
+
+
+def _other_layouts(e):
+    others = e.others()
+    _need(others, "Open the other layout first, in another tab", "Abra antes o outro layout, em outra aba")
+    names = [name for _number, name, _editor in others]
+    return [[name if names.count(name) == 1 else f"{name} ({names[:i + 1].count(name)})", str(number)]
+            for i, (number, name, _editor) in enumerate(others)]
+
+
+@tool("compare_open", "files", "Compare with another open layout (XOR)", "Comparar com outro layout aberto (XOR)",
+      Field("other", "string", "Layout (the cell shown in it)", "Layout (a célula mostrada nele)", choices=_other_layouts),
+      Field("t", "double", "Tolerance (µm)", "Tolerância (µm)", 0), edits=False)
+def _compare_open(e, v):
+    found = [(name, editor) for number, name, editor in e.others() if str(number) == v["other"]]
+    _need(found, "This layout is not open any more", "Este layout não está mais aberto")
+    title, other = found[0]
+    results = []
+    for name, here, there in _differences(e, other.layout, other.cell, v["t"]):
+        if here.is_empty() and there.is_empty():
+            results.append((name, here))
+        if not here.is_empty():
+            results.append((_(f"{name}: only here", f"{name}: só neste"), here))
+        if not there.is_empty():
+            results.append((_(f"{name}: only in {title}", f"{name}: só em {title}"), there))
+    e._show_results(results or [("XOR", pya.Region())])
+    if all(region.is_empty() for _name, region in results):
+        return _(f"No differences between {e.cell.name} and {other.cell.name} ({title}). Labels are not compared.",
+                 f"Nenhuma diferença entre {e.cell.name} e {other.cell.name} ({title}). Os rótulos não são comparados.")
 
 
 @tool("save_cell", "files", "Save one cell as GDS", "Salvar uma célula em GDS", CELL, edits=False, file="save", file_name="cell.gds")

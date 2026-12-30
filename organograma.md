@@ -247,8 +247,16 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Testes: editor e biblioteca passam no Linux e no motor Android x86_64 e ARM (simulado). No emulador: atualização da
       0.11.0 com desenho não salvo, copiar/colar entre abas, encerramento forçado, fechar, abrir e salvar em GDS
 - [ ] Testar a 0.12.0 em um tablet real
-- [ ] Quando a barra de abas aparece, o desenho já enquadrado fica um pouco cortado (tocar em Enquadrar)
+- [x] Corte do desenho ao aparecer a barra de abas: corrigido na 0.13
 - [ ] Layouts abertos sem alterações não voltam se o Android fechar o app (como antes)
+
+#### Versão 0.13: comparar abas e enquadramento (pedido do usuário)
+
+- [x] Ao mudar o tamanho da tela (barra de abas, girar o tablet), o desenho enquadrado é enquadrado de novo (`Editor.fitted`).
+      Um zoom escolhido pelo usuário, ou um desenho alterado depois do enquadramento, mantém a escala
+- [x] **Ferramentas → Comparar com outro layout aberto (XOR)**: célula mostrada em cada aba, por camada, separando o que
+      existe só em um ou só no outro. Aceita outra unidade (`dbu`) e camada com nome em só um dos dois. Não compara rótulos
+- [x] Comparar com um arquivo e importar como célula agora aceitam Gerber
 
 ### Como montar o APK
 
