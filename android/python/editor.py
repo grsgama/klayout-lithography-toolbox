@@ -129,6 +129,8 @@ class Editor:
         self.pasted = None  # clipboard, {cell in it: (cell here, its name)}
         self.opened = 0
         self.pcell = None  # (library, name, values) of the instance tool
+        self.others = lambda: []  # the other open layouts: number, name and editor, from documents.py
+        self.fitted = None  # box that shows everything, and self.changes when it was made
         self.saved = 0
         self.changes = 0
         self.sent = {}
@@ -208,7 +210,7 @@ class Editor:
         elif self.cell is None:
             self.view.active_cellview().cell = tops[0]
         self._reset()
-        self.view.zoom_fit()
+        self.fit()
 
     def save(self, path):
         """The format is given by the extension. GDS and OASIS keep the PCells; the others only their
@@ -290,10 +292,14 @@ class Editor:
         }
 
     def resize(self, width, height):
-        """Keeps the center and the scale."""
+        """Keeps the center and the scale, or everything in the view if that is what it shows."""
         box, old = self.view.box(), self.size
+        fitted = self.fitted == (box, self.changes)
         self.size = (max(1, width), max(1, height))
         self.view.resize(*self.size)
+        if fitted:
+            self.fit()
+            return
         center = box.center()
         w = box.width() / 2 * self.size[0] / old[0]
         h = box.width() / 2 * self.size[1] / old[0]
@@ -325,6 +331,7 @@ class Editor:
             self.view.zoom_box(pya.DBox(-50, -50, 50, 50))
         else:
             self.view.zoom_fit()
+        self.fitted = (self.view.box(), self.changes)
 
     def fit_selection(self):
         self.view.zoom_fit_sel()

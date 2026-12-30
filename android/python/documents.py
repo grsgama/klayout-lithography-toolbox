@@ -75,6 +75,7 @@ class Documents:
             editor.close()
             raise
         document = Document(number or self.next, name, editor)
+        editor.others = lambda: [(d.id, d.name, d.editor) for d in self.all if d.editor is not editor]
         self.next = max(self.next, document.id + 1)
         before = self.current
         self.all.append(document)

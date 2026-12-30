@@ -247,8 +247,20 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Testes: editor e biblioteca passam no Linux e no motor Android x86_64 e ARM (simulado). No emulador: atualização da
       0.11.0 com desenho não salvo, copiar/colar entre abas, encerramento forçado, fechar, abrir e salvar em GDS
 - [ ] Testar a 0.12.0 em um tablet real
-- [ ] Quando a barra de abas aparece, o desenho já enquadrado fica um pouco cortado (tocar em Enquadrar)
+- [x] Corte do desenho ao aparecer a barra de abas: corrigido na 0.13
 - [ ] Layouts abertos sem alterações não voltam se o Android fechar o app (como antes)
+
+#### Versão 0.13: comparar abas e enquadramento (pedido do usuário)
+
+- [x] Ao mudar o tamanho da tela (barra de abas, girar o tablet), o desenho enquadrado é enquadrado de novo (`Editor.fitted`).
+      Um zoom escolhido pelo usuário, ou um desenho alterado depois do enquadramento, mantém a escala
+- [x] **Ferramentas → Comparar com outro layout aberto (XOR)**: célula mostrada em cada aba, por camada, separando o que
+      existe só em um ou só no outro. Aceita outra unidade (`dbu`) e camada com nome em só um dos dois. Não compara rótulos
+- [x] Comparar com um arquivo e importar como célula agora aceitam Gerber
+- [x] Conferido no emulador: abas sem corte, comparação de layouts diferentes e do mesmo desenho em Gerber e GDS
+- **Não é defeito:** salvar em GDS ou OASIS corta polígonos com furos até a borda, na grade de 1 nm, e a comparação exata mostra
+      lascas menores que isso. Com tolerância de 0,002 µm elas somem
+- [ ] Testar a 0.13.0 em um tablet real
 
 ### Como montar o APK
 
@@ -340,6 +352,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `feature/exportar-stl` (app 0.10.0) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/gerber` (app 0.11.0) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/varios-layouts` (app 0.12.0) juntada à `develop` por pull request, a pedido do usuário
-- [ ] Levar a `develop` para a `main` depois do teste da 0.12.0 (que inclui a 0.10.0 e a 0.11.0) no tablet
+- [x] `feature/comparar-abas` (app 0.13.0) juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` para a `main` depois do teste da 0.13.0 (que inclui da 0.10.0 à 0.12.0) no tablet
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
