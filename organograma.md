@@ -269,7 +269,7 @@ Editor do app Android: `python android/python/test_editor.py`
 ## A fazer
 
 - [x] PR #2, do app, juntado à `main` a pedido do usuário, sem teste da versão 0.9.0 em tablet real
-- [ ] Testar a 0.9.1 no tablet: visão 3D e corte com dois dedos, salvar imagem, códigos de barras
+- [x] 0.9.1 testada no tablet pelo usuário em 30/12/2026: "funcionou" (sem detalhes por função)
 - [x] PR #1 juntado à `main` em 29/12/2026 (commit `c2ab6cb`). Conferido depois, pela IA, no programa KLayout 0.28.16 com a
       `main` instalada pelo `install.sh`: `Rectangular_Array` de `Ring_Disk` mostra 25 anéis, e os dentes dos dois acopladores
       de grade saem a cada 0,600 µm. **O usuário não fez essas conferências**. Ele não fabricou nada com a
@@ -285,5 +285,5 @@ Editor do app Android: `python android/python/test_editor.py`
       acessível com `git checkout 08af84e`. A sessão do Claude não consegue enviar tags (erro 403)
 - [x] Branch `develop` criada a partir da `main` em 29/12/2026. Fluxo: `feature/*` → `develop` → `main`
 - [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
-- [ ] Levar a `develop` para a `main` depois do teste da 0.9.1 no tablet
+- [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
