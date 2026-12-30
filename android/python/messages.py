@@ -84,6 +84,7 @@ PORTUGUESE = {
 WORDS = {
     "Layer": "Camada", "Size": "Tamanho", "Radius": "Raio", "Points": "Pontos", "Columns": "Colunas", "Rows": "Linhas",
     "Rotation": "Rotação", "Thickness": "Espessura", "Grid": "Grade", "Width": "Largura", "Height": "Altura",
+    "Scale": "Escala", "Heights": "Alturas",
 }
 
 

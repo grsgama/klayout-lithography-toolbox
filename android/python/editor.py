@@ -1015,6 +1015,15 @@ class Editor:
             {"name": name, "color": color, "base": self.stack.heights[name][0], "height": self.stack.heights[name][1],
              "spans": spans} for name, color, spans in layers]})
 
+    def stl_save(self, path, options):
+        """options: "layers" to include, "scale" in mm for each µm, "zoom_z" and "visible_only"."""
+        options = json.loads(options)
+        heights = {name: self.stack.heights[name] for name in options["layers"]}
+        data = view3d.stl(self.view, self.cell, heights, _number("Scale", options["scale"]),
+                          _number("Heights", options["zoom_z"]), self.view.box() if options["visible_only"] else None)
+        with open(path, "wb") as f:
+            f.write(data)
+
     def mesh(self, visible_only):
         return view3d.mesh(self.view, self.cell, self.view.box() if visible_only else None)
 

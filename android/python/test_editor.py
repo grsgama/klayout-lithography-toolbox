@@ -1004,6 +1004,85 @@ def test_3d():
     view3d.MAX_TRIANGLES = limit
 
 
+def read_stl(path):
+    """Triangles of a binary STL. Fails if a solid is open, inside out or has a wrong normal."""
+    with open(path, "rb") as f:
+        data = f.read()
+    count, = struct.unpack_from("<I", data, 80)
+    check("size of the file", len(data), 84 + 50 * count)
+    check("binary", not data.startswith(b"solid"))
+    edges, triangles, volume, wrong = {}, [], 0.0, 0
+    for i in range(count):
+        v = struct.unpack_from("<12f", data, 84 + 50 * i)
+        normal, a, b, c = v[:3], v[3:6], v[6:9], v[9:]
+        for edge in ((a, b), (b, c), (c, a)):
+            edges[edge] = edges.get(edge, 0) + 1
+        u, w = [q - p for p, q in zip(a, b)], [q - p for p, q in zip(a, c)]
+        cross = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        wrong += sum(p * q for p, q in zip(cross, normal)) < 0
+        volume += sum(p * q for p, q in zip(cross, a)) / 6
+        triangles.append((a, b, c))
+    check("open edges", sum(n != edges.get((b, a), 0) for (a, b), n in edges.items()), 0)
+    check("wrong normals", wrong, 0)
+    return triangles, volume
+
+
+def test_stl():
+    def save(e, layers, scale="1", zoom_z="1", visible_only=False):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.stl")
+            e.stl_save(path, json.dumps({"layers": layers, "scale": scale, "zoom_z": zoom_z, "visible_only": visible_only}))
+            return read_stl(path)
+    e = drawn((0, 0, 10, 10), (5, 5, 20, 10))
+    e.cell.shapes(e.layout.find_layer(3, 0)).insert(pya.DBox(-10, 0, -5, 5))
+    e.stack_layers()
+    e.stack_set("1/0", "2", "0.5")
+    e.stack_set("3/0", "-1", "3")
+    near("volume", save(e, ["1/0", "3/0"])[1], 150 * 0.5 + 25 * 3, 1e-5)
+    triangles, volume = save(e, ["1/0"], "0,001", "10")
+    near("scale", volume, 150 * 0.5 * 10 * 1e-9, 1e-5)
+    points = [p for t in triangles for p in t]
+    for axis, (low, high) in enumerate(((0.010, 0.030), (0, 0.010), (0, 0.005))):
+        near("low", min(p[axis] for p in points), low, 1e-5)
+        near("high", max(p[axis] for p in points), high, 1e-5)
+    e.view.zoom_box(pya.DBox(0, 0, 5, 5))
+    near("visible", save(e, ["1/0"], visible_only=True)[1], 25 * 0.5, 1e-5)
+    raises("nothing", "nothing to show", save, e, [])
+    raises("scale 0", "positive", save, e, ["1/0"], "0")
+    raises("scale text", "Scale: invalid value", save, e, ["1/0"], "x")
+    raises("heights", "positive", save, e, ["1/0"], "1", "-1")
+    # Parts that touch at a corner
+    near("corner", save(drawn_with_stack((0, 0, 1, 1), (1, 1, 2, 2)), ["1/0"])[1], 2, 1e-5)
+    limit, view3d.MAX_TRIANGLES = view3d.MAX_TRIANGLES, 10
+    raises("too much", "visible area", save, e, ["1/0"])
+    view3d.MAX_TRIANGLES = limit
+    # All PCells that are not too large, against the area of KLayout
+    done = 0
+    for library in app_bridge.LIBRARIES:
+        for name in pya.Library.library_by_name(library).layout().pcell_names():
+            e = fresh()
+            e.choose_pcell(library, name)
+            e.tap(500, 500)
+            layers = view3d.used_layers(e.view, e.cell)
+            regions = [pya.Region(e.cell.begin_shapes_rec(index)).merged() for _, index, _ in layers]
+            if not layers or sum(r.edges().count() for r in regions) > 5000:
+                continue
+            e.stack_layers()
+            for layer, _, _ in layers:
+                e.stack_set(layer, "0", "1")
+            # Rounding of the points that KLayout adds at the boundary: less than 1 nm along it
+            expected, perimeter = sum(r.area() for r in regions) * 1e-6, sum(r.perimeter() for r in regions) * 1e-3
+            check(name + " volume", abs(save(e, [layer for layer, _, _ in layers])[1] - expected) < 1e-3 * perimeter + 1e-4 * expected)
+            done += 1
+    check("PCells in STL", done > 100)
+
+
+def drawn_with_stack(*boxes):
+    e = drawn(*boxes)
+    e.stack_layers()
+    return e
+
+
 def test_section():
     e = drawn((0, 0, 10, 10), (10, 0, 15, 10), (30, 0, 40, 10))
     e.cell.shapes(e.layout.find_layer(2, 0)).insert(pya.DBox(-20, 2, 0, 8))

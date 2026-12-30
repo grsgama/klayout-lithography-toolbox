@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.grsgama.lithotoolbox"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.9.1"
+        versionCode = 12
+        versionName = "0.10.0"
         ndk {
             // arm64-v8a: phones and tablets. x86_64: emulator.
             abiFilters += (findProperty("abis") as String? ?: "arm64-v8a,x86_64").split(",")

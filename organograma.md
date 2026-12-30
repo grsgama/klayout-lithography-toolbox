@@ -152,7 +152,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Conferido: volume e área do topo iguais aos do KLayout, normais para fora. Na tela do emulador: giro, alturas,
       vistas, ocultar, voltar ao app e `Bolometer`
 - [ ] Não testado: gesto de dois dedos na visão 3D (o emulador não simula) e desempenho no tablet
-- [ ] Possíveis próximos passos: exportar STL, ler o script 2.5D (`.lyd25`) do KLayout
+- [ ] Possível próximo passo: ler o script 2.5D (`.lyd25`) do KLayout
 
 #### Versão 0.7: corte transversal (pedido do usuário)
 
@@ -197,6 +197,17 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Testes do editor e da biblioteca: Linux, Android x86_64 e ARM simulado, sem falhas
 - [x] Na tela do emulador: salvamento de imagem que falha não deixa arquivo, salvamentos válidos (PNG e GDS) saem completos,
       e o erro de célula repetida aparece em português
+
+#### Versão 0.10: exportar STL (pedido do usuário)
+
+- [x] Visão 3D → "Exportar STL…": escala (mm no arquivo para cada µm; padrão 1), aumento das alturas (padrão 1) e tamanho
+      final na tela. Só entram as camadas visíveis e, se ligada a opção, só a área visível
+- [x] `view3d.stl`: STL binário, um sólido fechado por polígono. As paredes saem das bordas da triangulação (`_closed`),
+      porque o Delaunay do KLayout acrescenta pontos nas bordas. A malha da tela (`_solid`) **não** é fechada: não usar no STL
+- [x] Teste `stl`: nenhuma borda aberta, nenhuma face invertida e volume igual ao do KLayout nas PCells com até 5.000 bordas.
+      Cinco arquivos conferidos também com um programa independente (`trimesh`)
+- [ ] Camadas encostadas ou sobrepostas são sólidos separados: não há união booleana. Limite: 300 mil triângulos
+- [ ] O STL não guarda cores nem nomes de camadas: para separar materiais, exportar uma camada por vez (a posição é a mesma)
 
 ### Como montar o APK
 

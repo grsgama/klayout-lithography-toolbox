@@ -8,6 +8,9 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -326,6 +329,7 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
     var zoomZ by remember { mutableFloatStateOf(0f) } // 0 until the first mesh
     var maxZoomZ by remember { mutableFloatStateOf(10f) }
     var editing by remember { mutableStateOf<StackLayer?>(null) }
+    var exporting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var view by remember { mutableStateOf<Mesh3dView?>(null) }
     BackHandler(onBack = close)
@@ -378,6 +382,7 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
                     TextButton({ look(-90f, 0f) }) { Text(stringResource(R.string.view_side)) }
                 }
                 SavePicture(model, "3d", mesh != null, stack, zoomZ, ::take)
+                TextButton({ exporting = true }, enabled = mesh != null && stack.any { it.visible }) { Text(stringResource(R.string.stl_open)) }
                 Column(Modifier.padding(horizontal = 12.dp)) {
                     ZoomZ(zoomZ, maxZoomZ) { zoomZ = it }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -394,6 +399,8 @@ fun View3dScreen(model: EditorModel, close: () -> Unit) {
         }
     }
     editing?.let { layer -> HeightDialog(model, layer, { editing = null }) { layers -> stack = stack.withHeights(layers) } }
+
+    mesh?.takeIf { exporting }?.let { StlDialog(model, it, stack.filter { layer -> layer.visible }, visibleOnly) { exporting = false } }
 
     LaunchedEffect(view, mesh) {
         val shown = mesh
@@ -465,3 +472,54 @@ fun HeightDialog(model: EditorModel, layer: StackLayer, close: () -> Unit, done:
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/** The number typed by the user, or null if it is not positive. */
+fun positive(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
+
+/** Largest width, depth and height in mm (less if the layers of the edge are hidden), or null if a value is not valid. */
+fun stlSize(mesh: Mesh, stack: List<StackLayer>, scale: String, zoomZ: String): List<Double>? {
+    val mm = positive(scale) ?: return null
+    val zoom = positive(zoomZ) ?: return null
+    return listOf(mesh.width * mm, mesh.depth * mm, (stack.maxOf { it.top } - stack.minOf { it.base }) * mm * zoom)
+}
+
+@Composable
+private fun StlDialog(model: EditorModel, mesh: Mesh, stack: List<StackLayer>, visibleOnly: Boolean, close: () -> Unit) {
+    var scale by rememberSaveable { mutableStateOf("1") }
+    var zoomZ by rememberSaveable { mutableStateOf("1") }
+    val done = stringResource(R.string.saved)
+    val size = stlSize(mesh, stack, scale, zoomZ)
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/stl")) { uri ->
+        if (uri != null) model.saveStl(uri, stack.map { it.name }, scale, zoomZ, visibleOnly, done)
+        close()
+    }
+    @Composable
+    fun field(title: Int, unit: String, value: String, change: (String) -> Unit) =
+        ParameterField(Param("", stringResource(title), ParamType.DOUBLE, unit, false, value, emptyList()), value, change)
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.stl_title), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column {
+                field(R.string.stl_scale, "mm", scale) { scale = it }
+                field(R.string.stl_heights, "", zoomZ) { zoomZ = it }
+                Text(
+                    size?.let { (x, y, z) -> stringResource(R.string.stl_size, millimeters(x), millimeters(y), millimeters(z)) }
+                        ?: stringResource(R.string.stl_invalid),
+                    Modifier.padding(vertical = 8.dp),
+                )
+                Text(stringResource(R.string.stl_hint), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton({ save.launch(model.fileName.substringBeforeLast('.') + ".stl") }, enabled = size != null) {
+                Text(stringResource(R.string.stl_save))
+            }
+        },
+        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** With 4 digits, never in the notation with exponent. */
+fun millimeters(value: Double): String =
+    java.math.BigDecimal(value).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString()
