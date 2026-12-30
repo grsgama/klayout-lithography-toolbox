@@ -227,6 +227,8 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       (`gerbonara`), com até 0,03% de diferença, nas curvas
 - [x] Defeito antigo do editor corrigido: o desenho saía incompleto em layouts pesados ou aparelhos lentos, porque o KLayout
       desenhava em outra thread e `frame` não esperava. Agora `drawing-workers` é 0 (teste `complete_frame`)
+- [x] No emulador: ZIP do KiCad aberto pela tela (4 camadas) e exportado de novo, sem nenhuma diferença
+- [ ] Testar a 0.11.0 em um tablet real
 - [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
 - [x] Furação sem unidade ou formato: o KLayout a deixava vazia sem avisar; o app mostra um erro (`_check_drills`)
 
