@@ -93,8 +93,7 @@ internal fun ToolsDialog(model: EditorModel, category: String?, close: () -> Uni
 internal fun ToolRunner(model: EditorModel) {
     val scope = rememberCoroutineScope()
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), model::toolFile)
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), model::toolFile)
-    val saveImage = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png"), model::toolFile)
+    val save = rememberLauncherForActivityResult(CreateFile(), model::toolFile)
 
     /** With a file, the tool runs after the file is chosen: errors are shown over the drawing. */
     suspend fun start(tool: Tool, values: Map<String, String>) {
@@ -106,7 +105,6 @@ internal fun ToolRunner(model: EditorModel) {
         when (tool.file) {
             "open" -> open.launch(arrayOf("*/*"))
             "open_image" -> open.launch(arrayOf("image/*"))
-            "save_image" -> saveImage.launch(tool.fileName)
             else -> save.launch(tool.fileName)
         }
     }

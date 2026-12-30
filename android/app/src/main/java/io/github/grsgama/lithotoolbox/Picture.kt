@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +62,7 @@ fun SavePicture(model: EditorModel, suffix: String, enabled: Boolean, stack: Lis
     val density = LocalDensity.current
     val done = stringResource(R.string.saved)
     val note = stringResource(R.string.zoom_z, zoomText(zoomZ))
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+    val save = rememberLauncherForActivityResult(CreateFile()) { uri ->
         if (uri == null) model.picture = null else model.savePicture(uri, done)
     }
     TextButton(

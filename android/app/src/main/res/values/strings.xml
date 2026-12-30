@@ -7,6 +7,14 @@
     <string name="menu_selection">Selection</string>
     <string name="menu_view">View</string>
     <string name="save_picture">Save picture…</string>
+    <string name="stl_open">Export STL…</string>
+    <string name="stl_title">Export STL</string>
+    <string name="stl_scale">Size of 1 µm in the file</string>
+    <string name="stl_heights">Enlarge the heights ×</string>
+    <string name="stl_size">Size: up to %1$s × %2$s × %3$s mm</string>
+    <string name="stl_invalid">Both values must be positive</string>
+    <string name="stl_hint">For the real size, use 0.001 mm. Only the layers visible in this screen are saved. STL has no colors or layer names.</string>
+    <string name="stl_save">Save…</string>
     <string name="section_file">section</string>
     <string name="section">Cross section</string>
     <string name="section_open">Cross section…</string>

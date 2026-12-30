@@ -105,6 +105,73 @@ def mesh(view, cell, box=None):
     return b"".join(parts)
 
 
+def _closed(polygon):
+    """Triangles of the polygon, clockwise, and the edges around them, in database units.
+
+    KLayout may add points at the boundary: the edges come from the triangles, or the solid would
+    not be closed. The mesh of the screen does not need that, and has fewer triangles.
+    """
+    triangles = [[(p.x, p.y) for p in t.each_point_hull()] for t in polygon.delaunay(0.0, 0.0).each()]
+    around = {}
+    for a, b, c in triangles:
+        for start, end in ((a, b), (b, c), (c, a)):
+            if around.get((end, start)):
+                around[end, start] -= 1
+            else:
+                around[start, end] = around.get((start, end), 0) + 1
+    return triangles, [edge for edge, count in around.items() for _ in range(count)]
+
+
+def stl(view, cell, heights, scale, zoom_z, box=None):
+    """Binary STL with one closed solid for each polygon of the layers in heights (base and
+    thickness in µm, by name). The corner of the area and the lowest base are at 0.
+
+    scale: units of the file for each µm (programs take them as mm). zoom_z: enlarges the heights.
+    """
+    if not (0 < scale < math.inf and 0 < zoom_z < math.inf):
+        raise ValueError("The value must be positive")
+    dbu = cell.layout().dbu
+    area = cell.bbox()
+    if box is not None:
+        area &= box.to_itype(dbu)
+    layers = [(index, *heights[name]) for name, index, _color in used_layers(view, cell) if name in heights]
+    if area.empty() or not layers:
+        raise ValueError("There is nothing to show")
+    lowest = min(base for _, base, _ in layers)
+    records = []
+
+    def add(normal, a, b, c):
+        records.append(struct.pack("<12fH", *normal, *a, *b, *c, 0))
+
+    for index, base, thickness in layers:
+        region = pya.Region(cell.begin_shapes_rec_touching(index, area))
+        if box is not None:
+            region &= pya.Region(area)
+        region.min_coherence = True  # parts that touch only at a corner are separate solids
+        bottom, top = ((z - lowest) * scale * zoom_z for z in (base, base + thickness))
+
+        def at(point, z):
+            return (point[0] - area.left) * dbu * scale, (point[1] - area.bottom) * dbu * scale, z
+
+        for polygon in region.merged().each():
+            triangles, edges = _closed(polygon)
+            if len(records) + 2 * (len(triangles) + len(edges)) > MAX_TRIANGLES:
+                raise ValueError("Too much detail for the 3D view. Zoom in, then show only the visible area"
+                                 if box is None else "Too much detail for the 3D view: zoom in further")
+            for a, b, c in triangles:
+                add((0, 0, 1), at(a, top), at(c, top), at(b, top))
+                add((0, 0, -1), at(a, bottom), at(b, bottom), at(c, bottom))
+            for a, b in edges:  # the inside is on the right
+                length = math.dist(a, b)
+                normal = ((a[1] - b[1]) / length, (b[0] - a[0]) / length, 0)
+                add(normal, at(a, bottom), at(b, top), at(b, bottom))
+                add(normal, at(a, bottom), at(a, top), at(b, top))
+    if not records:
+        raise ValueError("There is nothing to show")
+    # It cannot start with "solid", which is for the text format
+    return b"Litho Toolbox".ljust(80, b"\0") + struct.pack("<I", len(records)) + b"".join(records)
+
+
 def section(view, cell, start, end):
     """What a line from start to end, in µm, cuts of each layer: name, color and pairs of
     distances from the start."""

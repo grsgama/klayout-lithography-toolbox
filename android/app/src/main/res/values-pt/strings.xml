@@ -7,6 +7,14 @@
     <string name="menu_selection">Seleção</string>
     <string name="menu_view">Exibir</string>
     <string name="save_picture">Salvar imagem…</string>
+    <string name="stl_open">Exportar STL…</string>
+    <string name="stl_title">Exportar STL</string>
+    <string name="stl_scale">Tamanho de 1 µm no arquivo</string>
+    <string name="stl_heights">Aumentar as alturas ×</string>
+    <string name="stl_size">Tamanho: até %1$s × %2$s × %3$s mm</string>
+    <string name="stl_invalid">Os dois valores devem ser positivos</string>
+    <string name="stl_hint">Para o tamanho real, use 0,001 mm. Só entram as camadas visíveis nesta tela. O STL não guarda cores nem nomes de camadas.</string>
+    <string name="stl_save">Salvar…</string>
     <string name="section_file">corte</string>
     <string name="section">Corte transversal</string>
     <string name="section_open">Corte transversal…</string>

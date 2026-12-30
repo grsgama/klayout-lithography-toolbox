@@ -100,5 +100,14 @@ class ModelTest {
     }
 
     @Test
+    fun sizeOfTheStl() {
+        val mesh = Mesh(2000f, 50f, emptyList())
+        val stack = listOf(StackLayer("1/0", 0, -1f, 1f), StackLayer("2/0", 0, 2f, 0.5f))
+        assertEquals(listOf("2", "0.05", "0.035"), stlSize(mesh, stack, "0,001", "10")?.map(::millimeters))
+        assertEquals("2000", millimeters(2000.0))
+        for (bad in listOf("", "0", "-1", "x", "NaN", "Infinity")) assertEquals(null, stlSize(mesh, stack, bad, "1"))
+    }
+
+    @Test
     fun searchIgnoresAccents() = assertEquals("circulo e selecao", plain("Círculo e Seleção"))
 }

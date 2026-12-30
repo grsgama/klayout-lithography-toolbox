@@ -25,6 +25,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** The image of the layout. The number changes even if the bitmap is the same object. */
@@ -385,13 +386,13 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     fun export(uri: Uri, format: String, done: String) = writeWith("save", uri, "export.$format", done)
 
     /** [function] of editor.py writes a file, which goes to the place chosen by the user. */
-    private fun writeWith(function: String, uri: Uri, name: String, done: String) = launchSafely {
+    private fun writeWith(function: String, uri: Uri, name: String, done: String, vararg args: Any) = launchSafely {
         busy = true
         error = null
         try {
             withContext(Dispatchers.IO) {
                 removingEmpty(uri) {
-                    val file = write(name, function)
+                    val file = write(name, function, *args)
                     onPython { copyTo(uri, file) }
                 }
             }
@@ -403,9 +404,9 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Writes the layout in the cache, where other apps can only read what is shared with them. */
-    private suspend fun write(name: String, function: String = "save"): File = onPython { bridge ->
+    private suspend fun write(name: String, function: String = "save", vararg args: Any): File = onPython { bridge ->
         val folder = File(getApplication<Application>().cacheDir, "export").apply { mkdirs() }
-        File(folder, File(name).name).also { bridge.run(function, it.path) }
+        File(folder, File(name).name).also { bridge.run(function, it.path, *args) }
     }
 
     fun share(onReady: (File) -> Unit) {
@@ -484,6 +485,12 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     // -- 3D view
 
     /** The layers with shapes and their solids, in the same order. */
+    /** The solids of [layers]. [scale]: mm in the file for each µm. */
+    fun saveStl(uri: Uri, layers: List<String>, scale: String, zoomZ: String, visibleOnly: Boolean, done: String) = writeWith(
+        "stl_save", uri, "export.stl", done,
+        JSONObject().put("layers", JSONArray(layers)).put("scale", scale).put("zoom_z", zoomZ).put("visible_only", visibleOnly).toString(),
+    )
+
     suspend fun mesh(visibleOnly: Boolean): Pair<List<StackLayer>, Mesh> = onPython { bridge ->
         parseStack(bridge.text("stack_layers")) to parseMesh(bridge.bytes("mesh", visibleOnly))
     }
