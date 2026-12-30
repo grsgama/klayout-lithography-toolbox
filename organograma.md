@@ -339,6 +339,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/exportar-stl` (app 0.10.0) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/gerber` (app 0.11.0) juntada à `develop` por pull request, a pedido do usuário
-- [ ] Levar a `develop` para a `main` depois do teste da 0.11.0 (que inclui a 0.10.0) no tablet
+- [x] `feature/varios-layouts` (app 0.12.0) juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` para a `main` depois do teste da 0.12.0 (que inclui a 0.10.0 e a 0.11.0) no tablet
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
