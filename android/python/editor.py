@@ -16,6 +16,7 @@ from klayout.lay import ButtonState, LayoutView, ObjectInstPath
 
 import app_bridge
 import drc
+import messages
 import dxf
 import tools
 import view3d
@@ -1018,6 +1019,9 @@ class Editor:
         return view3d.mesh(self.view, self.cell, self.view.box() if visible_only else None)
 
     # -- The tools of tools.py
+
+    def translate(self, message):
+        return messages.translate(message)
 
     def set_language(self, language):
         tools.language = "pt" if language.startswith("pt") else "en"

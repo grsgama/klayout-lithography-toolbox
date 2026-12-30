@@ -111,7 +111,7 @@ mesmas funções do motor (`width_check` etc.).
       computador. O app mostra o progresso e cancela entre regras, não no meio de uma
 - [x] O `.drc` salvo pelo app roda sem alteração na janela do KLayout 0.28.16, com um layout aberto
 - [ ] Não testado: abrir o `.lyrdb` no Marker Browser; botão Cancelar da verificação e "Abrir regras" pela tela
-- [ ] Mensagens de erro do Python aparecem em inglês
+- [x] Mensagens de erro do Python em português: feito na 0.9.1
 
 #### Versão 0.5: ferramentas do KLayout e do LayoutEditor (pedido do usuário: "todas")
 
@@ -137,7 +137,7 @@ com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferrame
       várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
 - [ ] **Falta do LayoutEditor:** editor de esquemas, macros em C++, vetorizar imagem.
       Inventário feito só pela documentação pública: o programa não foi instalado
-- [ ] Se um salvamento falhar, fica no aparelho o arquivo vazio que o Android criou
+- [x] Arquivo vazio deixado por um salvamento que falha: tratado na 0.9.1
 - Atenção: os testes no Android extraído usam uma **cópia** de `android/python` e `python`; atualize-a antes de rodar
 
 #### Versão 0.6: visão 3D das camadas (pedido do usuário)
@@ -186,6 +186,17 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [ ] Data Matrix e Code 128 não aceitam acentos (o QR aceita; o texto embaixo depende da fonte do KLayout)
 - [ ] Quadrados na diagonal se tocam só pelo canto: pode virar erro em DRC ou no processo. Não há opção de folga
 - [ ] Não testado: tablet real, leitura de um código fabricado
+
+#### Versão 0.9.1: mensagens em português e salvamento mais seguro
+
+- [x] `messages.py`: tradução das mensagens de erro do editor, DRC, 3D e PCells. O código continua levantando em inglês, e
+      `Bridge.kt` chama `translate` antes de mostrar. O teste `messages` falha se faltar a tradução de alguma mensagem nova
+- [ ] Continuam em inglês: erros do próprio motor do KLayout (arquivo corrompido, por exemplo) e os nomes dos parâmetros das PCells
+- [x] Se um salvamento falha, o app apaga o arquivo vazio que o Android criou. Só apaga se ele já estava com 0 bytes antes de
+      gravar: um arquivo com conteúdo nunca é apagado (`removingEmpty`, em `EditorModel.kt`)
+- [x] Testes do editor e da biblioteca: Linux, Android x86_64 e ARM simulado, sem falhas
+- [x] Na tela do emulador: salvamento de imagem que falha não deixa arquivo, salvamentos válidos (PNG e GDS) saem completos,
+      e o erro de célula repetida aparece em português
 
 ### Como montar o APK
 
@@ -258,7 +269,7 @@ Editor do app Android: `python android/python/test_editor.py`
 ## A fazer
 
 - [x] PR #2, do app, juntado à `main` a pedido do usuário, sem teste da versão 0.9.0 em tablet real
-- [ ] Testar a 0.9.0 no tablet: visão 3D e corte com dois dedos, salvar imagem, códigos de barras
+- [x] 0.9.1 testada no tablet pelo usuário em 30/12/2026: "funcionou" (sem detalhes por função)
 - [x] PR #1 juntado à `main` em 29/12/2026 (commit `c2ab6cb`). Conferido depois, pela IA, no programa KLayout 0.28.16 com a
       `main` instalada pelo `install.sh`: `Rectangular_Array` de `Ring_Disk` mostra 25 anéis, e os dentes dos dois acopladores
       de grade saem a cada 0,600 µm. **O usuário não fez essas conferências**. Ele não fabricou nada com a
@@ -267,8 +278,12 @@ Editor do app Android: `python android/python/test_editor.py`
       `grain.xml` dizia "Public Domain"). Domínio público do original segundo a busca na web; a página do NIST não abriu daqui
 - [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
-- [ ] `register_library.lym` recarrega só `register_library`, não os módulos `cnst_extended*`
+- [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
+      `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
 - [ ] Comparar a geometria com o original em Java
 - [ ] Opcional: tag `v0.0.1` no commit `08af84e`, a versão anterior às correções do PR #1. Sem a tag, ela continua
       acessível com `git checkout 08af84e`. A sessão do Claude não consegue enviar tags (erro 403)
-- [ ] Fluxo git: criar `develop`, tag/release (nenhuma existe) e usar Conventional Commits
+- [x] Branch `develop` criada a partir da `main` em 29/12/2026. Fluxo: `feature/*` → `develop` → `main`
+- [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
+- [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
+- [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
