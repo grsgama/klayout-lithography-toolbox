@@ -308,6 +308,7 @@ Decisão: levar as ferramentas exclusivas do app para um menu do próprio KLayou
       é corrigido (`CORRECTED_KLAYOUT`)
 - [x] Conferido: 40 Gerber aleatórios e 5 de exemplo iguais aos do motor corrigido, a menos do arredondamento de 0,25 µm dos
       arquivos; KLayout 0.28.16 e 0.30.14 idênticos; 5 arquivos comparados com o `gerbonara`, até 0,03% de diferença
+- [x] Testes do editor e da biblioteca: passam no Linux e no motor Android (x86_64 e ARM simulado). Menu testado no 0.28.16
 - [ ] Testar no KLayout do computador do usuário. **Macros com comentários `G04` no meio** continuam sem abrir
 
 ## Como testar
