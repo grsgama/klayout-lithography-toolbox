@@ -18,7 +18,7 @@ import app_bridge
 import drc
 import messages
 import dxf
-import gerber
+import litho_gerber as gerber
 import tools
 import view3d
 

@@ -1,0 +1,189 @@
+"""Tests the menu "Litho Toolbox" inside the KLayout program, after install.sh:
+
+    klayout -e -rm python/test_menu.py
+
+Not with -z: Qt would quit when the first window closes. Without a screen, set QT_QPA_PLATFORM=offscreen. With LITHO_TEST_OUT=FOLDER, keeps there the
+layout and pictures.
+"""
+import os
+import shutil
+import sys
+import tempfile
+import traceback
+import types
+import zipfile
+
+import pya
+
+failures = []
+said = []
+answer = [pya.MessageBox.No]
+
+
+def check(name, value, expected=True):
+    if value != expected:
+        failures.append(name)
+        print(f"FAILED {name}: {value!r}, expected {expected!r}")
+
+
+class Messages:
+    """In place of the message boxes, which would wait for somebody."""
+    Ok, Yes, No = pya.MessageBox.Ok, pya.MessageBox.Yes, pya.MessageBox.No
+    info = staticmethod(lambda _title, text, _buttons: said.append(("info", text)))
+    warning = staticmethod(lambda _title, text, _buttons: said.append(("warning", text)))
+
+    @staticmethod
+    def question(_title, text, _buttons):
+        said.append(("question", text))
+        return answer[0]
+
+
+def tests(folder):
+    import litho_menu as m
+    app = pya.Application.instance()
+    window = app.main_window()
+    menu = window.menu()
+    m.PORTUGUESE = False
+    fake = types.ModuleType("pya")
+    fake.__dict__.update(pya.__dict__)
+    fake.MessageBox = Messages
+    m.pya = fake
+    check("items", [i.split(".")[-1] for i in menu.items(m.MENU)], ["barcode", "barcode_series", "save_gerber"])
+
+    def choose(name, *steps):
+        """Triggers the item. The steps are called with its window, one at a time."""
+        steps = list(steps)
+        timer = pya.QTimer(window)
+
+        def tick():
+            form = pya.QApplication.activeModalWidget()
+            if form is None:
+                return
+            try:
+                if not steps:
+                    check(f"{name}: window closed", False)
+                    form.reject()
+                else:
+                    steps.pop(0)(form)
+            except Exception:
+                check(f"{name}: {traceback.format_exc()}", False)
+                form.reject()
+        timer.timeout = tick
+        timer.start(100)
+        said.clear()
+        menu.action(f"{m.MENU}.{name}").trigger()
+        timer.stop()
+        check(f"{name}: all steps", len(steps), 0)
+        return list(said)
+
+    check("no layout", choose("barcode"), [("warning", "Open a layout first")])
+    window.create_layout(1)
+    view = window.current_view()
+    cellview = view.active_cellview()
+    layout = cellview.layout()
+    cellview.cell = layout.create_cell("TOP")
+    cell = cellview.cell
+    check("no layer", choose("barcode"), [("warning", "Choose a layer in the list first")])
+    layer = layout.layer(5, 0)
+    view.add_missing_layers()
+    app.process_events()
+    view.current_layer = view.begin_layers()
+    view.zoom_box(pya.DBox(-500, -500, 500, 500))
+
+    def invalid(form):
+        form.widgets["m"].setText("x")
+        form.ok.click()
+        check("error in the window", form.error.text, "Width of the smallest square or bar (µm): invalid value 'x'")
+
+    def valid(form):
+        form.grab().save(os.path.join(folder, "window.png"))
+        form.widgets["m"].setText("5")
+        form.widgets["x"].setText("10,5")
+        form.ok.click()
+    check("one code", choose("barcode", invalid, valid), [("info", "14 × 14. Keep this area free of other shapes: 80 × 95.426 µm")])
+    check("place", str(cell.dbbox()), "(-24.5,-50.426;45.5,35)")
+    check("selected", view.selection_size(), 1)
+    check("shapes are shown, not only the frame", view.max_hier_levels >= 2)
+
+    def remembered(form):
+        check("remembered", (form.widgets["m"].text, form.widgets["x"].text), ("5", str(round(view.box().center().x))))
+        form.reject()
+    check("canceled", choose("barcode", remembered), [])
+
+    def touching(form):
+        form.widgets["dx"].setText("50")
+        form.ok.click()
+        check("error of the series", "would touch" in form.error.text)
+        check("nothing drawn", cell.child_instances(), 1)
+
+    def series(form):
+        form.widgets["dx"].setText("300")
+        form.widgets["dy"].setText("300")
+        form.widgets["y"].setText("-300")
+        form.widgets["kind"].setCurrentIndex(1)
+        form.ok.click()
+    check("series", choose("barcode_series", touching, series), [("info", "9 codes, from CHIP-001 to CHIP-009, by rows")])
+    check("codes", (cell.child_instances(), view.selection_size()), (10, 9))
+    layout.write(os.path.join(folder, "codes.gds"))
+    view.zoom_fit()
+    view.save_image(os.path.join(folder, "codes.png"), 900, 600)
+
+    target = os.path.join(folder, "codes-gerber")
+    if os.path.exists(target + ".zip"):  # of an earlier test
+        os.remove(target + ".zip")
+    fake.FileDialog = types.SimpleNamespace(ask_save_file_name=lambda *_: target)
+    check("saved", [k for k, _ in choose("save_gerber")], ["info"])
+    with zipfile.ZipFile(target + ".zip") as saved:
+        check("files", saved.namelist(), ["5_0.gbr"])
+    check("asks before replacing", [k for k, _ in choose("save_gerber")], ["question"])
+
+    m.install()
+    check("installed again", ([i for i in menu.items("") if "litho" in i], len(menu.items(m.MENU))), ([m.MENU], 3))
+    window.cm_undo()
+    check("undo", cell.child_instances(), 1)
+    window.cm_undo()
+    check("undo all", (cell.child_instances(), [c.name for c in layout.each_cell()], layout.find_layer(5, 0) == layer), (0, ["TOP"], True))
+
+    node = view.begin_layers().current().dup()
+    node.visible = False
+    view.set_layer_properties(view.begin_layers(), node)
+    app.process_events()
+    view.current_layer = view.begin_layers()
+
+    def hidden(form):
+        form.ok.click()
+        check("hidden layer", form.error.text, "The chosen layer is hidden")
+        form.reject()
+    check("hidden layer, no message", choose("barcode", hidden), [])
+    check("nothing drawn in it", cell.child_instances(), 0)
+
+    with open(target + ".zip", "rb") as f:
+        before = f.read()
+    cellview.cell = layout.create_cell("EMPTY")
+    answer[0] = Messages.Yes
+    check("nothing to save", choose("save_gerber")[1:], [("warning", "There is nothing to save")])
+    with open(target + ".zip", "rb") as f:
+        check("old file kept", f.read() == before)
+    check("no other files", [n for n in os.listdir(folder) if n.endswith(".new")], [])
+
+
+def main():
+    start.stop()
+    kept = os.environ.get("LITHO_TEST_OUT")
+    folder = kept or tempfile.mkdtemp()
+    try:
+        tests(folder)
+    except Exception:
+        check(traceback.format_exc(), False)
+    finally:
+        if not kept:
+            shutil.rmtree(folder)
+    print("Failures:", len(failures))
+    sys.stdout.flush()
+    pya.Application.instance().exit(1 if failures else 0)
+
+
+# After the macros that run when the program starts
+start = pya.QTimer(pya.Application.instance().main_window())
+start.timeout = main
+start.start(1500)

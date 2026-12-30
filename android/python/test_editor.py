@@ -25,7 +25,7 @@ import app_bridge  # noqa: E402
 import cnst_extended as ex  # noqa: E402
 import documents  # noqa: E402
 import drc  # noqa: E402
-import gerber  # noqa: E402
+import litho_gerber as gerber  # noqa: E402
 import messages  # noqa: E402
 import tools  # noqa: E402
 import view3d  # noqa: E402
@@ -1582,7 +1582,7 @@ def test_messages():
             return ["".join(p.value if isinstance(p, ast.Constant) else "{}" for p in node.values)]
         return [node.value] if isinstance(node, ast.Constant) else []
     root = HERE.parent.parent
-    files = [HERE / f"{n}.py" for n in ("editor", "drc", "view3d", "app_bridge", "dxf", "gerber", "documents")] + [root / "python" / "cnst_extended.py"]
+    files = [HERE / f"{n}.py" for n in ("editor", "drc", "view3d", "app_bridge", "dxf", "documents")] + [root / "python" / f"{n}.py" for n in ("cnst_extended", "litho_gerber")]
     found = [t for f in files for n in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
              if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) for a in n.exc.args for t in templates(a)]
     check("messages found", len(found) > 60)

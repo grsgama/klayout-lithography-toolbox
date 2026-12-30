@@ -37,18 +37,30 @@ Você pode instalar facilmente usando o script de instalação incluído:
 
 Os parâmetros não informados mantêm o valor padrão, e a camada é a do array. Se a célula não for encontrada ou um parâmetro for inválido, aparece um erro. Para repetir uma célula do seu próprio layout, use o array nativo de instâncias do KLayout: uma PCell de biblioteca não a enxerga.
 
+## O menu Litho Toolbox
+O KLayout ganha o menu **Litho Toolbox**, com o que o app para Android tem e o KLayout não:
+*   **Código de barras, QR ou Data Matrix** e **Série numerada de códigos:** escolha antes uma camada na lista. Cada código é uma célula, e o desfazer o remove. Abra o KLayout com `klayout -e`, porque o modo de visualização não edita.
+*   **Salvar como Gerber (.zip):** a célula mostrada, com um arquivo para cada camada. Os rótulos não são incluídos.
+
+QR e Data Matrix precisam de dois pacotes pequenos (`segno` e `ppf.datamatrix`), que o `install.sh` baixa. Na instalação manual, o KLayout oferece o download na primeira vez. O Code 128 e o Gerber não precisam deles.
+
 ## Testando os PCells localmente
 Você pode validar que todas as PCells estão compilando e gerando geometria sem erros executando o script de teste incluído (em modo batch):
 ```bash
 klayout -b -r python/test_all_pcells.py
 ```
+O menu é testado dentro do programa, depois do `install.sh`:
+```bash
+klayout -e -rm python/test_menu.py
+```
 
 ## Estrutura do Repositório
 *   `grain.xml`: Metadados do pacote KLayout.
 *   `install.sh`: Script de instalação rápida para sistemas baseados em Unix.
-*   `pymacros/`: Script macro autorun (`register_library.lym`) que inicializa as bibliotecas ao iniciar o KLayout.
+*   `pymacros/`: Macros autorun que carregam as bibliotecas (`register_library.lym`) e o menu (`litho_menu.lym`) ao iniciar o KLayout.
 *   `python/`: Implementação das PCells e helpers de desenho (`cnst_extended.py`, `cnst_extended_pcells.py`, `register_library.py`).
-*   `python/test_all_pcells.py`: Script de validação.
+*   `python/litho_menu.py`, `litho_barcodes.py`, `litho_gerber.py`: o menu e suas ferramentas. O app para Android usa os dois últimos.
+*   `python/test_all_pcells.py`, `python/test_menu.py`: Scripts de validação.
 
 ## Fonte Original e Créditos
 Este projeto é uma portabilidade direta em Python das estruturas geométricas e algoritmos contidos no **CNST Nanolithography Toolbox**, desenvolvido e mantido pelo *National Institute of Standards and Technology (NIST)*.

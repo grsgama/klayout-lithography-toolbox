@@ -78,7 +78,7 @@ chaquopy {
             // The same files that KLayout uses on Linux
             srcDir("../../python")
             srcDir("../python")
-            exclude("test_*.py")
+            exclude("test_*.py", "litho_menu.py", "install_packages.py", "vendor/**")
         }
     }
 }

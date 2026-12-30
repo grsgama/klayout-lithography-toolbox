@@ -37,18 +37,30 @@ You can easily install the package using the included installation script:
 
 Parameters that are not given keep their defaults, and the layer is that of the array. If the cell is not found or a parameter is not valid, an error is shown. To repeat a cell of your own layout, use KLayout's native instance arrays: a library PCell cannot see it.
 
+## The Litho Toolbox menu
+KLayout gets a **Litho Toolbox** menu with what the Android app has and KLayout does not:
+*   **Bar code, QR or Data Matrix** and **Numbered series of codes:** choose a layer in the list first. Each code is a cell, and undo removes it. Start KLayout with `klayout -e`, because the viewer mode cannot edit.
+*   **Save as Gerber (.zip):** the cell being shown, with one file for each layer. Labels are not included.
+
+QR and Data Matrix need two small packages (`segno` and `ppf.datamatrix`), which `install.sh` downloads. In a manual installation, KLayout offers to download them the first time. Code 128 and Gerber do not need them.
+
 ## Testing PCells locally
 You can validate that all PCells compile and generate geometry without errors by running the included validation script (in batch mode):
 ```bash
 klayout -b -r python/test_all_pcells.py
 ```
+The menu is tested inside the program, after `install.sh`:
+```bash
+klayout -e -rm python/test_menu.py
+```
 
 ## Repository Structure
 *   `grain.xml`: KLayout package metadata.
 *   `install.sh`: Fast installation script for Unix-based systems.
-*   `pymacros/`: Auto-run macro script (`register_library.lym`) that initializes the libraries upon KLayout startup.
+*   `pymacros/`: Auto-run macros that load the libraries (`register_library.lym`) and the menu (`litho_menu.lym`) when KLayout starts.
 *   `python/`: Implementation of the PCells and drawing helpers (`cnst_extended.py`, `cnst_extended_pcells.py`, `register_library.py`).
-*   `python/test_all_pcells.py`: Validation script.
+*   `python/litho_menu.py`, `litho_barcodes.py`, `litho_gerber.py`: the menu and its tools. The Android app uses the last two.
+*   `python/test_all_pcells.py`, `python/test_menu.py`: Validation scripts.
 
 ## Original Source & Credits
 This project is a direct Python port of the geometric layouts and algorithms from the **CNST Nanolithography Toolbox**, developed and maintained by the *National Institute of Standards and Technology (NIST)*.
