@@ -209,8 +209,10 @@ def tests(folder):
 def main():
     start.stop()
     tip = pya.QApplication.activeModalWidget()
-    if tip is not None:  # KLayout shows one in new installations
+    if tip is not None:  # KLayout shows one in new installations, and waits until this returns
         tip.reject()
+        start.start(500)
+        return
     kept = os.environ.get("LITHO_TEST_OUT")
     folder = kept or tempfile.mkdtemp()
     try:
