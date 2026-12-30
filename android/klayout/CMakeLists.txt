@@ -2,7 +2,7 @@
 #
 # The PyPI package is a set of shared libraries that load each other and look for their
 # plugins on disk. Here everything the app needs is in one file, klayout/tlcore: tl, gsi,
-# db, lib (library "Basic", with the TEXT PCell), pya, the GDS2, OASIS, DXF and CIF plugins, and the
+# db, lib (library "Basic", with the TEXT PCell), pya, the GDS2, OASIS, DXF, CIF and Gerber plugins, and the
 # layout view with its editing tools and rulers (laybasic, layview, edt, ant, img), which
 # KLayout can build without Qt. There is no network (curl) or png code. Run it with build.py.
 cmake_minimum_required(VERSION 3.22)
@@ -30,6 +30,7 @@ set(sources)
 foreach(dir tl/tl gsi/gsi db/db lib/lib pya/pya
             plugins/streamers/gds2/db_plugin plugins/streamers/gds2/db_plugin/contrib
             plugins/streamers/oasis/db_plugin plugins/streamers/dxf/db_plugin plugins/streamers/cif/db_plugin
+            plugins/streamers/pcb/db_plugin
             rbastub rdb/rdb lym/lym laybasic/laybasic layview/layview ant/ant edt/edt img/img
             pymod/tl pymod/db pymod/lib pymod/rdb pymod/lay)
   file(GLOB files ${KLAYOUT_SRC}/src/${dir}/*.cc)

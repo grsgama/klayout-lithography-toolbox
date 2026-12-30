@@ -18,6 +18,7 @@ import app_bridge
 import drc
 import messages
 import dxf
+import gerber
 import tools
 import view3d
 
@@ -77,6 +78,8 @@ class Editor:
         self.view = LayoutView(True, self.manager)
         for key, value in CONFIG.items():
             self.view.set_config(key, value)
+        # Without another thread: frame would not wait for it, and show only part of the shapes
+        self.view.set_config("drawing-workers", "0")
         self.size = (800, 600)
         self.mode = "select"
         self.drag = None
@@ -140,7 +143,7 @@ class Editor:
 
     def open(self, path, options_json="{}"):
         """Any format KLayout knows, found by the content. The options are those of import_fields."""
-        with dxf.readable(path) as source:
+        with (gerber if gerber.is_gerber(path) else dxf).readable(path) as source:
             options = dxf.load_options(json.loads(options_json))
             # Read apart, so that a bad file does not take the place of the layout being edited
             pya.Layout().read(source, options)
@@ -156,7 +159,11 @@ class Editor:
         self.view.zoom_fit()
 
     def save(self, path):
-        """The format is given by the extension. GDS and OASIS keep the PCells; DXF and CIF only their shapes."""
+        """The format is given by the extension. GDS and OASIS keep the PCells; the others only their
+        shapes. A ZIP has the cell being shown in Gerber."""
+        if path.lower().endswith(".zip"):
+            gerber.write(self.layout, self.cell, path)
+            return
         options = pya.SaveLayoutOptions()
         if os.path.splitext(path)[1].lower() not in (".gds", ".oas", ".dxf", ".cif"):
             raise ValueError(f"Unknown format: {os.path.basename(path)}")

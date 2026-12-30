@@ -484,13 +484,13 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
 
     // -- 3D view
 
-    /** The layers with shapes and their solids, in the same order. */
     /** The solids of [layers]. [scale]: mm in the file for each µm. */
     fun saveStl(uri: Uri, layers: List<String>, scale: String, zoomZ: String, visibleOnly: Boolean, done: String) = writeWith(
         "stl_save", uri, "export.stl", done,
         JSONObject().put("layers", JSONArray(layers)).put("scale", scale).put("zoom_z", zoomZ).put("visible_only", visibleOnly).toString(),
     )
 
+    /** The layers with shapes and their solids, in the same order. */
     suspend fun mesh(visibleOnly: Boolean): Pair<List<StackLayer>, Mesh> = onPython { bridge ->
         parseStack(bridge.text("stack_layers")) to parseMesh(bridge.bytes("mesh", visibleOnly))
     }

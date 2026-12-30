@@ -77,7 +77,8 @@
     <string name="save_gds">Save as GDS…</string>
     <string name="export_dxf">Export as DXF (µm)…</string>
     <string name="export_cif">Export as CIF…</string>
-    <string name="exported">Exported. DXF and CIF do not keep the PCells: also save as GDS or OASIS</string>
+    <string name="export_gerber">Export this cell as Gerber (.zip)…</string>
+    <string name="exported">Exported. This format does not keep the PCells: also save as GDS or OASIS</string>
     <string name="dxf_unit">Unit and size of the drawing</string>
     <string name="dxf_join">Join loose lines into polygons</string>
     <string name="open_file">Open</string>
