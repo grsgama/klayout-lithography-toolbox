@@ -227,6 +227,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       (`gerbonara`), com até 0,03% de diferença, nas curvas
 - [x] Defeito antigo do editor corrigido: o desenho saía incompleto em layouts pesados ou aparelhos lentos, porque o KLayout
       desenhava em outra thread e `frame` não esperava. Agora `drawing-workers` é 0 (teste `complete_frame`)
+- [x] Testes do editor e da biblioteca: passam no Linux e no motor Android x86_64 e ARM (simulado)
 - [x] No emulador: ZIP do KiCad aberto pela tela (4 camadas) e exportado de novo, sem nenhuma diferença
 - [ ] Testar a 0.11.0 em um tablet real
 - [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
@@ -320,6 +321,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Branch `develop` criada a partir da `main` em 29/12/2026. Fluxo: `feature/*` → `develop` → `main`
 - [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/exportar-stl` (app 0.10.0) juntada à `develop` por pull request, a pedido do usuário
-- [ ] Levar a `develop` para a `main` depois do teste da 0.10.0 no tablet
+- [x] `feature/gerber` (app 0.11.0) juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` para a `main` depois do teste da 0.11.0 (que inclui a 0.10.0) no tablet
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
