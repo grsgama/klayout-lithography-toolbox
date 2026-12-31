@@ -128,6 +128,25 @@ for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
             traceback.print_exc()
             failed += 1
 
+print("Hexagonal_Array has the chosen distance between rows ... ", end="")
+wrong = []
+for target in ({"cell_name": "Ring_Disk"}, {"fallback_shape": "Circle"}):
+    for given, row in (({}, 17.321), ({"regular": True}, 8.660)):
+        cell = layout.create_cell("Hexagonal_Array", "NIST_LithoToolbox", {"nx": 3, "ny": 3, **target, **given})
+        boxes = [i.dbbox() for i in cell.each_inst()] or [s.dbbox() for s in cell.each_shape(layout.layer(1, 0))]
+        centers = [(b.center().x, b.center().y) for b in boxes]
+        middle = min(centers, key=lambda c: abs(c[0] - 15) + abs(c[1] - row))  # of the second row
+        near = sorted(((c[0] - middle[0]) ** 2 + (c[1] - middle[1]) ** 2) ** 0.5 for c in centers)[1:7]
+        rows = sorted({round(c[1], 2) for c in centers})
+        if len(centers) != 9 or abs(rows[1] - rows[0] - row) > 0.011 or (max(near) - 10 < 0.002) != bool(given):
+            wrong.append((target, given, rows, near))
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
 print("Polar_Array has no coincident copies ... ", end="")
 cell = layout.create_cell("Polar_Array", "NIST_LithoToolbox", {"cell_name": "Ring_Disk"})
 # Default: 4 radii, 0 to 360 degrees in steps of 30
