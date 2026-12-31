@@ -410,8 +410,9 @@ Editor do app Android: `python android/python/test_editor.py`
       menu (KLayout 0.28.16). Outra sessão do Claude conferiu no computador do usuário (relato colado): só as 21 PCells previstas
       mudam no padrão. O APK não foi aberto no emulador nem em tablet real
 - [x] Pull request de `feature/corrige-11-pcells` para a `develop`, a pedido do usuário (inclui a revisão das 166)
-- [ ] O PR #15, da mesma branch direto para a `main`, foi aberto pela conta do usuário. Decidir: fechar e levar a `develop` para a
-      `main` pelo fluxo normal
+- [x] 0.13.3 na `develop` (PR #16, `abedeca`) e na `main` (PR #17, `7ae2288`), a pedido do usuário. Revisão automática do Codex no
+      #16: nenhum apontamento. O PR #15, aberto pela conta do usuário direto para a `main`, foi fechado sem juntar, a pedido dele
+- [ ] Testar o APK 0.13.3 em tablet real
 - [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
