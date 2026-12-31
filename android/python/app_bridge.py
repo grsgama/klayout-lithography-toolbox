@@ -44,7 +44,8 @@ def parameters(library, name):
 
 
 def fields(declaration):
-    result = []
+    """hidden_for: {selector: values, as text, for which the field has no effect}."""
+    result, hidden_for = [], getattr(declaration, "hidden_for", {})
     for p in declaration.get_parameters():
         if p.hidden or p.type not in _TYPES:
             continue
@@ -59,6 +60,7 @@ def fields(declaration):
             "readonly": bool(p.readonly),
             "default": default,
             "choices": [[str(d), v] for d, v in zip(p.choice_descriptions(), p.choice_values())],
+            "hidden_for": {s: [str(v) for v in values] for s, values in hidden_for.get(p.name, {}).items()},
         })
     return result
 

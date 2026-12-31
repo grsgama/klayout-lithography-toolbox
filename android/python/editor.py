@@ -825,6 +825,7 @@ class Editor:
         fields = app_bridge.fields(declaration)
         for field in fields:
             field["name"] = "p." + field["name"]
+            field["hidden_for"] = {"p." + s: values for s, values in field["hidden_for"].items()}
         return fields
 
     def set_properties(self, values_json):
@@ -872,7 +873,9 @@ class Editor:
     def _change_instance(self, instance, values):
         dbu = self.layout.dbu
         if instance.is_pcell():
-            new = self._convert(instance.pcell_declaration(), {k[2:]: v for k, v in values.items() if k[:2] == "p."})
+            # From the current values: the parameters that are not in the form keep theirs
+            new = self._convert(instance.pcell_declaration(), {k[2:]: v for k, v in values.items() if k[:2] == "p."},
+                                instance.pcell_parameters_by_name())
         x, y, ax, by = (round(_number(d, values[n]) / dbu) for n, d in (
             ("x", "X"), ("y", "Y"), ("ax", "Column pitch"), ("by", "Row pitch")))
         na, nb = (int(_number(d, values[n])) for n, d in (("na", "Columns"), ("nb", "Rows")))
@@ -892,10 +895,10 @@ class Editor:
         self._select(instances=[instance])
 
     @staticmethod
-    def _convert(declaration, values):
-        """All parameters of a PCell: the default ones, changed by the typed values."""
+    def _convert(declaration, values, current=None):
+        """All parameters of a PCell: the current or the default ones, changed by the typed values."""
         declared = {p.name: p for p in declaration.get_parameters()}
-        result = {name: p.default for name, p in declared.items()}
+        result = {name: p.default for name, p in declared.items()} | (current or {})
         for name, text in values.items():
             result[name] = app_bridge._convert(declared[name], text)
         return result

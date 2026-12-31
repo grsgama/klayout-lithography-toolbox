@@ -1,6 +1,7 @@
 import pya
 import sys
 import os
+import random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import traceback
 
@@ -282,6 +283,96 @@ for name, pieces, anchors, holes in (("flexure2D", 1, 2, 2), ("cantileverPB3", 1
     body, anchor = (pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in number)
     found = [body.count(), anchor.count(), sum(p.holes() for p in body.each()), (anchor - body).area(), body.not_interacting(anchor).count() if anchors else 0]
     expect(name + " defaults", found, [pieces, anchors, holes, 0, 0])
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
+print("Fields without effect are out of the form, and never change the drawing ... ", end="")
+wrong = []
+random.seed(1)
+
+
+def drawing(name, library, values):
+    target = pya.Layout()
+    cell = target.create_cell(name, library, values)
+    if not cell.bbox_per_layer(target.error_layer()).empty():
+        return "error"
+    found = {}
+    for li in target.layer_indexes():
+        region = pya.Region(cell.begin_shapes_rec(li)).merged()
+        if not region.is_empty():
+            found[target.get_info(li).to_s()] = sorted(str(p) for p in region.each())
+    return found
+
+
+def changed(p, value):
+    if p.choice_values():
+        return random.choice(p.choice_values())
+    return {p.TypeLayer: pya.LayerInfo(77, 0), p.TypeBoolean: not value, p.TypeInt: value + 3 if p.type == p.TypeInt else 0,
+            p.TypeDouble: value * random.uniform(0.3, 2.5) + 0.7 if p.type == p.TypeDouble else 0}.get(p.type, str(value) + "7")
+
+
+with_hidden = 0
+for library in libs:
+    for name in pya.Library.library_by_name(library).layout().pcell_names():
+        decl = pya.Library.library_by_name(library).layout().pcell_declaration(name)
+        parameters = {p.name: p for p in decl.get_parameters()}
+        default = {n: p.default for n, p in parameters.items()}
+        never = {n for n, p in parameters.items() if p.hidden}
+        rules = getattr(decl, "hidden_for", {})
+        with_hidden += bool(never or rules)
+        if set(rules) - set(parameters) or set(getattr(decl, "never_used", ())) != never:
+            wrong.append((name, "unknown parameters"))
+        cases = [({}, never)] if never else []
+        for selector in {s for rule in rules.values() for s in rule}:
+            for value in {v for rule in rules.values() for v in rule.get(selector, ())}:
+                cases.append(({selector: value}, {n for n, rule in rules.items() if value in rule.get(selector, ())}))
+        for chosen, without_effect in cases:
+            for _ in range(3):
+                base = {**default, **chosen}
+                for n, p in parameters.items():
+                    if n not in chosen and p.type == p.TypeDouble and _:
+                        base[n] = p.default * random.uniform(0.7, 1.4)
+                other = {**base, **{n: changed(parameters[n], base[n]) for n in without_effect}}
+                if drawing(name, library, base) != drawing(name, library, other):
+                    wrong.append((name, chosen, "changes the drawing"))
+if with_hidden != 79:
+    wrong.append((with_hidden, "PCells with hidden fields"))
+
+# A text out of the list, saved when it was typed, keeps its drawing and becomes the equivalent choice
+for name, field, text, choice in (("Photonic_Crystal", "lattice", "hexagonal", "Hexagonal"), ("Photonic_Crystal", "lattice", "square", "Hexagonal"),
+                                  ("Photonic_Crystal", "lattice", "Square", "Square"), ("Grayscale", "output_mode", "layers", "Datatypes"),
+                                  ("Grayscale", "style", "x", "None"), ("Spirals", "style", "x", "None"), ("Fractals", "style", "", "None"),
+                                  ("Reticle_Barcode_Frame", "tool", "x", "None"), ("Spirals", "style", "Fermat", "Fermat")):
+    # As the form of KLayout does before it applies the parameters
+    decl = pya.Library.library_by_name("NIST_LithoToolbox").layout().pcell_declaration(name)
+    names = [p.name for p in decl.get_parameters()]
+    coerced = decl.coerce_parameters(layout, [text if p.name == field else p.default for p in decl.get_parameters()])
+    if coerced[names.index(field)] != choice or drawing(name, "NIST_LithoToolbox", {field: text}) != drawing(name, "NIST_LithoToolbox", {field: choice}):
+        wrong.append((name, text, coerced[names.index(field)]))
+    if choice == "None" and drawing(name, "NIST_LithoToolbox", {field: text}) != {}:
+        wrong.append((name, text, "draws something"))
+array = {"cell_name": "Photonic_Crystal", "cell_params": "lattice=hexagonal"}
+if drawing("Rectangular_Array", "NIST_LithoToolbox", array) != drawing("Rectangular_Array", "NIST_LithoToolbox", {**array, "cell_params": "lattice=Hexagonal"}):
+    wrong.append("array of hexagonal")
+
+# The labels, off by default
+for name, option, field, layers_, area in (("Vernier_With_Labels", "draw_labels", "label1", ("1/0",), pya.Box(-20000, 20000, 20000, 27500)),
+                                           ("Reticle_Barcode_Frame", "draw_label", "label_text", ("1/0",), pya.Box(-10000000, -59000000, 10000000, -57000000))):
+    chosen = {"tool": "Contact 5-Inch"} if name.startswith("Reticle") else {}
+    texts = [drawing(name, "NIST_LithoToolbox", {**chosen, option: on, field: text}) for on in (False, True) for text in ("A1", "B2", "A long label, with 40 characters or more")]
+    if texts[0] != texts[1] or len({str(t) for t in texts[1:]}) != 4 or "error" in texts:
+        wrong.append((name, "labels"))
+    cell = layout.create_cell(name, "NIST_LithoToolbox", {**chosen, option: True, field: "A1"})
+    label = pya.Region(cell.begin_shapes_rec_touching(layout.layer(1, 0), area)).merged()
+    if label.count() < 2 or not (label - pya.Region(area)).is_empty() or abs(label.bbox().center().x) > 1:
+        wrong.append((name, "label position", str(label.bbox())))
+names = [layout.create_cell("Reticle_Barcode_Frame", "NIST_LithoToolbox", {"tool": t, "label_text": "ABC"}).display_title() for t in ("ASML", "Contact 5-Inch")]
+if ["ABC" in n for n in names] != [False, True]:
+    wrong.append(names)
 if wrong:
     print(f"FAILED ({wrong})")
     failed += 1

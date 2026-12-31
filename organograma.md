@@ -410,8 +410,20 @@ Editor do app Android: `python android/python/test_editor.py`
       menu (KLayout 0.28.16). Outra sessão do Claude conferiu no computador do usuário (relato colado): só as 21 PCells previstas
       mudam no padrão. O APK não foi aberto no emulador nem em tablet real
 - [x] Pull request de `feature/corrige-11-pcells` para a `develop`, a pedido do usuário (inclui a revisão das 166)
-- [ ] O PR #15, da mesma branch direto para a `main`, foi aberto pela conta do usuário. Decidir: fechar e levar a `develop` para a
-      `main` pelo fluxo normal
+- [x] 0.13.3 na `develop` (PR #16, `abedeca`) e na `main` (PR #17, `7ae2288`), a pedido do usuário. Revisão automática do Codex no
+      #16: nenhum apontamento. O PR #15, aberto pela conta do usuário direto para a `main`, foi fechado sem juntar, a pedido dele
+- [ ] Testar o APK 0.13.3 em tablet real
+- [x] **Campos sem efeito** (branch `feature/campos-sem-efeito`, app 0.13.4), com a lista aprovada pelo usuário:
+      `docs/campos-sem-efeito.md`. Nenhum parâmetro removido ou renomeado; dois novos, desligados no padrão (`draw_labels` e
+      `draw_label`). Na `MergedPCell`: `never_used` (sempre escondido), `hidden_for` (conforme o estilo; `callback` no KLayout e regra
+      no JSON do app) e `other_choice` (texto salvo fora da lista). As 166 não mudam no padrão
+- [x] Conferido na janela de propriedades do KLayout 0.28.16: 14 casos gravados com o código anterior, em GDS e OASIS, editados e com o
+      desenho certo. No app, editar uma instância agora mantém os parâmetros que não aparecem na tela (antes voltariam ao padrão)
+- [x] 0.13.4 no commit `75ce5d2`: 204 de 204 na biblioteca e nenhuma falha no editor (Linux, Android x86_64 e ARM simulado) e no menu
+      (KLayout 0.28.16). Pull request para a `develop` a pedido do usuário. A tela nova do app não foi vista em emulador nem tablet
+- [x] Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das `Inv`: a descrição diz o vão real, conferido por medida.
+      Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
+- [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
 - [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
