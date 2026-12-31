@@ -35,6 +35,8 @@ Você pode instalar facilmente usando o script de instalação incluído:
 *   **Library of the Cell to Array:** por exemplo `NIST_LithoToolbox` (padrão), `NIST_MEMS_NEMS` ou `Basic`.
 *   **Cell Parameters:** opcional, por exemplo `r_outer=3.5; r_inner=2`. Use ponto como separador decimal, `true`/`false` para opções e `5/0` para camadas. Os nomes são os do código da PCell; um nome desconhecido mostra um erro com a lista dos válidos.
 
+O `Hexagonal_Array` tem a opção **Regular lattice** (rede regular): ligue-a para uma rede hexagonal de verdade, em que cada cópia fica a Pitch X das seis vizinhas. Ela vem desligada, com as linhas ao dobro da distância, para não mudar os layouts que já existem.
+
 Os parâmetros não informados mantêm o valor padrão, e a camada é a do array. Se a célula não for encontrada ou um parâmetro for inválido, aparece um erro. Para repetir uma célula do seu próprio layout, use o array nativo de instâncias do KLayout: uma PCell de biblioteca não a enxerga.
 
 ## O menu Litho Toolbox

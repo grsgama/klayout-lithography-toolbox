@@ -377,7 +377,12 @@ Editor do app Android: `python android/python/test_editor.py`
       versão antiga (0,629 µm) e não sabe se 0,600 µm serve: definir o período no projeto do acoplador, antes de fabricar
 - [x] Licença aprovada pelo usuário: GPL-3 ou posterior no repositório todo (`LICENSE`, `grain.xml`, READMEs; antes o
       `grain.xml` dizia "Public Domain"). Domínio público do original segundo a busca na web; a página do NIST não abriu daqui
-- [ ] `Hexagonal_Array`: linhas a `2*dx*cos(30°)`, o dobro de uma rede hexagonal regular; conferir com o Java
+- [x] `Hexagonal_Array`: opção **Regular lattice** (`regular`), pedida pelo usuário: linhas a `dx*cos(30°)`, com as seis vizinhas
+      a `dx`. Desligada por padrão: as linhas continuam a `2*dx*cos(30°)`, e os layouts já salvos não mudam (conferido com um GDS
+      gravado antes da opção). App 0.13.1, na branch `feature/rede-hexagonal`
+- [x] 0.13.1: APK montado; editor sem falhas e biblioteca com 201 de 201 no Linux e no motor Android (x86_64 e ARM simulado).
+      Não aberta no emulador nem em tablet real
+- [ ] Conferir com o Java se o dobro da distância é do original do NIST ou erro da conversão
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
@@ -394,4 +399,6 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `feature/abrir-gerber` (Abrir Gerber no menu do KLayout) juntada à `develop` por pull request, a pedido do usuário
 - [x] `develop` (app 0.13.0 e menu do KLayout) levada para a `main` por pull request, depois dos testes do usuário
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
+- [x] `feature/rede-hexagonal` (app 0.13.1) juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` (0.13.1) para a `main` depois do teste do usuário
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
