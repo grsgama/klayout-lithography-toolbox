@@ -185,6 +185,110 @@ else:
     print("PASSED")
     passed += 1
 
+print("The PCells of the review of docs/revisao-pcells.md keep their dimensions ... ", end="")
+wrong = []
+
+
+def layers(name, **given):
+    library = "NIST_MEMS_NEMS" if name in pya.Library.library_by_name("NIST_MEMS_NEMS").layout().pcell_names() else "NIST_LithoToolbox"
+    cell = layout.create_cell(name, library, given)
+    return {n: pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in (1, 2)}
+
+
+def cut(region, at, vertical=False):
+    """Where a line crosses the region: list of (start, end)."""
+    far = 10**7
+    line = pya.Box(at - 1, -far, at + 1, far) if vertical else pya.Box(-far, at - 1, far, at + 1)
+    boxes = [p.bbox() for p in (region & pya.Region(line)).merged().each()]
+    return sorted((b.bottom, b.top) if vertical else (b.left, b.right) for b in boxes)
+
+
+def gaps(spans):
+    return [b[0] - a[1] for a, b in zip(spans, spans[1:])]
+
+
+def expect(what, found, wanted, tolerance=0):
+    if len(found) != len(wanted) or any(abs(a - b) > tolerance for a, b in zip(found, wanted)):
+        wrong.append((what, found, wanted))
+
+
+for w, g, overlap in ((2.0, 2.0, 5.0), (1.0, 3.5, 12.0)):
+    comb = layers("Comb_Drive", finger_w=w, finger_g=g, overlap=overlap)[1]
+    expect("Comb_Drive pieces", [comb.count()], [2])
+    expect("Comb_Drive gaps", gaps(cut(comb, round((20 - overlap / 2) * 1000), True)), [g * 1000] * 19)
+    pieces = sorted((p.bbox() for p in comb.each()), key=lambda b: b.left)
+    expect("Comb_Drive overlap", [pieces[0].right - pieces[-1].left], [overlap * 1000])
+for name in ("linearDriveL1", "linearDriveV1"):
+    for g, length2 in ((2.0, 20.0), (3.5, 30.0)):
+        drive = layers(name, gap=g, length2=length2)
+        above = min(p.bbox().bottom for p in drive[1].each() if p.bbox().bottom > 0)
+        below = max(p.bbox().top for p in drive[1].each() if p.bbox().top < 0)
+        expect(name, [above - drive[2].bbox().top, drive[2].bbox().bottom - below], [g * 1000] * 2)
+for given in ({}, {"width": 4.0}, {"length2": 45.0}, {"length2": 95.0}):
+    spring = layers("foldedSpring2D", **given)
+    expect("foldedSpring2D", [spring[1].count(), spring[2].count(), (spring[2] - spring[1]).area()], [1, 2, 0])
+for w, top, h in ((5.0, 3.0, 1.0), (5.0, 3.0, 0.5), (5.0, 4.5, 1.0), (10.0, 30.0, 2.0), (20.0, 6.0, 2.0)):
+    paddle = layers("cantileverHPaddle", width=w, widthTop=top, hollowW=h)[1]
+    expect("cantileverHPaddle pieces", [paddle.count()], [1])
+    if paddle.width_check(round(min(h, abs(w - top) / 2 + h) * 1000) - 10).count():
+        wrong.append(("cantileverHPaddle walls", w, top, h))
+for w, top, h in ((5.0, 3.0, 1.0), (10.0, 4.0, 1.0), (4.0, 9.0, 0.5)):
+    hollow, solid = (layers(name, width=w, widthTop=top, hollowW=h)[1] for name in ("cantileverHTrap", "cantileverSTrap"))
+    if not (hollow - solid).is_empty():
+        wrong.append(("cantileverHTrap outline", w, top, h))
+    expect("cantileverHTrap walls", [b - a for a, b in cut(hollow, 60000)], [h * 1000] * 2, 8)
+for given in ({}, {"length1": 70.0, "length2": 55.0, "width1": 3.0}):
+    flexure = layers("flexure2B", **given)[1]
+    expect("flexure2B", [(flexure ^ flexure.transformed(pya.Trans(pya.Trans.M0))).sized(-2).area()], [0])
+for given in ({}, {"gap": 9.0, "width1": 3.0, "length3": 41.0}):
+    beam = layers("dcBeamT2", **given)[1]
+    center = beam.bbox().center()
+    turned = beam.moved(-center.x, -center.y).transformed(pya.Trans(pya.Trans.R180))
+    expect("dcBeamT2", [(turned ^ beam.moved(-center.x, -center.y)).area(), len(cut(beam, center.y))], [0, 3])
+for given, lengths in (({}, [50, 60, 70, 80, 90, 100, 110, 120, 130, 140]), ({"variance": 40.0}, [50, 90, 130] + [150] * 7),
+                       ({"startL": 150.0, "endL": 50.0}, [150, 140, 130, 120, 110, 100, 90, 80, 70, 60])):
+    array = layers("cantileverCustom", **given)[1]
+    expect("cantileverCustom", [cut(array, 17500 + 15000 * i, True)[0][1] - 20000 for i in range(10)], [n * 1000 for n in lengths])
+for w, separation in ((1.0, 2.0), (0.5, 3.0)):
+    line = layers("Spiral_Delay_Line", width=w, separation=separation, resolution=128)[1]
+    expect("Spiral_Delay_Line", [line.count(), sum(p.holes() for p in line.each())], [1, 0])
+    outside = [span for span in cut(line, 0) if span[0] > 2 * (w + separation) * 1000]
+    expect("Spiral_Delay_Line separation", gaps(outside), [separation * 1000] * (len(outside) - 1), 25)
+    for sleeve in (3.0, 0.5):
+        inverse = layers("Inverse_Spiral_Delay_Line", width=w, separation=separation, sleeveWidth=sleeve, resolution=128)[1]
+        expect("Inverse_Spiral_Delay_Line", [(inverse & line).sized(-2).area(), inverse.count()], [0, 2])
+for w in (0.5, 1.0, 2.0):
+    for separation in (0.5, 2.0, 5.0):
+        for resolution in (16, 64, 100):  # 64 by default
+            given = {"width": w, "separation": separation, "resolution": resolution}
+            line = layers("Spiral_Delay_Line", **given)[1]
+            inverse = layers("Inverse_Spiral_Delay_Line", **given)[1]
+            holes = [pya.Region(pya.Polygon(list(p.each_point_hole(n)))) for p in inverse.each() for n in range(p.holes())]
+            expect("Spiral_Delay_Line holes", [sum(p.holes() for p in line.each())], [0])
+            if any(h.sized(-2).is_empty() for h in holes) or any(p.area() < 1000 for p in inverse.each()):
+                wrong.append(("Inverse_Spiral_Delay_Line slits", given))
+for name in ("foldedSpring2H", "foldedSpring2J"):
+    for length2 in (45.0, 80.0, 95.0):
+        spring = layers(name, length1=80.0, length2=length2)
+        expect(name, [spring[1].count(), spring[2].count(), (spring[2] - spring[1]).area()], [1, 2, 0])
+        pads = sorted((p.bbox() for p in spring[2].each()), key=lambda b: b.left)
+        expect(name + " legs", [pads[1].bottom - pads[0].bottom], [(80 - length2) * 1000])
+# Usable as inserted: pieces, anchors and holes with the default values
+for name, pieces, anchors, holes in (("flexure2D", 1, 2, 2), ("cantileverPB3", 1, 3, 0), ("cantileverUCC", 1, 2, 0), ("cantileverUCP", 1, 2, 0),
+                                     ("cantileverSCF", 1, 1, 0), ("cantileverHCF", 1, 1, 1), ("straightSpringE", 5, 5, 18), ("circularSpringE", 5, 5, 18),
+                                     ("spiralDelayLineFermat", 1, 0, 0), ("spiralDelayLineFermatInv", 2, 0, 4)):
+    cell = layout.create_cell(name, "NIST_MEMS_NEMS" if anchors else "NIST_LithoToolbox", {})
+    number = (4, 7) if "SpringE" in name else (1, 2)
+    body, anchor = (pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in number)
+    found = [body.count(), anchor.count(), sum(p.holes() for p in body.each()), (anchor - body).area(), body.not_interacting(anchor).count() if anchors else 0]
+    expect(name + " defaults", found, [pieces, anchors, holes, 0, 0])
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
 print("Polar_Array has no coincident copies ... ", end="")
 cell = layout.create_cell("Polar_Array", "NIST_LithoToolbox", {"cell_name": "Ring_Disk"})
 # Default: 4 radii, 0 to 360 degrees in steps of 30
