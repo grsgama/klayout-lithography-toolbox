@@ -129,6 +129,17 @@ class BezierTaperPCell(ex.MergedPCell):
 # 4. Alignment Mark
 # 4. Alignment Mark
 class AlignmentMarkPCell(ex.MergedPCell):
+    hidden_for = ex.hidden_by("style", {
+        "Cross": "layer2 layer3 box_size box_w vern_reso inv_l inv_w l1_inv l2_inv",
+        "Box": "layer2 layer3 cross_w cross_l vern_reso inv_l inv_w l1_inv l2_inv",
+        "Both": "layer2 layer3 vern_reso inv_l inv_w l1_inv l2_inv",
+        "alignFFFB1": "layer3 cross_w cross_l box_size box_w vern_reso inv_l inv_w l1_inv l2_inv",
+        "alignFFFB2": "layer3 cross_w cross_l box_size box_w vern_reso inv_l inv_w l1_inv l2_inv",
+        "align3Level": "cross_w cross_l box_size box_w vern_reso inv_l inv_w l1_inv l2_inv",
+        "alignVern": "layer3 cross_w cross_l box_size box_w",
+        "alignVernLb1": "layer3 cross_w cross_l box_size box_w inv_l inv_w l1_inv l2_inv",
+        "alignVernLb2": "layer3 cross_w cross_l box_size box_w inv_l inv_w l1_inv l2_inv"})
+
     def __init__(self, default_style="Cross"):
         super(AlignmentMarkPCell, self).__init__()
         self.default_style = default_style
@@ -472,10 +483,12 @@ class VernierCaliperPCell(ex.MergedPCell):
 
 # 6. Photonic Crystal
 class PhotonicCrystalPCell(ex.MergedPCell):
+    other_choice = {"lattice": "Hexagonal"}  # any text but "Square" draws it
+
     def __init__(self):
         super(PhotonicCrystalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
-        self.param("lattice", self.TypeString, "Lattice (Square, Hexagonal)", default = "Square")
+        self.param("lattice", self.TypeString, "Lattice", default = "Square", choices = [["Square", "Square"], ["Hexagonal", "Hexagonal"]])
         self.param("pitch", self.TypeDouble, "Pitch (um)", default = 1.0)
         self.param("radius", self.TypeDouble, "Radius of pillars/holes (um)", default = 0.3)
         self.param("nx", self.TypeInt, "Number of columns (X)", default = 10)

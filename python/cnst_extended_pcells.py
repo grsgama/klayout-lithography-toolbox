@@ -218,10 +218,13 @@ class PolarArrayPCell(pya.PCellDeclarationHelper):
 
 # 5. Fractals (Sierpinski / Vicsek)
 class FractalPCell(ex.MergedPCell):
+    other_choice = {"style": "None"}
+
     def __init__(self):
         super(FractalPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
-        self.param("style", self.TypeString, "Style (Sierpinski Carpet, Sierpinski Triangle, Vicsek Saltire, Vicsek Cross)", default = "Sierpinski Carpet")
+        self.param("style", self.TypeString, "Style", default = "Sierpinski Carpet",
+                   choices = [["Sierpinski Carpet", "Sierpinski Carpet"], ["Sierpinski Triangle", "Sierpinski Triangle"], ["Vicsek Saltire", "Vicsek Saltire"], ["Vicsek Cross", "Vicsek Cross"], ["None (draws nothing)", "None"]])
         self.param("length", self.TypeDouble, "Length (um)", default = 50.0)
         self.param("iterations", self.TypeInt, "Iterations", default = 3)
 
@@ -251,15 +254,19 @@ class FractalPCell(ex.MergedPCell):
 
 # 6. Grayscale
 class GrayscalePCell(ex.MergedPCell):
+    other_choice = {"style": "None", "output_mode": "Datatypes"}
+    hidden_for = ex.hidden_by("style", {"Linear RECT": "num_sides", "Ramp Up/Down": "num_sides", "Ramp": "num_sides"})
+
     def __init__(self):
         super(GrayscalePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Base Layer", default = pya.LayerInfo(1, 0))
-        self.param("style", self.TypeString, "Style (Linear N-GON, Linear RECT, Ramp Up/Down, Ramp)", default = "Linear N-GON")
+        self.param("style", self.TypeString, "Style", default = "Linear N-GON",
+                   choices = [["Linear N-GON", "Linear N-GON"], ["Linear RECT", "Linear RECT"], ["Ramp Up/Down", "Ramp Up/Down"], ["Ramp", "Ramp"], ["None (draws nothing)", "None"]])
         self.param("rad_x", self.TypeDouble, "Radius X (um) / Length", default = 20.0)
         self.param("rad_y", self.TypeDouble, "Radius Y (um) / Height", default = 20.0)
         self.param("segments", self.TypeInt, "Number of Segments", default = 8)
         self.param("num_sides", self.TypeInt, "N-GON sides", default = 64)
-        self.param("output_mode", self.TypeString, "Output Mode (Datatypes, Layers)", default = "Datatypes")
+        self.param("output_mode", self.TypeString, "Output Mode", default = "Datatypes", choices = [["Datatypes", "Datatypes"], ["Layers", "Layers"]])
 
     def display_text_impl(self):
         return f"Grayscale({self.style}, Segments={self.segments})"
@@ -375,6 +382,14 @@ class InterdigitatedElectrodesPCell(ex.MergedPCell):
 
 # 8. Resolution Test Pattern
 class ResolutionTestPatternPCell(ex.MergedPCell):
+    hidden_for = ex.hidden_by("style", {
+        "RS": "rad start_w end_w delta_w space n",
+        "LS": "rad start_w end_w delta_w space n",
+        "RSA": "width rad n",
+        "LSA": "width rad n",
+        "Star": "height num_lines start_w end_w delta_w space n",
+        "PiStar": "width height num_lines start_w end_w delta_w space"})
+
     def __init__(self, default_style="RS"):
         super(ResolutionTestPatternPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -490,10 +505,14 @@ class ResolutionTestPatternPCell(ex.MergedPCell):
 
 # 9. Spirals
 class SpiralsPCell(ex.MergedPCell):
+    other_choice = {"style": "None"}
+    hidden_for = ex.hidden_by("style", {"Archimedean": "a b", "Fermat": "separation b", "Logarithmic": "separation"})
+
     def __init__(self):
         super(SpiralsPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
-        self.param("style", self.TypeString, "Style (Archimedean, Fermat, Logarithmic)", default = "Archimedean")
+        self.param("style", self.TypeString, "Style", default = "Archimedean",
+                   choices = [["Archimedean", "Archimedean"], ["Fermat", "Fermat"], ["Logarithmic", "Logarithmic"], ["None (draws nothing)", "None"]])
         self.param("turns", self.TypeInt, "Number of turns", default = 5)
         self.param("width", self.TypeDouble, "Waveguide Width (um)", default = 1.0)
         self.param("separation", self.TypeDouble, "Separation (um) [Archimedean]", default = 2.0)
@@ -587,6 +606,8 @@ class RectangularSpiralPCell(ex.MergedPCell):
 
 # 11. Alignment Marks - Custom
 class AlignmentMarksCustomPCell(ex.MergedPCell):
+    hidden_for = ex.hidden_by("type", {1: "PL PW LX d BL BW", 2: "LX d BL BW", 3: "d BL BW", 4: "PL PW LX"})
+
     def __init__(self):
         super(AlignmentMarksCustomPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -657,16 +678,26 @@ class AlignmentMarksCustomPCell(ex.MergedPCell):
 
 # 12. Reticle Barcode and Label Frames
 class ReticleBarcodeFramePCell(ex.MergedPCell):
+    other_choice = {"tool": "None"}
+    hidden_for = ex.hidden_by("tool", {
+        "ASML": "label_text draw_label",
+        "Contact 5-Inch": "barcode_text bar_w bar_h",
+        "Contact 7-Inch": "barcode_text bar_w bar_h"})
+
     def __init__(self):
         super(ReticleBarcodeFramePCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
-        self.param("tool", self.TypeString, "Tool (ASML, Contact 5-Inch, Contact 7-Inch)", default = "ASML")
+        self.param("tool", self.TypeString, "Tool", default = "ASML",
+                   choices = [["ASML", "ASML"], ["Contact 5-Inch", "Contact 5-Inch"], ["Contact 7-Inch", "Contact 7-Inch"], ["None (draws nothing)", "None"]])
         self.param("barcode_text", self.TypeString, "Barcode Text", default = "123456")
         self.param("label_text", self.TypeString, "Label Text", default = "SAMPLE-01")
         self.param("bar_w", self.TypeDouble, "Thin Bar Width (um)", default = 100.0)
         self.param("bar_h", self.TypeDouble, "Bar Height (um)", default = 3000.0)
+        self.param("draw_label", self.TypeBoolean, "Draw the label (otherwise a box in its place)", default = False)
 
     def display_text_impl(self):
+        if self.tool == "ASML":  # it does not use the label
+            return f"ReticleFrame({self.tool})"
         return f"ReticleFrame({self.tool}, {self.label_text})"
 
     def coerce_parameters_impl(self):
@@ -704,8 +735,11 @@ class ReticleBarcodeFramePCell(ex.MergedPCell):
         elif self.tool in ["Contact 5-Inch", "Contact 7-Inch"]:
             # Simple frame for contact printing masks
             y_pad = -58000.0 if self.tool == "Contact 5-Inch" else -83900.0
-            # Draw label box representing the placement of label
-            region.insert(pya.Box(snap(-10000.0/dbu), snap((y_pad - 1000.0)/dbu), snap(10000.0/dbu), snap((y_pad + 1000.0)/dbu)))
+            if self.draw_label:
+                ex.draw_text(self.layout, self.cell, self.layer, self.label_text, 0.0, y_pad, 2000.0, max_width=20000.0, centered=True)
+            else:
+                # Box representing the placement of the label
+                region.insert(pya.Box(snap(-10000.0/dbu), snap((y_pad - 1000.0)/dbu), snap(10000.0/dbu), snap((y_pad + 1000.0)/dbu)))
             
         self.cell.shapes(layer_idx).insert(region)
 
@@ -765,6 +799,7 @@ class VernierWithLabelsPCell(ex.MergedPCell):
         self.param("lineLength", self.TypeDouble, "Tick Line Length (um)", default = 15.0)
         self.param("label1", self.TypeString, "Label 1", default = "L1")
         self.param("label2", self.TypeString, "Label 2", default = "L2")
+        self.param("draw_labels", self.TypeBoolean, "Draw the labels (otherwise a mark in their place)", default = False)
 
     def display_text_impl(self):
         return f"VernierLabeled(Res={self.vernierReso:.2f}um)"
@@ -794,9 +829,15 @@ class VernierWithLabelsPCell(ex.MergedPCell):
             self.cell.shapes(lyr2).insert(pya.Box(snap((-self.lineWidth/2.0 + pitch2_p)/dbu), snap((-self.lineLength/3.0 - offset)/dbu), snap((self.lineWidth/2.0 + pitch2_p)/dbu), 0))
             self.cell.shapes(lyr2).insert(pya.Box(snap((-self.lineWidth/2.0 + pitch2_n)/dbu), snap((-self.lineLength/3.0 - offset)/dbu), snap((self.lineWidth/2.0 + pitch2_n)/dbu), 0))
             
-        # Draw placeholder label markers (small circles/boxes representing label centers)
-        self.cell.shapes(lyr1).insert(pya.Box(snap(-self.lineWidth/dbu), snap((self.lineLength + 5.0)/dbu), snap(self.lineWidth/dbu), snap((self.lineLength + 7.0)/dbu)))
-        self.cell.shapes(lyr2).insert(pya.Box(snap(-self.lineWidth/dbu), snap((-self.lineLength - 7.0)/dbu), snap(self.lineWidth/dbu), snap((-self.lineLength - 5.0)/dbu)))
+        if self.draw_labels:
+            size = self.lineLength / 2.0
+            y = self.lineLength + 5.0 + size / 2.0
+            ex.draw_text(self.layout, self.cell, self.layer, self.label1, 0.0, y, size, centered=True)
+            ex.draw_text(self.layout, self.cell, self.layer2, self.label2, 0.0, -y, size, centered=True)
+        else:
+            # Small boxes at the label positions
+            self.cell.shapes(lyr1).insert(pya.Box(snap(-self.lineWidth/dbu), snap((self.lineLength + 5.0)/dbu), snap(self.lineWidth/dbu), snap((self.lineLength + 7.0)/dbu)))
+            self.cell.shapes(lyr2).insert(pya.Box(snap(-self.lineWidth/dbu), snap((-self.lineLength - 7.0)/dbu), snap(self.lineWidth/dbu), snap((-self.lineLength - 5.0)/dbu)))
 
 # 15. Exponential Taper
 class ExponentialTaperPCell(ex.MergedPCell):
@@ -1085,6 +1126,8 @@ class InverseSpiralDelayLinePCell(ex.MergedPCell):
 
 # 21. Apodized Grating
 class ApodizedGratingPCell(ex.MergedPCell):
+    never_used = ("increment",)
+
     def __init__(self):
         super(ApodizedGratingPCell, self).__init__()
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
@@ -1635,6 +1678,18 @@ class BolometerPCell(ex.MergedPCell):
 
 # 25. Anchored Flexures (Section 2.10.4)
 class AnchoredFlexuresPCell(ex.MergedPCell):
+    hidden_for = ex.hidden_by("type", {
+        "V2A": "width2 width3 width4 width5 length3 length4 length5 length6 gap base_extent connector_height connector_width square_height square_width amplitude periods",
+        "V2B": "width2 width3 width4 width5 length3 length4 length5 length6 gap base_extent amplitude periods",
+        "V2C": "width2 width3 width4 width5 length4 length5 length6 gap base_extent connector_height connector_width square_height square_width",
+        "V2D": "width5 width_mass length_mass gap base_height base_extent connector_height connector_width square_height square_width amplitude periods",
+        "V2E": "length5 length6 width_mass length_mass connector_height connector_width square_height square_width amplitude periods",
+        "V4A": "width2 width3 width4 width5 length3 length4 length5 length6 gap base_width connector_height connector_width square_height square_width amplitude periods",
+        "V4B": "width2 width3 width4 width5 length3 length4 length5 length6 length_mass base_extent connector_height connector_width square_height square_width amplitude periods",
+        "V4C": "width2 width3 width4 width5 length5 length6 length_mass base_extent connector_height connector_width square_height square_width amplitude periods",
+        "V4D": "width4 width5 length3 length4 length5 length6 base_extent connector_height connector_width square_height square_width amplitude periods",
+        "V4E": "width5 length6 width_mass length_mass gap base_extent connector_height connector_width square_height square_width amplitude periods"})
+
     def __init__(self, default_type="V4A", length2=40.0):
         super(AnchoredFlexuresPCell, self).__init__()
         self.param("type", self.TypeString, "Type", default = default_type, choices = [["V2A", "V2A"], ["V2B", "V2B"], ["V2C", "V2C"], ["V2D", "V2D"], ["V2E", "V2E"], ["V4A", "V4A"], ["V4B", "V4B"], ["V4C", "V4C"], ["V4D", "V4D"], ["V4E", "V4E"]])
@@ -2616,7 +2671,7 @@ class SpiralDelayLineArchPCell(ex.MergedPCell):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("turns", self.TypeInt, "Number of turns", default = 5)
         self.param("width", self.TypeDouble, "Width (um)", default = 1.0)
-        self.param("separation", self.TypeDouble, "Separation (um)", default = 2.0)
+        self.param("separation", self.TypeDouble, "Separation (um) [real gap = (Separation - Width)/2]", default = 2.0)
         self.param("resolution", self.TypeInt, "Resolution", default = 64)
         self.param("length", self.TypeDouble, "Length (um)", default = 20.0)
 
@@ -2666,7 +2721,7 @@ class SpiralDelayLineArchV2PCell(ex.MergedPCell):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("turns", self.TypeInt, "Number of turns", default = 5)
         self.param("width", self.TypeDouble, "Width (um)", default = 1.0)
-        self.param("separation", self.TypeDouble, "Separation (um)", default = 2.0)
+        self.param("separation", self.TypeDouble, "Separation (um) [real gap = (Separation - Width)/2]", default = 2.0)
         self.param("resolution", self.TypeInt, "Resolution", default = 64)
         self.param("skipped_turns", self.TypeInt, "Skipped Turns", default = 1)
         self.param("length", self.TypeDouble, "Length (um)", default = 20.0)
@@ -2693,7 +2748,7 @@ class SpiralDelayLineArchInvPCell(ex.MergedPCell):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("turns", self.TypeInt, "Number of turns", default = 5)
         self.param("width", self.TypeDouble, "Width (um)", default = 1.0)
-        self.param("separation", self.TypeDouble, "Separation (um)", default = 2.0)
+        self.param("separation", self.TypeDouble, "Separation (um) [real gap = (Separation - Width)/2]", default = 2.0)
         self.param("resolution", self.TypeInt, "Resolution", default = 64)
         self.param("length", self.TypeDouble, "Length (um)", default = 20.0)
         self.param("sleeveWidth", self.TypeDouble, "Sleeve Width (um)", default = 3.0)
@@ -2747,7 +2802,7 @@ class SpiralDelayLineArchV2InvPCell(ex.MergedPCell):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("turns", self.TypeInt, "Number of turns", default = 5)
         self.param("width", self.TypeDouble, "Width (um)", default = 1.0)
-        self.param("separation", self.TypeDouble, "Separation (um)", default = 2.0)
+        self.param("separation", self.TypeDouble, "Separation (um) [real gap = (Separation - Width)/2]", default = 2.0)
         self.param("resolution", self.TypeInt, "Resolution", default = 64)
         self.param("skipped_turns", self.TypeInt, "Skipped Turns", default = 1)
         self.param("length", self.TypeDouble, "Length (um)", default = 20.0)
@@ -3121,9 +3176,16 @@ class CombRadialV2PCell(ex.MergedPCell):
 
 # 7. Folded Springs Subclasses
 class FoldedSpringBasePCell(ex.MergedPCell):
+    NEVER_USED = {
+        **dict.fromkeys(("1A", "1B", "2A", "2B", "2C", "2D"), ("num_sides", "diameter")),
+        **dict.fromkeys(("2E", "2F", "2G", "2H"), ("diameter",)),
+        **dict.fromkeys(("2I", "2J"), ("baseHeight", "baseWidth")),
+    }
+
     def __init__(self, style_str="1A"):
         super(FoldedSpringBasePCell, self).__init__()
         self.style_str = style_str
+        self.never_used = self.NEVER_USED[style_str]
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
         self.param("anchor_layer", self.TypeLayer, "Anchor Layer", default = pya.LayerInfo(2, 0))
         self.param("width", self.TypeDouble, "Beam Width (um)", default = 1.5)
@@ -3216,6 +3278,8 @@ class CantileverArrayBasePCell(ex.MergedPCell):
     def __init__(self, style_str="Linear"):
         super(CantileverArrayBasePCell, self).__init__()
         self.style_str = style_str
+        self.never_used = {"Linear": ("endL",), "Percentage": ("endL",), "Sinusoid": ("endL",),
+                           "LinearSE": ("variance",), "NonLinearSE": ("variance",)}.get(style_str, ())
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
         self.param("width", self.TypeDouble, "Beam Width (um)", default = 5.0)
         self.param("startL", self.TypeDouble, "Start Length (um)", default = 50.0)
@@ -3262,9 +3326,36 @@ class CantileverCustomPCell(CantileverArrayBasePCell):
 
 # 10. Cantilever Singles Subclasses
 class CantileverSingleBasePCell(ex.MergedPCell):
+    # Of the parameters that only some styles use. The curved half (SCH, HCH) is an arc: it has no length
+    USED = {
+        "SRect": "length",
+        "STriangle": "length triangleHeight",
+        "STrapezoid": "length widthTop",
+        "SPaddle": "length widthTop lengthTop",
+        "SCurvedHalf": "radius",
+        "SCurvedFull": "length radius",
+        "HRect": "length hollowW",
+        "HTriangle": "length hollowW triangleHeight",
+        "HTrapezoid": "length widthTop hollowW",
+        "HPaddle": "length widthTop lengthTop hollowW",
+        "HCurvedHalf": "hollowW radius",
+        "HCurvedFull": "length hollowW radius",
+        "PB2": "length lengthTop length2 gap",
+        "PB3": "length lengthTop length2 length3 gap",
+        "UR": "length lengthTop length2",
+        "UCF": "length lengthTop length2 radius",
+        "UC": "length length2 radius",
+        "UCC": "length widthTop lengthTop length2 length3",
+        "UCP": "length widthTop lengthTop length2 length3",
+        "CE": "length rX1 rY1",
+        "CEPaddle": "length rX1 rY1 rX2 rY2 paddleW paddleL",
+    }
+
     def __init__(self, style_str="SRect", length_top=20.0, radius=10.0):
         super(CantileverSingleBasePCell, self).__init__()
         self.style_str = style_str
+        some = "length widthTop lengthTop length2 length3 hollowW triangleHeight radius gap rX1 rY1 rX2 rY2 paddleW paddleL"
+        self.never_used = set(some.split()) - set(self.USED[style_str].split())
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
         self.param("anchor_layer", self.TypeLayer, "Anchor Layer", default = pya.LayerInfo(2, 0))
         self.param("width", self.TypeDouble, "Width (um)", default = 5.0)
@@ -3426,7 +3517,10 @@ class CoupledArrayBasePCell(ex.MergedPCell):
         self.style_str = style_str
         self.is_electrode = is_electrode
         self.force_const_w = force_const_w
-        
+        never_used = {"Rect": ["lowerSpace"], "RT3": ["lengthSide"], "TrapVLW": ["lowerSpace"],
+                      "TrapCONST": ["L2", "W2a", "W2b", "lowerSpace"]}.get(style_str, [])
+        self.never_used = never_used + (["W1b", "W2b"] if force_const_w else [])
+
         self.param("layerFront", self.TypeLayer, "Front Layer", default = pya.LayerInfo(1, 0))
         self.param("layerBack", self.TypeLayer, "Back Layer", default = pya.LayerInfo(2, 0))
         self.param("layerMetal", self.TypeLayer, "Metal Layer", default = pya.LayerInfo(3, 0))
@@ -3480,6 +3574,7 @@ class CoupledArrayBasePCell(ex.MergedPCell):
 class MARAPCell(CoupledArrayBasePCell):
     def __init__(self): super(MARAPCell, self).__init__(style_str="Rect", force_const_w=True)
 class MATALWPCell(CoupledArrayBasePCell):
+    """The upper levers repeat the lower ones. For independent L2, W2a and W2b, use MATA (MATAs)."""
     def __init__(self): super(MATALWPCell, self).__init__(style_str="TrapCONST")
 class MATAPCell(CoupledArrayBasePCell):
     def __init__(self): super(MATAPCell, self).__init__(style_str="TrapVLW")

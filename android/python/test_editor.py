@@ -265,6 +265,87 @@ def test_pcells():
     check("preview", (struct.unpack("<II", image[:8]), len(image), len(set(image)) > 3), ((200, 100), 80008, True))
 
 
+def test_pcell_fields_without_effect():
+    listed = {f["name"]: f for f in json.loads(app_bridge.parameters("NIST_LithoToolbox", "Spirals"))}
+    check("hidden for some styles", (listed["b"]["hidden_for"], listed["turns"]["hidden_for"]), ({"style": ["Archimedean", "Fermat"]}, {}))
+    names = [f["name"] for f in json.loads(app_bridge.parameters("NIST_MEMS_NEMS", "cantileverL"))]
+    check("never used", ("endL" in names, "startL" in names), (False, True))
+
+    # A layout from before, with values that the form does not show or list
+    e = fresh()
+    for name, library, values in (("cantileverL", "NIST_MEMS_NEMS", {"endL": 77.0}), ("Photonic_Crystal", "NIST_LithoToolbox", {"lattice": "hexagonal"})):
+        e.cell.insert(pya.CellInstArray(e.layout.create_cell(name, library, values).cell_index(), pya.Trans()))
+        e.set_mode("select")
+        e.action("select_all")
+        shown = fields(e)
+        check(name + " hidden field", "p.endL" in shown, False)
+        field = "p.numElements" if name == "cantileverL" else "p.nx"
+        e.set_properties(json.dumps({**{k: str(v) for k, v in shown.items()}, field: "4"}))
+        instance = next(e.cell.each_inst())
+        if name == "cantileverL":
+            check("hidden value kept", instance.pcell_parameter("endL"), 77)
+            check("and the other changed", instance.pcell_parameter("numElements"), 4)
+        else:
+            check("text out of the list kept", instance.pcell_parameter("lattice"), "hexagonal")
+        rules = [f["hidden_for"] for f in e._instance_fields(instance) if f.get("hidden_for")]
+        check("no rules here", rules, [])
+        instance.delete()
+    e.cell.insert(pya.CellInstArray(e.layout.create_cell("Spirals", "NIST_LithoToolbox", {}).cell_index(), pya.Trans()))
+    rules = {f["name"]: f["hidden_for"] for f in e._instance_fields(next(e.cell.each_inst())) if f.get("hidden_for")}
+    check("rules of an instance", rules["p.a"], {"p.style": ["Archimedean"]})
+
+
+def test_unused_pcell_variants():
+    def listed(e):
+        return sorted(c["name"].split(".")[-1].split("(")[0] for c in e._cells()["all"])
+
+    e = fresh()
+    e.choose_pcell("NIST_LithoToolbox", "Spirals")
+    e.tap(500, 400)
+    e.tap(700, 400)
+    e.set_mode("select")
+    instances = list(e.cell.each_inst())
+    check("two pieces of one variant", (len(instances), listed(e)), (2, ["Spiral", "TOP"]))
+
+    def edit(style):
+        e._select(instances=[next(i for i in e.cell.each_inst() if i.pcell_parameter("style") != style)])
+        e.set_properties(json.dumps({**{k: str(v) for k, v in fields(e).items()}, "p.style": style}))
+
+    def styles():
+        return sorted(i.pcell_parameter("style") for i in e.cell.each_inst())
+
+    drawn = [drawing(e)]
+    edit("Fermat")
+    check("the old one is still used", (styles(), listed(e)), (["Archimedean", "Fermat"], ["Spiral", "Spiral", "TOP"]))
+    drawn.append(drawing(e))
+    edit("Fermat")
+    check("the old one is gone", (styles(), listed(e)), (["Fermat"] * 2, ["Spiral", "TOP"]))
+    drawn.append(drawing(e))
+    e.action("select_all")
+    e.action("delete")
+    check("gone with the last piece", listed(e), ["TOP"])
+    for wanted in reversed(drawn):
+        e.action("undo")
+        check("undo", drawing(e), wanted)
+    check("undone", (styles(), listed(e)), (["Archimedean"] * 2, ["Spiral", "TOP"]))
+    for wanted in drawn[1:]:
+        e.action("redo")
+        check("redo", drawing(e), wanted)
+    check("redone", (styles(), listed(e)), (["Fermat"] * 2, ["Spiral", "TOP"]))
+
+    # What was already on top is not a leftover of the edit
+    e.layout.create_cell("Fractals", "NIST_LithoToolbox", {})
+    before = len(e.layout.top_cells())
+    e.action("select_all")
+    e.action("delete")
+    check("library cell on top kept", (before, len(e.layout.top_cells())), (2, 2))
+
+
+def drawing(e):
+    return {e.layout.get_info(i).to_s(): sorted(str(p) for p in pya.Region(e.cell.begin_shapes_rec(i)).merged().each())
+            for i in e.layout.layer_indexes()}
+
+
 def test_cells_and_layers():
     e = fresh()
     box(e, 0, 0, 10, 10)
