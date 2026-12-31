@@ -438,6 +438,8 @@ Editor do app Android: `python android/python/test_editor.py`
         `GesturesTest.kt`. Liga sozinho na primeira caneta encontrada; botão Caneta para mudar
       - `editor.py`: `pointer` (busca de 6 em vez de 16 pontos, e encaixe em cantos e bordas), `hover` e `hover_end` (cursor, linha,
         coordenadas). Com PCell é desenhada só uma moldura: o cursor do KLayout já criaria a célula no layout
+- [ ] Tag `v0.13.5` na `main`, commit `5b3f00e`, a pedido do usuário: a sessão não tem permissão para enviar tags ao GitHub (erro 403),
+      então falta o usuário criar. A 0.13.6 e a 0.14.0 ainda não estão na `main` e ficam sem tag
 - [ ] S Pen: conferir no Tab S9 (palma, precisão, caneta perto da tela)
 - [ ] S Pen, parte 3 (botão lateral): só depois de o usuário usar as partes 1 e 2
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
