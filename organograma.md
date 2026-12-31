@@ -1,7 +1,7 @@
 # Organograma do projeto
 
 > Leia este arquivo antes de começar qualquer tarefa e atualize-o ao terminar.
-> Última atualização: 2026-12-30
+> Última atualização: 2026-12-31
 
 ## Objetivo
 
@@ -237,7 +237,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
       desenhava em outra thread e `frame` não esperava. Agora `drawing-workers` é 0 (teste `complete_frame`)
 - [x] Testes do editor e da biblioteca: passam no Linux e no motor Android x86_64 e ARM (simulado)
 - [x] No emulador: ZIP do KiCad aberto pela tela (4 camadas) e exportado de novo, sem nenhuma diferença
-- [ ] Testar a 0.11.0 em um tablet real
+- [x] Tablet real: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
 - [x] No KLayout do computador, os dois defeitos são contornados pelo item Abrir Gerber do menu
 - [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
 - [x] Furação sem unidade ou formato: o KLayout a deixava vazia sem avisar; o app mostra um erro (`_check_drills`)
@@ -254,7 +254,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Desfazer: uma ação que cria camada (nova camada, colar) agora volta com um só toque
 - [x] Testes: editor e biblioteca passam no Linux e no motor Android x86_64 e ARM (simulado). No emulador: atualização da
       0.11.0 com desenho não salvo, copiar/colar entre abas, encerramento forçado, fechar, abrir e salvar em GDS
-- [ ] Testar a 0.12.0 em um tablet real
+- [x] Tablet real: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
 - [x] Corte do desenho ao aparecer a barra de abas: corrigido na 0.13
 - [ ] Layouts abertos sem alterações não voltam se o Android fechar o app (como antes)
 
@@ -268,7 +268,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Conferido no emulador: abas sem corte, comparação de layouts diferentes e do mesmo desenho em Gerber e GDS
 - **Não é defeito:** salvar em GDS ou OASIS corta polígonos com furos até a borda, na grade de 1 nm, e a comparação exata mostra
       lascas menores que isso. Com tolerância de 0,002 µm elas somem
-- [ ] Testar a 0.13.0 em um tablet real
+- [x] Tablet real: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
 
 ### Como montar o APK
 
@@ -297,7 +297,7 @@ Decisão: levar as ferramentas exclusivas do app para um menu do próprio KLayou
 - [x] `install.sh` baixa `segno` e `ppf.datamatrix`; sem eles (Windows, sem internet), o menu oferece o download
 - [x] Testado no KLayout 0.28.16, sem tela (`python/test_menu.py`); os 10 códigos do GDS foram lidos com o ZXing
 - [x] App com os arquivos movidos: APK montado, testes no Linux e no motor Android (x86_64 e ARM simulado) aprovados
-- [ ] Testar no KLayout do computador do usuário (com tela, e na versão que ele usa)
+- [x] KLayout do computador do usuário: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função); versão do programa não informada
 - [ ] Ver quais das outras ferramentas do app fazem falta no KLayout
 
 #### Abrir Gerber (branch `feature/abrir-gerber`, pedido do usuário)
@@ -309,7 +309,8 @@ Decisão: levar as ferramentas exclusivas do app para um menu do próprio KLayou
 - [x] Conferido: 40 Gerber aleatórios e 5 de exemplo iguais aos do motor corrigido, a menos do arredondamento de 0,25 µm dos
       arquivos; KLayout 0.28.16 e 0.30.14 idênticos; 5 arquivos comparados com o `gerbonara`, até 0,03% de diferença
 - [x] Testes do editor e da biblioteca: passam no Linux e no motor Android (x86_64 e ARM simulado). Menu testado no 0.28.16
-- [ ] Testar no KLayout do computador do usuário. **Macros com comentários `G04` no meio** continuam sem abrir
+- [x] KLayout do computador do usuário: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
+- [ ] **Macros com comentários `G04` no meio** continuam sem abrir
 
 ## Como testar
 
@@ -391,6 +392,6 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `feature/comparar-abas` (app 0.13.0) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/menu-klayout` (menu no KLayout do computador) juntada à `develop` por pull request, a pedido do usuário
 - [x] `feature/abrir-gerber` (Abrir Gerber no menu do KLayout) juntada à `develop` por pull request, a pedido do usuário
-- [ ] Levar a `develop` para a `main` depois do teste da 0.13.0 (que inclui da 0.10.0 à 0.12.0) no tablet
+- [x] `develop` (app 0.13.0 e menu do KLayout) levada para a `main` por pull request, depois dos testes do usuário
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
