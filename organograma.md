@@ -380,6 +380,8 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `Hexagonal_Array`: opção **Regular lattice** (`regular`), pedida pelo usuário: linhas a `dx*cos(30°)`, com as seis vizinhas
       a `dx`. Desligada por padrão: as linhas continuam a `2*dx*cos(30°)`, e os layouts já salvos não mudam (conferido com um GDS
       gravado antes da opção). App 0.13.1, na branch `feature/rede-hexagonal`
+- [x] 0.13.1: APK montado; editor sem falhas e biblioteca com 201 de 201 no Linux e no motor Android (x86_64 e ARM simulado).
+      Não aberta no emulador nem em tablet real
 - [ ] Conferir com o Java se o dobro da distância é do original do NIST ou erro da conversão
 - [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
