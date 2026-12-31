@@ -430,10 +430,10 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Rótulos com acento (branch `fix/acentos-rotulos`, app 0.13.6), a pedido do usuário: `plain_text` (`cnst_extended.py`) tira o acento
       ("Ação" vira "Acao", "µ" vira "u"), e o que não tem equivalente vira "?". Vale também para a ferramenta "Texto em polígonos" do
       app. Um rótulo vazio dava erro no desenho desde a 0.13.4; agora só não é desenhado. As 166 não mudam no padrão
-- [x] 0.13.6 mostrada ao usuário e APK enviado; testes no ARM simulado passaram
-- [ ] Juntar a `fix/acentos-rotulos` na `develop`: esperar a resposta do usuário. Não mexer na `main`
-- [x] S Pen, partes 1 e 2, a pedido do usuário, que usa um Galaxy Tab S9 (branch `feature/s-pen`, app 0.14.0, a partir da
-      `fix/acentos-rotulos`):
+- [x] 0.13.6 mostrada ao usuário, com o APK: 204 de 204 e editor sem falhas no Linux, no Android x86_64 e no ARM simulado; menu e
+      biblioteca no KLayout 0.28.16. Junta na `develop` por pull request, a pedido dele. A `main` continua na 0.13.5
+- [x] PR #22 (acentos) junto na `develop` (`fdbd085`)
+- [x] S Pen, partes 1 e 2, a pedido do usuário, que usa um Galaxy Tab S9 (branch `feature/s-pen`, app 0.14.0):
       - `Gestures.kt`: a caneta usa a ferramenta, um dedo move o desenho e a palma é ignorada; sem nada do Android, com testes em
         `GesturesTest.kt`. Liga sozinho na primeira caneta encontrada; botão Caneta para mudar
       - `editor.py`: `pointer` (busca de 6 em vez de 16 pontos, e encaixe em cantos e bordas), `hover` e `hover_end` (cursor, linha,
