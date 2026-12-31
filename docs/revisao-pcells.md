@@ -1,6 +1,7 @@
 # Revisão das 166 PCells
 
-Feita na versão 0.13.2 (`main` `5a17c39`). **Nenhum desenho foi mudado.** Sem o Java original do NIST, "defeito" aqui
+Feita na versão 0.13.2 (`main` `5a17c39`), sem mudar desenhos. **As 11 do grupo A foram corrigidas na 0.13.3**; os grupos B, C e D
+continuam como estavam. Sem o Java original do NIST, "defeito" aqui
 significa que o desenho contraria o próprio parâmetro ou não funciona como o dispositivo do nome.
 
 Como foi feita: cada parâmetro das 166 PCells foi variado para ver se o desenho muda; peças soltas, âncoras, vãos e espessuras
@@ -23,6 +24,25 @@ código das originais). Não é uma prova de que as demais estejam certas: elas 
 | `flexure2B` | Falta uma das quatro vigas do losango: a parte de baixo não chega à massa | assimétrica; vale para `Anchored_Flexures` tipo V2B |
 | `dcBeamT2` | O braço direito começa dentro da moldura e prende a viga de torção; o esquerdo para na moldura | invade a janela em todo o Gap (5 µm no padrão) |
 | `cantileverCustom` | Só desenha a base: Start Length, End Length e Variance não têm efeito | nenhuma alavanca |
+
+### Como foram corrigidas (0.13.3)
+
+![Depois da correção](revisao-pcells-corrigidas.png)
+
+O desenho delas muda, inclusive em layouts salvos, quando recalculados. As outras 155 não mudam com os valores padrão;
+`Anchored_Flexures` muda só no tipo V2B.
+
+- `Comb_Drive`: vão igual a Gap, sobreposição igual a Overlap, dois pentes separados. A peça fica maior.
+- `Spiral_Delay_Line` e `Inverse_Spiral_Delay_Line`: uma espiral dupla com ligação no centro, como a `spiralDelayLineArch`, no
+  lugar das duas espirais. O vão é igual a Separation, ao contrário da `spiralDelayLineArch` (grupo C).
+- `linearDriveL1` e `linearDriveV1`: distância igual a Gap.
+- `foldedSpring2D`: a âncora direita fica no fim da perna, também com Length 1 diferente de Length 2.
+- `cantileverHPaddle` e `cantileverHTrap`: parede contínua com a espessura de Hollow Width; topo igual a Top Width.
+- `flexure2B`: losango completo. `dcBeamT2`: os dois braços param na moldura, e a peça fica simétrica.
+- `cantileverCustom`: de Start Length, somando Variance, até o limite de End Length. **É uma interpretação**: o original talvez
+  receba uma lista de comprimentos.
+
+Achado novo, não corrigido: `foldedSpring2H` e `foldedSpring2J` têm a perna direita solta quando Length 2 é menor que Length 1.
 
 ## B. Funcionam, mas não com os valores padrão (10 PCells)
 

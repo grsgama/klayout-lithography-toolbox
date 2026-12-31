@@ -399,8 +399,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `main` 0.13.2 (`5a17c39`) instalada no computador do usuário por outra sessão do Claude: 202 de 202 (relato colado). A
       medida de 4,8 µm da barra lateral foi refeita lá e deu 5,000 µm; nada a corrigir
 - [x] Revisão das 166 PCells, sem mudar desenhos (branch `feature/revisao-pcells`): lista em `docs/revisao-pcells.md`
-- [ ] Corrigir os 11 defeitos do grupo A da revisão, a começar por `Comb_Drive`, `linearDriveL1/V1`, `foldedSpring2D` e
-      `cantileverHPaddle` (aguarda o usuário). Acrescentar os testes de cada um a `python/test_all_pcells.py`
+- [x] **Corrigidas** as 11 PCells do grupo A, a pedido do usuário (app 0.13.3, branch `feature/corrige-11-pcells`). O desenho
+      delas muda também em layouts salvos; as outras 155 não mudam no padrão. Como ficou cada uma: `docs/revisao-pcells.md`
+- [ ] `foldedSpring2H` e `foldedSpring2J`: perna direita solta quando Length 2 < Length 1 (achado durante a correção)
 - [ ] Trocar os valores padrão das 10 PCells do grupo B (aguarda o usuário)
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o

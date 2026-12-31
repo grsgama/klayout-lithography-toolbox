@@ -993,6 +993,17 @@ class RacetrackPCell(ex.MergedPCell):
         
         self.cell.shapes(layer_idx).insert(region)
 
+def spiral_delay_line_points(dbu, width, separation, turns, length, resolution):
+    """Two arms from the center, the second one turned by 180 degrees, each with a straight end outside."""
+    a = 2.0 * (separation + width) / (2.0 * math.pi)  # each turn has both arms
+    arm = []
+    for i in range(turns * resolution + 1):
+        theta = i * 2.0 * math.pi / resolution
+        arm.append((a * theta * math.cos(theta), a * theta * math.sin(theta)))
+    arm.append((arm[-1][0], arm[-1][1] + length))
+    points = [(-x, -y) for x, y in reversed(arm)] + arm[1:]
+    return [pya.Point(snap(x/dbu), snap(y/dbu)) for x, y in points]
+
 # 19. Spiral Delay Line
 class SpiralDelayLinePCell(ex.MergedPCell):
     def __init__(self):
@@ -1014,24 +1025,7 @@ class SpiralDelayLinePCell(ex.MergedPCell):
         if self.resolution < 8: self.resolution = 8
 
     def build_spiral_path(self):
-        a = (self.separation + self.width) / (2.0 * math.pi)
-        pts = []
-        inc = 2.0 * math.pi / self.resolution
-        upper_lim = 2.0 * self.turns * math.pi
-        
-        # Spiral 2 (reverse)
-        for i in range(count(upper_lim / inc) + 1):
-            theta = (upper_lim / inc - i) * inc
-            r = -a * theta
-            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) - self.length)/self.layout.dbu)))
-            
-        # Spiral 1
-        for i in range(count(upper_lim / inc) + 1):
-            theta = i * inc
-            r = a * theta
-            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) + self.length)/self.layout.dbu)))
-            
-        return pts
+        return spiral_delay_line_points(self.layout.dbu, self.width, self.separation, self.turns, self.length, self.resolution)
 
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
@@ -1062,22 +1056,7 @@ class InverseSpiralDelayLinePCell(ex.MergedPCell):
         if self.resolution < 8: self.resolution = 8
 
     def build_spiral_path(self):
-        a = (self.separation + self.width) / (2.0 * math.pi)
-        pts = []
-        inc = 2.0 * math.pi / self.resolution
-        upper_lim = 2.0 * self.turns * math.pi
-        
-        for i in range(count(upper_lim / inc) + 1):
-            theta = (upper_lim / inc - i) * inc
-            r = -a * theta
-            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) - self.length)/self.layout.dbu)))
-            
-        for i in range(count(upper_lim / inc) + 1):
-            theta = i * inc
-            r = a * theta
-            pts.append(pya.Point(snap(r * math.cos(theta) / self.layout.dbu), snap((r * math.sin(theta) + self.length)/self.layout.dbu)))
-            
-        return pts
+        return spiral_delay_line_points(self.layout.dbu, self.width, self.separation, self.turns, self.length, self.resolution)
 
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
@@ -1877,6 +1856,7 @@ class AnchoredFlexuresPCell(ex.MergedPCell):
                 pya.DPoint(-self.square_width/2.0 + self.width1/2.0, -self.length2/2.0 - self.width1/2.0),
                 pya.DPoint(self.square_width/2.0 - self.width1/2.0, -self.length2/2.0 - self.width1/2.0)
             ]
+            pts_poly += pts_poly[:2]  # closed
             path = pya.Path([pya.Point(snap(p.x/dbu), snap(p.y/dbu)) for p in pts_poly], snap(self.width1/dbu))
             diamond = pya.Region(path.simple_polygon())
             

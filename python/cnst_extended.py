@@ -820,7 +820,7 @@ def draw_linear_drive_l1(layout, width1, length1, length2, length3, gap, numElec
     r_rotor.insert(pya.Box(snap(startX/dbu), snap(-length2/2.0/dbu), snap(-startX/dbu), snap(length2/2.0/dbu)))
     
     startX = -lengthTopElectrodes / 2.0
-    startY = length2 + length1 + gap
+    startY = length2 / 2.0 + length1 + gap
     
     stator_single = pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + baseWidth)/dbu), snap((startY + baseHeight)/dbu))
     anchor_single = pya.Box(snap((startX + anchorDistance)/dbu), snap((startY + anchorDistance)/dbu), snap((startX + baseWidth - anchorDistance)/dbu), snap((startY + baseHeight - anchorDistance)/dbu))
@@ -980,16 +980,17 @@ def draw_folded_spring(layout, style, width, length1, length2, pitch, amplitude,
             if i != num_periods - 1:
                 pts.append(pya.Point(snap((x + 2.0 * pitch)/dbu), snap(startY/dbu)))
             else:
-                pts.append(pya.Point(snap((x + pitch)/dbu), snap((startY - length2)/dbu)))
+                pts.append(pya.Point(snap((x + pitch)/dbu), snap((baseHeight + length1 - length2)/dbu)))
         endX = (num_periods - 1) * 2.0 * pitch + startX + pitch - baseWidth / 2.0
+        endY = length1 - length2  # the pad is at the end of the leg
         
         path = pya.Path(pts, snap(width/dbu))
         r_struct.insert(path.simple_polygon())
         r_struct.insert(pya.Box(0, 0, snap(baseWidth/dbu), snap(baseHeight/dbu)))
         add_anc(0, 0, baseWidth, baseHeight)
         
-        r_struct.insert(pya.Box(snap(endX/dbu), 0, snap((endX + baseWidth)/dbu), snap(baseHeight/dbu)))
-        add_anc(endX, 0, baseWidth, baseHeight)
+        r_struct.insert(pya.Box(snap(endX/dbu), snap(endY/dbu), snap((endX + baseWidth)/dbu), snap((endY + baseHeight)/dbu)))
+        add_anc(endX, endY, baseWidth, baseHeight)
         
     elif style in ["2E", "2F", "2G", "2H", "2I", "2J"]:
         halfwayPoint = (pitch + width) / 2.0
@@ -1630,7 +1631,7 @@ def draw_linear_drive_v1(layout, width1, length1, length2, length3, gap, numElec
     r_middle = pya.Region(pya.Box(snap(startX/dbu), snap(-length2/2.0/dbu), snap(-startX/dbu), snap(length2/2.0/dbu)))
     
     startX = -lengthTopElectrodes / 2.0
-    startY = length2 + length1 + gap
+    startY = length2 / 2.0 + length1 + gap
     
     electrode = pya.Box(snap(startX/dbu), snap(startY/dbu), snap((startX + baseWidth)/dbu), snap((startY + baseHeight)/dbu))
     anchor = pya.Box(snap((startX + anchorDistance)/dbu), snap((startY + anchorDistance)/dbu), snap((startX + baseWidth - anchorDistance)/dbu), snap((startY + baseHeight - anchorDistance)/dbu))
@@ -1690,7 +1691,7 @@ def draw_dc_beam_torsional2(layout, width1, width2, width3, width4, length1, len
     beam_y = frame_y_min + width4 + length2
     r_struct.insert(pya.Box(snap(beam_x/dbu), snap(beam_y/dbu), snap((beam_x + width1)/dbu), snap((beam_y + length1)/dbu)))
     
-    right_conn_x = startX + width1 + gap + width4
+    right_conn_x = startX + 2.0 * gap + 2.0 * width4 + width1  # outside of the frame, as on the left
     right_conn_y = beam_y + length1 / 2.0 - width3 / 2.0
     r_struct.insert(pya.Box(snap(right_conn_x/dbu), snap(right_conn_y/dbu), snap((right_conn_x + length3)/dbu), snap((right_conn_y + width3)/dbu)))
     
@@ -1793,23 +1794,32 @@ def draw_cantilever_single_generic(layout, style, width, length, widthTop, lengt
         
     elif style == "HTrapezoid":
         r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
-        pts_trap = [
-            pya.Point(snap((baseExtent + hollowW / 2.0)/dbu), snap(baseHeight/dbu)),
-            pya.Point(snap((baseExtent + width / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + length - hollowW / 2.0)/dbu)),
-            pya.Point(snap((baseExtent + width / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + length - hollowW / 2.0)/dbu)),
-            pya.Point(snap((baseExtent + width - hollowW / 2.0)/dbu), snap(baseHeight/dbu))
-        ]
-        path = pya.Path(pts_trap, snap(hollowW/dbu))
-        r_struct.insert(path.simple_polygon())
+        taper = (width - widthTop) / 2.0 / length
+        wall = hollowW * math.hypot(1.0, taper)  # measured along x
+        
+        def trapezoid(inset, top):
+            return pya.Polygon([
+                pya.Point(snap((baseExtent + inset)/dbu), snap(baseHeight/dbu)),
+                pya.Point(snap((baseExtent + inset + taper * top)/dbu), snap((baseHeight + top)/dbu)),
+                pya.Point(snap((baseExtent + width - inset - taper * top)/dbu), snap((baseHeight + top)/dbu)),
+                pya.Point(snap((baseExtent + width - inset)/dbu), snap(baseHeight/dbu))
+            ])
+            
+        r_struct.insert(trapezoid(0.0, length))
+        top = length - hollowW
+        if top > 0 and wall < width / 2.0 and wall + taper * top < width / 2.0:
+            r_struct -= pya.Region(trapezoid(wall, top))
         add_s_anchor(width, baseHeight, baseExtent)
         
     elif style == "HPaddle":
         r_struct.insert(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         r_struct.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length)/dbu)))
         r_struct.insert(pya.Box(snap((baseExtent + width/2.0 - widthTop/2.0)/dbu), snap((baseHeight + length)/dbu), snap((baseExtent + width/2.0 + widthTop/2.0)/dbu), snap((baseHeight + length + lengthTop)/dbu)))
-        if hollowW < width / 2.0 and hollowW < widthTop:
-            hollow1 = pya.Box(snap((baseExtent + hollowW)/dbu), snap(baseHeight/dbu), snap((baseExtent + width - hollowW)/dbu), snap((baseHeight + length + hollowW)/dbu))
-            hollow2 = pya.Box(snap((baseExtent + width/2.0 - widthTop/2.0 + hollowW)/dbu), snap((baseHeight + length + hollowW)/dbu), snap((baseExtent + width/2.0 + widthTop/2.0 - hollowW)/dbu), snap((baseHeight + length + lengthTop - hollowW)/dbu))
+        if hollowW < width / 2.0 and hollowW < widthTop / 2.0:
+            # The two holes meet in the wider part, where there is a wall around both
+            meet = baseHeight + length + (hollowW if widthTop > width else -hollowW)
+            hollow1 = pya.Box(snap((baseExtent + hollowW)/dbu), snap(baseHeight/dbu), snap((baseExtent + width - hollowW)/dbu), snap(meet/dbu))
+            hollow2 = pya.Box(snap((baseExtent + width/2.0 - widthTop/2.0 + hollowW)/dbu), snap(meet/dbu), snap((baseExtent + width/2.0 + widthTop/2.0 - hollowW)/dbu), snap((baseHeight + length + lengthTop - hollowW)/dbu))
             r_struct -= pya.Region(hollow1).join(pya.Region(hollow2))
         add_s_anchor(width, baseHeight, baseExtent)
         
@@ -2000,6 +2010,12 @@ def draw_cantilever_array_generic(layout, style, width, startL, endL, pitch, num
             x = baseExtent + i * pitch
             r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap((baseHeight + curr_l)/dbu)))
             curr_l += variance
+    elif style == "Custom":
+        shortest, longest = sorted((startL, endL))
+        for i in range(numElements):
+            x = baseExtent + i * pitch
+            top = baseHeight + min(max(startL + i * variance, shortest), longest)
+            r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap(top/dbu)))
     elif style == "Percentage":
         for i in range(numElements):
             x = baseExtent + i * pitch

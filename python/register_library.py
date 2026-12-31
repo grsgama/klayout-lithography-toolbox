@@ -935,7 +935,7 @@ class CombDrivePCell(ex.MergedPCell):
     def produce_impl(self):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
-        pitch = self.finger_w + self.finger_g
+        pitch = 2.0 * (self.finger_w + self.finger_g)  # one finger of each comb and two gaps
         comb_h = self.n_fingers * pitch
         region = pya.Region()
         
@@ -953,7 +953,7 @@ class CombDrivePCell(ex.MergedPCell):
             )
             region.insert(finger)
             
-        x_rotor_start = self.finger_l - self.overlap
+        x_rotor_start = 2.0 * self.finger_l - self.overlap
         rotor_spine = pya.Box(
             snap(x_rotor_start / dbu), snap(-comb_h / 2.0 / dbu),
             snap((x_rotor_start + self.spine_w) / dbu), snap(comb_h / 2.0 / dbu)
