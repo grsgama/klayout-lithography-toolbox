@@ -396,6 +396,12 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Conferida no KLayout do usuário (por ele e por outra sessão do Claude): MATA e MATALW com pontos centrados, alavancas
       separadas e barras do lado de fora. Espaço barra-alavanca: 5,000 µm na horizontal em toda a altura (4,996 µm na
       perpendicular, com pontas de 7 para 3 µm). Medir pelas caixas das peças dá 4,8 µm, que não é o espaço real
+- [x] `main` 0.13.2 (`5a17c39`) instalada no computador do usuário por outra sessão do Claude: 202 de 202 (relato colado). A
+      medida de 4,8 µm da barra lateral foi refeita lá e deu 5,000 µm; nada a corrigir
+- [x] Revisão das 166 PCells, sem mudar desenhos (branch `feature/revisao-pcells`): lista em `docs/revisao-pcells.md`
+- [ ] Corrigir os 11 defeitos do grupo A da revisão, a começar por `Comb_Drive`, `linearDriveL1/V1`, `foldedSpring2D` e
+      `cantileverHPaddle` (aguarda o usuário). Acrescentar os testes de cada um a `python/test_all_pcells.py`
+- [ ] Trocar os valores padrão das 10 PCells do grupo B (aguarda o usuário)
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
