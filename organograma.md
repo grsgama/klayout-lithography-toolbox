@@ -399,4 +399,6 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `feature/abrir-gerber` (Abrir Gerber no menu do KLayout) juntada à `develop` por pull request, a pedido do usuário
 - [x] `develop` (app 0.13.0 e menu do KLayout) levada para a `main` por pull request, depois dos testes do usuário
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
+- [x] `feature/rede-hexagonal` (app 0.13.1) juntada à `develop` por pull request, a pedido do usuário
+- [ ] Levar a `develop` (0.13.1) para a `main` depois do teste do usuário
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
