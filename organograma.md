@@ -413,6 +413,13 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.13.3 na `develop` (PR #16, `abedeca`) e na `main` (PR #17, `7ae2288`), a pedido do usuário. Revisão automática do Codex no
       #16: nenhum apontamento. O PR #15, aberto pela conta do usuário direto para a `main`, foi fechado sem juntar, a pedido dele
 - [ ] Testar o APK 0.13.3 em tablet real
+- [ ] **Campos sem efeito** (branch `feature/campos-sem-efeito`). A lista está em `docs/campos-sem-efeito.md` e **aguarda a aprovação
+      do usuário: não aplicar antes**. Condições dele: não remover nem renomear parâmetros, só esconder; não mudar desenho nos
+      valores padrão. Ideia para aplicar: `hidden` na declaração (grupo A); `callback` da PCell no KLayout e uma regra por campo no
+      JSON do app (grupo B). O `callback` existe no KLayout 0.28.16 e no 0.30.14, mas ainda não foi testado na janela
+- [x] Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das `Inv`: a descrição diz o vão real, conferido por medida.
+      Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
+- [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
 - [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
