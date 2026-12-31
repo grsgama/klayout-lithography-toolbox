@@ -430,6 +430,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.13.5 no commit `4b8043a`: editor sem falhas e biblioteca 204 de 204 no Linux, no Android x86_64 e no ARM simulado. Não vista na
       tela, em emulador nem tablet
 - [x] Correção mostrada ao usuário, que pediu para juntar a `fix/celula-solta` na `develop` por pull request
+- [x] PR #19 junto na `develop` (`2f7454d`); o Codex revisou `60e094d` e não apontou nada
+- [x] 0.13.5 no emulador (Android 8, x86_64), instalada por cima da 0.13.4 com o desenho não salvo mantido: trocar o Style de uma
+      `Spirals` deixa só a versão nova na lista; Desfazer e Refazer; `Vernier_With_Labels` com os rótulos inserida. Falta um tablet real
 - [x] Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das `Inv`: a descrição diz o vão real, conferido por medida.
       Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
 - [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
