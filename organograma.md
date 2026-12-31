@@ -430,7 +430,8 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Rótulos com acento (branch `fix/acentos-rotulos`, app 0.13.6), a pedido do usuário: `plain_text` (`cnst_extended.py`) tira o acento
       ("Ação" vira "Acao", "µ" vira "u"), e o que não tem equivalente vira "?". Vale também para a ferramenta "Texto em polígonos" do
       app. Um rótulo vazio dava erro no desenho desde a 0.13.4; agora só não é desenhado. As 166 não mudam no padrão
-- [ ] Mostrar a correção dos acentos ao usuário antes de juntar na `develop`. Não mexer na `main`
+- [x] 0.13.6 mostrada ao usuário, com o APK: 204 de 204 e editor sem falhas no Linux, no Android x86_64 e no ARM simulado; menu e
+      biblioteca no KLayout 0.28.16. Junta na `develop` por pull request, a pedido dele. A `main` continua na 0.13.5
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`
