@@ -420,7 +420,11 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Conferido na janela de propriedades do KLayout 0.28.16: 14 casos gravados com o código anterior, em GDS e OASIS, editados e com o
       desenho certo. No app, editar uma instância agora mantém os parâmetros que não aparecem na tela (antes voltariam ao padrão)
 - [x] 0.13.4 no commit `75ce5d2`: 204 de 204 na biblioteca e nenhuma falha no editor (Linux, Android x86_64 e ARM simulado) e no menu
-      (KLayout 0.28.16). Pull request para a `develop` a pedido do usuário. A tela nova do app não foi vista em emulador nem tablet
+      (KLayout 0.28.16). PR #18 junto na `develop` (`c6013c0`); o Codex revisou `35a6e07` e não apontou nada
+- [x] 0.13.4 no emulador (Android 8, x86_64): campos da `Spirals` mudam com o estilo, na inserção e nas propriedades; um valor
+      escondido (Coefficient a = 3) se mantém depois de trocar o estilo, aplicar e voltar; caixa dos rótulos da `Vernier_With_Labels`
+- [ ] Levar a `develop` para a `main` só depois de o usuário conferir a 0.13.4 no computador e no tablet
+- [ ] Só visual: ao editar uma PCell, a versão antiga fica solta na lista de células do app. Não vai para o GDS nem para o OASIS
 - [x] Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das `Inv`: a descrição diz o vão real, conferido por medida.
       Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
 - [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
