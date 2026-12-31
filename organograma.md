@@ -427,7 +427,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`
-- [ ] Mostrar a correção ao usuário antes de juntar na `develop`
+- [x] 0.13.5 no commit `4b8043a`: editor sem falhas e biblioteca 204 de 204 no Linux, no Android x86_64 e no ARM simulado. Não vista na
+      tela, em emulador nem tablet
+- [ ] Correção mostrada ao usuário: esperar a resposta dele para juntar a `fix/celula-solta` na `develop`
 - [x] Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das `Inv`: a descrição diz o vão real, conferido por medida.
       Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
 - [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
