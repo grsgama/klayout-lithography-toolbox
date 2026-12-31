@@ -128,6 +128,63 @@ for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
             traceback.print_exc()
             failed += 1
 
+print("Hexagonal_Array has the chosen distance between rows ... ", end="")
+wrong = []
+for target in ({"cell_name": "Ring_Disk"}, {"fallback_shape": "Circle"}):
+    for given, row in (({}, 17.321), ({"regular": True}, 8.660)):
+        cell = layout.create_cell("Hexagonal_Array", "NIST_LithoToolbox", {"nx": 3, "ny": 3, **target, **given})
+        boxes = [i.dbbox() for i in cell.each_inst()] or [s.dbbox() for s in cell.each_shape(layout.layer(1, 0))]
+        centers = [(b.center().x, b.center().y) for b in boxes]
+        middle = min(centers, key=lambda c: abs(c[0] - 15) + abs(c[1] - row))  # of the second row
+        near = sorted(((c[0] - middle[0]) ** 2 + (c[1] - middle[1]) ** 2) ** 0.5 for c in centers)[1:7]
+        rows = sorted({round(c[1], 2) for c in centers})
+        if len(centers) != 9 or abs(rows[1] - rows[0] - row) > 0.011 or (max(near) - 10 < 0.002) != bool(given):
+            wrong.append((target, given, rows, near))
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
+print("Coupled levers have the metal dots at their centers, and keep the space ... ", end="")
+wrong = []
+
+
+def coupled(name, **given):
+    """Front and metal layers."""
+    values = {"numElements": 3, "diameter": 1.0, "space": 6.0, "lengthSide": 23.0}
+    cell = layout.create_cell(name, "NIST_MEMS_NEMS", {**values, **given})
+    return [pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in (1, 3)]
+
+
+for name, pieces in (("MARA", 4), ("MATA", 4), ("MATALW", 4), ("MAR2", 6), ("MAT2", 6), ("MAR3", 6), ("MAT3", 6), ("MARC", 4)):
+    for given in ({}, {"W1a": 8.0, "W1b": 4.0, "W2a": 8.0, "W2b": 4.0}, {"L1": 47.0, "W1a": 7.0, "W1b": 4.0, "L2": 53.0, "W2a": 6.0, "W2b": 3.0}):
+        front, metal = coupled(name, **given)
+        if front.count() != pieces:
+            wrong.append((name, given, f"{front.count()} pieces"))
+        y = metal.bbox().center().y
+        levers = []
+        for height in (y - 15000, y + 15000):  # out of the overlap
+            line = pya.Region(pya.Box(front.bbox().left, height, front.bbox().right, height + 2))
+            levers += [p.bbox().center().x for p in (front & line).merged().each()]
+        if any(min(abs(p.bbox().center().x - x) for x in levers) > 2 for p in metal.each()):
+            wrong.append((name, given, "dots out of the centers"))
+        if name in ("MATA", "MATALW") and "L1" not in given and front.space_check(5990).count() > 0:
+            wrong.append((name, given, "space"))
+# With the same width at both ends, the levers are those of MARA upside down
+rectangles, trapezoids = coupled("MARA")[0], coupled("MATA")[0]
+rectangles.transform(pya.Trans(pya.Trans.M0))
+rectangles.move(0, trapezoids.bbox().bottom - rectangles.bbox().bottom)
+if not (rectangles ^ trapezoids).is_empty():
+    wrong.append("MATA is not MARA upside down")
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
 print("Polar_Array has no coincident copies ... ", end="")
 cell = layout.create_cell("Polar_Array", "NIST_LithoToolbox", {"cell_name": "Ring_Disk"})
 # Default: 4 radii, 0 to 360 degrees in steps of 30
