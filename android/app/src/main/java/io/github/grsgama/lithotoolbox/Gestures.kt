@@ -66,7 +66,9 @@ class Gestures(private val slop: Float, private val hand: () -> Boolean, private
             penTime = pen.time
             out.hover(pen.x, pen.y)
         } else if (penNear && !pen.down) {
+            // Also when a hand touches the screen, with the pen still there
             penNear = false
+            penTime = pen.time
             out.hoverEnd()
         }
     }

@@ -36,8 +36,8 @@ class GesturesTest {
     private val kinds = mutableMapOf<Long, Pointer>()
     private fun finger(x: Float?, id: Long = 1, after: Long = 10, cancelled: Boolean = false) = send(id, Pointer.FINGER, x, after, cancelled)
     private fun pen(x: Float?, after: Long = 10, cancelled: Boolean = false) = send(9, Pointer.PEN, x, after, cancelled)
-    private fun near(x: Float?) {
-        time += 10
+    private fun near(x: Float?, after: Long = 10) {
+        time += after
         gestures.handle(listOf(Touch(8, Pointer.PEN, time, x ?: 0f, 0f, down = false, near = x != null)))
     }
 
@@ -128,6 +128,15 @@ class GesturesTest {
         check("hover 100", "tap 100 pen")
         near(120f); near(null)
         check("hover 120", "hover end")
+    }
+
+    @Test
+    fun palmWithThePenStill() {
+        // Android takes the pen away when something touches the screen, however long the pen was still
+        near(100f); near(null, after = 5000); finger(500f, after = 0); finger(560f); finger(620f, after = 900); finger(null)
+        check("hover 100", "hover end")
+        finger(500f, after = 600); finger(560f); finger(null)
+        check("move 0", "move 60")
     }
 
     @Test
