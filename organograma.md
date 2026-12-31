@@ -427,8 +427,10 @@ Editor do app Android: `python android/python/test_editor.py`
       166 PCells e os dois layouts com a `ArchV2` iguais
 - [x] Levar a `develop` (0.13.5) para a `main` por pull request, a pedido do usuário e sem o teste em um tablet real
 - [ ] Testar a 0.13.5 em um tablet real
-- [ ] Rótulos desenhados: letras com acento, "ç" e "µ" somem sem aviso, porque a fonte do KLayout não os tem. Proposta: trocar por
-      letras sem acento ("ç" por "c", "ã" por "a", "µ" por "u"). O usuário ainda não pediu
+- [x] Rótulos com acento (branch `fix/acentos-rotulos`, app 0.13.6), a pedido do usuário: `plain_text` (`cnst_extended.py`) tira o acento
+      ("Ação" vira "Acao", "µ" vira "u"), e o que não tem equivalente vira "?". Vale também para a ferramenta "Texto em polígonos" do
+      app. Um rótulo vazio dava erro no desenho desde a 0.13.4; agora só não é desenhado. As 166 não mudam no padrão
+- [ ] Mostrar a correção dos acentos ao usuário antes de juntar na `develop`. Não mexer na `main`
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`

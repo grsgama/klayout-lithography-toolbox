@@ -1,6 +1,7 @@
 import pya
 import math
 import re
+import unicodedata
 
 class MergedPCell(pya.PCellDeclarationHelper):
     """Base class of the PCells: merges overlapping shapes of the same layer.
@@ -591,9 +592,28 @@ def find_array_target(layout, lib_name, cell_name, layer_info, cell_params):
     return target
 
 # 14. Draw Text PCell helper
+# What has no plain letter of its own in Unicode
+PLAIN = {"\u00b5": "u", "\u03bc": "u", "\u00f8": "o", "\u00d8": "O", "\u00e6": "ae", "\u00c6": "AE", "\u0153": "oe", "\u0152": "OE",
+         "\u00df": "ss", "\u00d7": "x", "\u2044": "/", "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2018": "'", "\u2019": "'", "`": "'",
+         "\u201c": '"', "\u201d": '"'}
+
+def plain_text(text):
+    """The text with only what the font of KLayout has, which leaves out any other character without a warning.
+
+    Accented letters lose the accent, and what has no equivalent becomes a question mark.
+    """
+    result = []
+    for char in unicodedata.normalize("NFC", text):
+        if char not in PLAIN and char.isascii():
+            result.append(char)
+            continue
+        parts = [PLAIN.get(c, c) for c in unicodedata.normalize("NFKD", PLAIN.get(char, char)) if not unicodedata.combining(c)]
+        result.append("".join(c if c.isascii() else "?" for c in parts))
+    return "".join(result)
+
 def text_region(layout, layer_info, text_str, size):
     # create_cell returns None if the library or the PCell does not exist
-    text_cell = layout.create_cell("TEXT", "Basic", {"text": text_str, "layer": layer_info, "mag": size})
+    text_cell = layout.create_cell("TEXT", "Basic", {"text": plain_text(text_str), "layer": layer_info, "mag": size})
     if text_cell is None:
         raise RuntimeError("PCell 'TEXT' not found in library 'Basic'")
     return pya.Region(text_cell.begin_shapes_rec(layout.layer(layer_info))).merged()
@@ -609,6 +629,8 @@ def draw_text(layout, cell, layer_info, text_str, x, y, size, max_width=None, cu
     dbu = layout.dbu
     try:
         glyphs = text_region(layout, layer_info, text_str, size)
+        if glyphs.is_empty():
+            return
         width = glyphs.bbox().right * dbu
         if max_width is not None and width > max_width:
             glyphs = text_region(layout, layer_info, text_str, size * max_width / width)

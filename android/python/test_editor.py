@@ -1082,6 +1082,12 @@ def test_tools_shapes():
     run(e, "text_polygons", text="AB", h=20, x=5, y=5)
     box = e.cell.dbbox()
     check("text size", (round(box.height(), 1), (box.center() - pya.DPoint(5, 5)).abs() < 0.001), (20.0, True))
+    drawn = []
+    for text in ("A\u00e7\u00e3o \u03a9", "Acao ?"):
+        e = fresh()
+        run(e, "text_polygons", text=text, h=20)
+        drawn.append(drawing(e))
+    check("text with accents", drawn[0], drawn[1])
     run(fresh(), "circle", r="2,5")
     raises("bad number", "invalid value 'x'", run, fresh(), "circle", r="x")
     raises("negative", "positive", run, fresh(), "circle", r=-1)
