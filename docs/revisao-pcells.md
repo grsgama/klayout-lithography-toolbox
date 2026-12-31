@@ -1,6 +1,6 @@
 # Revisão das 166 PCells
 
-Feita na versão 0.13.2 (`main` `5a17c39`), sem mudar desenhos. **As 11 do grupo A foram corrigidas na 0.13.3**; os grupos B, C e D
+Feita na versão 0.13.2 (`main` `5a17c39`), sem mudar desenhos. **Os grupos A e B foram corrigidos na 0.13.3**; os grupos C e D
 continuam como estavam. Sem o Java original do NIST, "defeito" aqui
 significa que o desenho contraria o próprio parâmetro ou não funciona como o dispositivo do nome.
 
@@ -42,18 +42,24 @@ O desenho delas muda, inclusive em layouts salvos, quando recalculados. As outra
 - `cantileverCustom`: de Start Length, somando Variance, até o limite de End Length. **É uma interpretação**: o original talvez
   receba uma lista de comprimentos.
 
-Achado novo, não corrigido: `foldedSpring2H` e `foldedSpring2J` têm a perna direita solta quando Length 2 é menor que Length 1.
+- `foldedSpring2H` e `foldedSpring2J` (achado durante a correção): a perna direita ficava solta com Length 2 menor que Length 1.
+  Agora a âncora fica no fim da perna. Com os dois comprimentos iguais, como no padrão, nada muda.
 
-## B. Funcionam, mas não com os valores padrão (10 PCells)
+## B. Não funcionavam com os valores padrão (10 PCells, trocados na 0.13.3)
 
-| PCell | O que acontece no padrão | Valor que funciona |
+| PCell | O que acontecia | Novo padrão |
 |---|---|---|
-| `flexure2D` | A estrutura central fica solta das âncoras (Length 2 maior que metade de Length 1) | Length 2 = 15 |
-| `cantileverPB3` | Só sai um bloco, sem aviso | Top Length = 40 |
-| `cantileverUCC`, `cantileverUCP` | A segunda âncora cobre a primeira perna | Top Length = 40 |
-| `cantileverSCF`, `cantileverHCF` | A alavanca encosta na própria base | Curvature Radius = 25 (medido na SCF) |
-| `straightSpringE`, `circularSpringE` | Os 4 eletrodos saem sem âncora | Electrode Width = 6 |
-| `spiralDelayLineFermat`, `spiralDelayLineFermatInv` | As espiras se fundem | a = 5 (medido na Fermat) |
+| `flexure2D` | A estrutura central ficava solta das âncoras (Length 2 maior que metade de Length 1) | Length 2: 40 → 15 |
+| `cantileverPB3` | Só saía um bloco, sem aviso | Top Length: 20 → 40 |
+| `cantileverUCC`, `cantileverUCP` | A segunda âncora cobria a primeira perna | Top Length: 20 → 60 |
+| `cantileverSCF`, `cantileverHCF` | A alavanca encostava na própria base | Curvature Radius: 10 → 15 |
+| `straightSpringE`, `circularSpringE` | Os 4 eletrodos saíam sem âncora | Electrode Width: 2 → 6 |
+| `spiralDelayLineFermat`, `spiralDelayLineFermatInv` | As espiras se fundiam | Coefficient a: 2 → 10 |
+
+Só muda ao inserir uma PCell nova: os layouts salvos guardam os próprios valores (conferido em GDS e OASIS). Os valores novos
+são escolhas para o desenho sair inteiro, não recomendações de projeto. Valores fora da faixa ainda dão os mesmos problemas.
+
+![Novos padrões; nas foldedSpring2H e 2J, Length 2 = 45](revisao-pcells-padroes.png)
 
 ## C. Dúvidas que só o Java resolve
 

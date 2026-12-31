@@ -256,6 +256,21 @@ for w, separation in ((1.0, 2.0), (0.5, 3.0)):
     for sleeve in (3.0, 0.5):
         inverse = layers("Inverse_Spiral_Delay_Line", width=w, separation=separation, sleeveWidth=sleeve, resolution=128)[1]
         expect("Inverse_Spiral_Delay_Line", [(inverse & line).sized(-2).area(), inverse.count()], [0, 2])
+for name in ("foldedSpring2H", "foldedSpring2J"):
+    for length2 in (45.0, 80.0, 95.0):
+        spring = layers(name, length1=80.0, length2=length2)
+        expect(name, [spring[1].count(), spring[2].count(), (spring[2] - spring[1]).area()], [1, 2, 0])
+        pads = sorted((p.bbox() for p in spring[2].each()), key=lambda b: b.left)
+        expect(name + " legs", [pads[1].bottom - pads[0].bottom], [(80 - length2) * 1000])
+# Usable as inserted: pieces, anchors and holes with the default values
+for name, pieces, anchors, holes in (("flexure2D", 1, 2, 2), ("cantileverPB3", 1, 3, 0), ("cantileverUCC", 1, 2, 0), ("cantileverUCP", 1, 2, 0),
+                                     ("cantileverSCF", 1, 1, 0), ("cantileverHCF", 1, 1, 1), ("straightSpringE", 5, 5, 18), ("circularSpringE", 5, 5, 18),
+                                     ("spiralDelayLineFermat", 1, 0, 0), ("spiralDelayLineFermatInv", 2, 0, 4)):
+    cell = layout.create_cell(name, "NIST_MEMS_NEMS" if anchors else "NIST_LithoToolbox", {})
+    number = (4, 7) if "SpringE" in name else (1, 2)
+    body, anchor = (pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in number)
+    found = [body.count(), anchor.count(), sum(p.holes() for p in body.each()), (anchor - body).area(), body.not_interacting(anchor).count() if anchors else 0]
+    expect(name + " defaults", found, [pieces, anchors, holes, 0, 0])
 if wrong:
     print(f"FAILED ({wrong})")
     failed += 1

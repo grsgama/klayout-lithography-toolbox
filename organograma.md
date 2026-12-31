@@ -401,8 +401,8 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Revisão das 166 PCells, sem mudar desenhos (branch `feature/revisao-pcells`): lista em `docs/revisao-pcells.md`
 - [x] **Corrigidas** as 11 PCells do grupo A, a pedido do usuário (app 0.13.3, branch `feature/corrige-11-pcells`). O desenho
       delas muda também em layouts salvos; as outras 155 não mudam no padrão. Como ficou cada uma: `docs/revisao-pcells.md`
-- [ ] `foldedSpring2H` e `foldedSpring2J`: perna direita solta quando Length 2 < Length 1 (achado durante a correção)
-- [ ] Trocar os valores padrão das 10 PCells do grupo B (aguarda o usuário)
+- [x] `foldedSpring2H` e `foldedSpring2J`: perna direita sempre ligada à âncora (0.13.3)
+- [x] Valores padrão das 10 PCells do grupo B trocados (0.13.3). Layouts salvos não mudam com essa troca
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção

@@ -1621,7 +1621,7 @@ class BolometerPCell(ex.MergedPCell):
 
 # 25. Anchored Flexures (Section 2.10.4)
 class AnchoredFlexuresPCell(ex.MergedPCell):
-    def __init__(self, default_type="V4A"):
+    def __init__(self, default_type="V4A", length2=40.0):
         super(AnchoredFlexuresPCell, self).__init__()
         self.param("type", self.TypeString, "Type", default = default_type, choices = [["V2A", "V2A"], ["V2B", "V2B"], ["V2C", "V2C"], ["V2D", "V2D"], ["V2E", "V2E"], ["V4A", "V4A"], ["V4B", "V4B"], ["V4C", "V4C"], ["V4D", "V4D"], ["V4E", "V4E"]])
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -1632,7 +1632,7 @@ class AnchoredFlexuresPCell(ex.MergedPCell):
         self.param("width4", self.TypeDouble, "Beam Width 4 (um)", default = 2.0)
         self.param("width5", self.TypeDouble, "Beam Width 5 (um)", default = 2.0)
         self.param("length1", self.TypeDouble, "Beam Length 1 (um)", default = 50.0)
-        self.param("length2", self.TypeDouble, "Beam Length 2 (um)", default = 40.0)
+        self.param("length2", self.TypeDouble, "Beam Length 2 (um)", default = length2)
         self.param("length3", self.TypeDouble, "Beam Length 3 (um)", default = 30.0)
         self.param("length4", self.TypeDouble, "Beam Length 4 (um)", default = 20.0)
         self.param("length5", self.TypeDouble, "Beam Length 5 (um)", default = 10.0)
@@ -2627,7 +2627,7 @@ class SpiralDelayLineFermatPCell(ex.MergedPCell):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("turns", self.TypeInt, "Number of turns", default = 5)
         self.param("width", self.TypeDouble, "Width (um)", default = 1.0)
-        self.param("a", self.TypeDouble, "Coefficient a", default = 2.0)
+        self.param("a", self.TypeDouble, "Coefficient a", default = 10.0)
         self.param("resolution", self.TypeInt, "Resolution", default = 64)
         self.param("length", self.TypeDouble, "Length (um)", default = 20.0)
 
@@ -2706,7 +2706,7 @@ class SpiralDelayLineFermatInvPCell(ex.MergedPCell):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("turns", self.TypeInt, "Number of turns", default = 5)
         self.param("width", self.TypeDouble, "Width (um)", default = 1.0)
-        self.param("a", self.TypeDouble, "Coefficient a", default = 2.0)
+        self.param("a", self.TypeDouble, "Coefficient a", default = 10.0)
         self.param("resolution", self.TypeInt, "Resolution", default = 64)
         self.param("length", self.TypeDouble, "Length (um)", default = 20.0)
         self.param("sleeveWidth", self.TypeDouble, "Sleeve Width (um)", default = 3.0)
@@ -2962,7 +2962,7 @@ class StraightSpringEPCell(ex.MergedPCell):
         self.param("n_sides", self.TypeInt, "Rendering Resolution", default = 128)
         self.param("n_spokes", self.TypeInt, "Number of Spokes", default = 18)
         self.param("gap", self.TypeDouble, "Electrode Gap (um)", default = 2.0)
-        self.param("electrodeWidth", self.TypeDouble, "Electrode Width (um)", default = 2.0)
+        self.param("electrodeWidth", self.TypeDouble, "Electrode Width (um)", default = 6.0)
         self.param("numElectrodes", self.TypeInt, "Number of Electrodes", default = 4)
         self.param("gapFraction", self.TypeDouble, "Gap Fraction", default = 0.5)
         self.param("anchorElectrodeDistance", self.TypeDouble, "Electrode Anchor Distance (um)", default = 2.0)
@@ -3002,7 +3002,7 @@ class CircularSpringEPCell(ex.MergedPCell):
         self.param("n_sides", self.TypeInt, "Rendering Resolution", default = 128)
         self.param("n_spokes", self.TypeInt, "Number of Spokes", default = 18)
         self.param("gap", self.TypeDouble, "Electrode Gap (um)", default = 2.0)
-        self.param("electrodeWidth", self.TypeDouble, "Electrode Width (um)", default = 2.0)
+        self.param("electrodeWidth", self.TypeDouble, "Electrode Width (um)", default = 6.0)
         self.param("numElectrodes", self.TypeInt, "Number of Electrodes", default = 4)
         self.param("gapFraction", self.TypeDouble, "Gap Fraction", default = 0.5)
         self.param("anchorElectrodeDistance", self.TypeDouble, "Electrode Anchor Distance (um)", default = 2.0)
@@ -3182,7 +3182,7 @@ class Flexure2BPCell(AnchoredFlexuresPCell):
 class Flexure2CPCell(AnchoredFlexuresPCell):
     def __init__(self): super(Flexure2CPCell, self).__init__("V2C")
 class Flexure2DPCell(AnchoredFlexuresPCell):
-    def __init__(self): super(Flexure2DPCell, self).__init__("V2D")
+    def __init__(self): super(Flexure2DPCell, self).__init__("V2D", length2=15.0)
 class Flexure2EPCell(AnchoredFlexuresPCell):
     def __init__(self): super(Flexure2EPCell, self).__init__("V2E")
 class Flexure4APCell(AnchoredFlexuresPCell):
@@ -3248,7 +3248,7 @@ class CantileverCustomPCell(CantileverArrayBasePCell):
 
 # 10. Cantilever Singles Subclasses
 class CantileverSingleBasePCell(ex.MergedPCell):
-    def __init__(self, style_str="SRect"):
+    def __init__(self, style_str="SRect", length_top=20.0, radius=10.0):
         super(CantileverSingleBasePCell, self).__init__()
         self.style_str = style_str
         self.param("layer", self.TypeLayer, "Structural Layer", default = pya.LayerInfo(1, 0))
@@ -3256,12 +3256,12 @@ class CantileverSingleBasePCell(ex.MergedPCell):
         self.param("width", self.TypeDouble, "Width (um)", default = 5.0)
         self.param("length", self.TypeDouble, "Length (um)", default = 100.0)
         self.param("widthTop", self.TypeDouble, "Top Width (um)", default = 3.0)
-        self.param("lengthTop", self.TypeDouble, "Top Length (um)", default = 20.0)
+        self.param("lengthTop", self.TypeDouble, "Top Length (um)", default = length_top)
         self.param("length2", self.TypeDouble, "Length 2 (um)", default = 20.0)
         self.param("length3", self.TypeDouble, "Length 3 (um)", default = 20.0)
         self.param("hollowW", self.TypeDouble, "Hollow Width/Inset (um)", default = 1.0)
         self.param("triangleHeight", self.TypeDouble, "Triangle/Tip Height (um)", default = 5.0)
-        self.param("radius", self.TypeDouble, "Curvature Radius (um)", default = 10.0)
+        self.param("radius", self.TypeDouble, "Curvature Radius (um)", default = radius)
         self.param("gap", self.TypeDouble, "Gap (um)", default = 2.0)
         self.param("rX1", self.TypeDouble, "Fillet Radius X1 (um)", default = 5.0)
         self.param("rY1", self.TypeDouble, "Fillet Radius Y1 (um)", default = 5.0)
@@ -3305,7 +3305,7 @@ class CantileverSPaddlePCell(CantileverSingleBasePCell):
 class CantileverSCHPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverSCHPCell, self).__init__("SCurvedHalf")
 class CantileverSCFPCell(CantileverSingleBasePCell):
-    def __init__(self): super(CantileverSCFPCell, self).__init__("SCurvedFull")
+    def __init__(self): super(CantileverSCFPCell, self).__init__("SCurvedFull", radius=15.0)
 class CantileverHRPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverHRPCell, self).__init__("HRect")
 class CantileverHTriPCell(CantileverSingleBasePCell):
@@ -3317,11 +3317,11 @@ class CantileverHPaddlePCell(CantileverSingleBasePCell):
 class CantileverHCHPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverHCHPCell, self).__init__("HCurvedHalf")
 class CantileverHCFPCell(CantileverSingleBasePCell):
-    def __init__(self): super(CantileverHCFPCell, self).__init__("HCurvedFull")
+    def __init__(self): super(CantileverHCFPCell, self).__init__("HCurvedFull", radius=15.0)
 class CantileverPB2PCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverPB2PCell, self).__init__("PB2")
 class CantileverPB3PCell(CantileverSingleBasePCell):
-    def __init__(self): super(CantileverPB3PCell, self).__init__("PB3")
+    def __init__(self): super(CantileverPB3PCell, self).__init__("PB3", length_top=40.0)
 class CantileverURPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverURPCell, self).__init__("UR")
 class CantileverUCFPCell(CantileverSingleBasePCell):
@@ -3329,9 +3329,9 @@ class CantileverUCFPCell(CantileverSingleBasePCell):
 class CantileverUCPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverUCPCell, self).__init__("UC")
 class CantileverUCCPCell(CantileverSingleBasePCell):
-    def __init__(self): super(CantileverUCCPCell, self).__init__("UCC")
+    def __init__(self): super(CantileverUCCPCell, self).__init__("UCC", length_top=60.0)
 class CantileverUCPPCell(CantileverSingleBasePCell):
-    def __init__(self): super(CantileverUCPPCell, self).__init__("UCP")
+    def __init__(self): super(CantileverUCPPCell, self).__init__("UCP", length_top=60.0)
 class CantileverCEPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverCEPCell, self).__init__("CE")
 class CantileverCEPaddlePCell(CantileverSingleBasePCell):

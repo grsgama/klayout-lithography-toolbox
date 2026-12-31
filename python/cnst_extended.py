@@ -1077,9 +1077,10 @@ def draw_folded_spring(layout, style, width, length1, length2, pitch, amplitude,
                 r_struct.insert(temp)
                 
             startX_end = startX + num_periods * 2.0 * pitch - pitch
-            r_struct.insert(pya.Box(snap(startX_end/dbu), snap(baseHeight/dbu), snap((startX_end + width)/dbu), snap((baseHeight + length2 + width)/dbu)))
-            r_struct.insert(pya.Box(snap((startX_end - baseWidth/2.0 + width/2.0)/dbu), 0, snap((startX_end + baseWidth/2.0 + width/2.0)/dbu), snap(baseHeight/dbu)))
-            add_anc(startX_end - baseWidth/2.0 + width/2.0, 0, baseWidth, baseHeight)
+            endY = length1 - length2  # the pad is at the end of the leg
+            r_struct.insert(pya.Box(snap(startX_end/dbu), snap((endY + baseHeight)/dbu), snap((startX_end + width)/dbu), snap((startY + width)/dbu)))
+            r_struct.insert(pya.Box(snap((startX_end - baseWidth/2.0 + width/2.0)/dbu), snap(endY/dbu), snap((startX_end + baseWidth/2.0 + width/2.0)/dbu), snap((endY + baseHeight)/dbu)))
+            add_anc(startX_end - baseWidth/2.0 + width/2.0, endY, baseWidth, baseHeight)
             
         elif style in ["2I", "2J"]:
             radius = diameter # as in java
@@ -1117,13 +1118,14 @@ def draw_folded_spring(layout, style, width, length1, length2, pitch, amplitude,
                 r_anchors = anchors_ellipse
             else: # 2J
                 startX_end = startX + num_periods * 2.0 * pitch - pitch
-                r_struct.insert(pya.Box(snap(startX_end/dbu), snap((diam_total - width)/dbu), snap((startX_end + width)/dbu), snap((diam_total + length2 + width)/dbu)))
-                r_struct.insert(draw_ellipse(dbu, startX_end + width/2.0, radius, radius, radius, num_sides))
+                endY = length1 - length2  # the pad is at the end of the leg
+                r_struct.insert(pya.Box(snap(startX_end/dbu), snap((endY + diam_total - width)/dbu), snap((startX_end + width)/dbu), snap(startY/dbu)))
+                r_struct.insert(draw_ellipse(dbu, startX_end + width/2.0, endY + radius, radius, radius, num_sides))
                 
                 r_struct.transform(pya.Trans(snap(-radius/dbu), snap(-radius/dbu)))
                 
                 anchors_ellipse = pya.Region(draw_ellipse(dbu, radius, radius, radius - anchorDistance, radius - anchorDistance, num_sides))
-                temp_anc = anchors_ellipse.dup().transform(pya.Trans(snap((startX_end + width/2.0 - radius)/dbu), 0))
+                temp_anc = anchors_ellipse.dup().transform(pya.Trans(snap((startX_end + width/2.0 - radius)/dbu), snap(endY/dbu)))
                 anchors_ellipse.insert(temp_anc)
                 anchors_ellipse.transform(pya.Trans(snap(-radius/dbu), snap(-radius/dbu)))
                 r_anchors = anchors_ellipse
