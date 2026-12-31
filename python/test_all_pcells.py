@@ -245,7 +245,8 @@ for given in ({}, {"gap": 9.0, "width1": 3.0, "length3": 41.0}):
     center = beam.bbox().center()
     turned = beam.moved(-center.x, -center.y).transformed(pya.Trans(pya.Trans.R180))
     expect("dcBeamT2", [(turned ^ beam.moved(-center.x, -center.y)).area(), len(cut(beam, center.y))], [0, 3])
-for given, lengths in (({}, [50, 60, 70, 80, 90, 100, 110, 120, 130, 140]), ({"variance": 40.0}, [50, 90, 130] + [150] * 7)):
+for given, lengths in (({}, [50, 60, 70, 80, 90, 100, 110, 120, 130, 140]), ({"variance": 40.0}, [50, 90, 130] + [150] * 7),
+                       ({"startL": 150.0, "endL": 50.0}, [150, 140, 130, 120, 110, 100, 90, 80, 70, 60])):
     array = layers("cantileverCustom", **given)[1]
     expect("cantileverCustom", [cut(array, 17500 + 15000 * i, True)[0][1] - 20000 for i in range(10)], [n * 1000 for n in lengths])
 for w, separation in ((1.0, 2.0), (0.5, 3.0)):
@@ -256,6 +257,16 @@ for w, separation in ((1.0, 2.0), (0.5, 3.0)):
     for sleeve in (3.0, 0.5):
         inverse = layers("Inverse_Spiral_Delay_Line", width=w, separation=separation, sleeveWidth=sleeve, resolution=128)[1]
         expect("Inverse_Spiral_Delay_Line", [(inverse & line).sized(-2).area(), inverse.count()], [0, 2])
+for w in (0.5, 1.0, 2.0):
+    for separation in (0.5, 2.0, 5.0):
+        for resolution in (16, 64, 100):  # 64 by default
+            given = {"width": w, "separation": separation, "resolution": resolution}
+            line = layers("Spiral_Delay_Line", **given)[1]
+            inverse = layers("Inverse_Spiral_Delay_Line", **given)[1]
+            holes = [pya.Region(pya.Polygon(list(p.each_point_hole(n)))) for p in inverse.each() for n in range(p.holes())]
+            expect("Spiral_Delay_Line holes", [sum(p.holes() for p in line.each())], [0])
+            if any(h.sized(-2).is_empty() for h in holes) or any(p.area() < 1000 for p in inverse.each()):
+                wrong.append(("Inverse_Spiral_Delay_Line slits", given))
 for name in ("foldedSpring2H", "foldedSpring2J"):
     for length2 in (45.0, 80.0, 95.0):
         spring = layers(name, length1=80.0, length2=length2)

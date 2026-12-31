@@ -2014,9 +2014,10 @@ def draw_cantilever_array_generic(layout, style, width, startL, endL, pitch, num
             curr_l += variance
     elif style == "Custom":
         shortest, longest = sorted((startL, endL))
+        step = math.copysign(variance, endL - startL)  # always towards End Length
         for i in range(numElements):
             x = baseExtent + i * pitch
-            top = baseHeight + min(max(startL + i * variance, shortest), longest)
+            top = baseHeight + min(max(startL + i * step, shortest), longest)
             r_struct.insert(pya.Box(snap(x/dbu), snap(baseHeight/dbu), snap((x + width)/dbu), snap(top/dbu)))
     elif style == "Percentage":
         for i in range(numElements):

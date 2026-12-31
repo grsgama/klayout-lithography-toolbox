@@ -1004,6 +1004,20 @@ def spiral_delay_line_points(dbu, width, separation, turns, length, resolution):
     points = [(-x, -y) for x, y in reversed(arm)] + arm[1:]
     return [pya.Point(snap(x/dbu), snap(y/dbu)) for x, y in points]
 
+
+def without_slits(region):
+    """Fill the holes less than 5 database units wide: where a tight curve touches itself."""
+    clean = pya.Region()
+    for polygon in region.merged().each():
+        whole = pya.Polygon(list(polygon.each_point_hull()))
+        for n in range(polygon.holes()):
+            hole = list(polygon.each_point_hole(n))
+            if not pya.Region(pya.Polygon(hole)).sized(-2).is_empty():
+                whole.insert_hole(hole)
+        clean.insert(whole)
+    return clean
+
+
 # 19. Spiral Delay Line
 class SpiralDelayLinePCell(ex.MergedPCell):
     def __init__(self):
@@ -1032,7 +1046,7 @@ class SpiralDelayLinePCell(ex.MergedPCell):
         dbu = self.layout.dbu
         pts = self.build_spiral_path()
         path = pya.Path(pts, snap(self.width/dbu))
-        self.cell.shapes(layer_idx).insert(path.simple_polygon())
+        self.cell.shapes(layer_idx).insert(without_slits(pya.Region(path.simple_polygon())))
 
 # 20. Inverse Spiral Delay Line
 class InverseSpiralDelayLinePCell(ex.MergedPCell):
@@ -1066,7 +1080,7 @@ class InverseSpiralDelayLinePCell(ex.MergedPCell):
         sleeve_p = pya.Path(pts, snap((self.width + 2.0 * self.sleeveWidth)/dbu)).simple_polygon()
         core_p = pya.Path(pts, snap(self.width/dbu)).simple_polygon()
         
-        region = pya.Region(sleeve_p) - pya.Region(core_p)
+        region = without_slits(pya.Region(sleeve_p)) - without_slits(pya.Region(core_p))
         self.cell.shapes(layer_idx).insert(region)
 
 # 21. Apodized Grating

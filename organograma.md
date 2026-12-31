@@ -403,6 +403,10 @@ Editor do app Android: `python android/python/test_editor.py`
       delas muda também em layouts salvos; as outras 155 não mudam no padrão. Como ficou cada uma: `docs/revisao-pcells.md`
 - [x] `foldedSpring2H` e `foldedSpring2J`: perna direita sempre ligada à âncora (0.13.3)
 - [x] Valores padrão das 10 PCells do grupo B trocados (0.13.3). Layouts salvos não mudam com essa troca
+- [x] As 11 conferidas no computador do usuário por outra sessão do Claude, no commit `c96965d` (relato colado). Ela achou furos
+      de 1 nm no centro da `Spiral_Delay_Line` com os valores padrão: corrigidos nas duas espirais, com teste. A `cantileverCustom`
+      agora vai de Start a End seja qual for o sinal de Variance
+- [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção

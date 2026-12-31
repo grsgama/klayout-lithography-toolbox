@@ -35,11 +35,16 @@ O desenho delas muda, inclusive em layouts salvos, quando recalculados. As outra
 - `Comb_Drive`: vão igual a Gap, sobreposição igual a Overlap, dois pentes separados. A peça fica maior.
 - `Spiral_Delay_Line` e `Inverse_Spiral_Delay_Line`: uma espiral dupla com ligação no centro, como a `spiralDelayLineArch`, no
   lugar das duas espirais. O vão é igual a Separation, ao contrário da `spiralDelayLineArch` (grupo C).
+  A primeira versão da correção deixava furos de 1 nm no centro com os valores padrão, achados na conferência no computador do
+  usuário; foram removidos. **Curva fechada no centro:** o raio ali é cerca de (Width + Separation)/2π, 0,48 µm no
+  padrão. Em guia de onda, isso deve causar muita perda; com Width maior que Separation, o centro vira um
+  bloco. A `spiralDelayLineArchV2` pula as primeiras voltas e evita esse centro.
 - `linearDriveL1` e `linearDriveV1`: distância igual a Gap.
 - `foldedSpring2D`: a âncora direita fica no fim da perna, também com Length 1 diferente de Length 2.
 - `cantileverHPaddle` e `cantileverHTrap`: parede contínua com a espessura de Hollow Width; topo igual a Top Width.
 - `flexure2B`: losango completo. `dcBeamT2`: os dois braços param na moldura, e a peça fica simétrica.
-- `cantileverCustom`: de Start Length, somando Variance, até o limite de End Length. **É uma interpretação**: o original talvez
+- `cantileverCustom`: de Start Length, somando Variance, até o limite de End Length, para cima ou para baixo (o sinal de
+  Variance não importa). **É uma interpretação**: o original talvez
   receba uma lista de comprimentos.
 
 - `foldedSpring2H` e `foldedSpring2J` (achado durante a correção): a perna direita ficava solta com Length 2 menor que Length 1.
