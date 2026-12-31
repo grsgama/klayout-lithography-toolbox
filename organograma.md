@@ -406,6 +406,12 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] As 11 conferidas no computador do usuário por outra sessão do Claude, no commit `c96965d` (relato colado). Ela achou furos
       de 1 nm no centro da `Spiral_Delay_Line` com os valores padrão: corrigidos nas duas espirais, com teste. A `cantileverCustom`
       agora vai de Start a End seja qual for o sinal de Variance
+- [x] 0.13.3 no commit `645b2d2`: 203 de 203 na biblioteca e nenhuma falha no editor (Linux, Android x86_64 e ARM simulado) e no
+      menu (KLayout 0.28.16). Outra sessão do Claude conferiu no computador do usuário (relato colado): só as 21 PCells previstas
+      mudam no padrão. O APK não foi aberto no emulador nem em tablet real
+- [x] Pull request de `feature/corrige-11-pcells` para a `develop`, a pedido do usuário (inclui a revisão das 166)
+- [ ] O PR #15, da mesma branch direto para a `main`, foi aberto pela conta do usuário. Decidir: fechar e levar a `develop` para a
+      `main` pelo fluxo normal
 - [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
