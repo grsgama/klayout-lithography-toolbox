@@ -383,7 +383,13 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.13.1: APK montado; editor sem falhas e biblioteca com 201 de 201 no Linux e no motor Android (x86_64 e ARM simulado).
       Não aberta no emulador nem em tablet real
 - [ ] Conferir com o Java se o dobro da distância é do original do NIST ou erro da conversão
-- [ ] Conferir se MATA/MATALW devem ser iguais com os valores padrão (hoje são)
+- [x] MATA x MATALW comparadas (31/12/2026, sem mudar desenhos): na MATA, as alavancas de cima usam `L2`, `W2a` e `W2b`; na
+      MATALW, as de cima repetem as de baixo, e esses três campos não têm efeito. Iguais no padrão porque lá os valores coincidem
+- [ ] Nomes talvez trocados: o estilo interno `TrapVLW` ("variable L/W"?) está na MATA e o `TrapCONST` na MATALW. Só o Java confirma
+- [ ] **Defeito a corrigir** em `draw_coupled_array`: `get_trap_beam` centra a alavanca no ponto em que o resto da conta espera a
+      borda esquerda. Em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, os pontos de metal ficam a W/2 (2,5 µm no padrão) do
+      centro. Em MATA e MATALW, além disso, os eletrodos laterais (`get_side_electrodes`) entram na área das alavancas e ligam as
+      de cima às de baixo: a camada Front vira uma peça só. A MARA está certa e serve de referência
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
 - [ ] Comparar a geometria com o original em Java
