@@ -8,7 +8,6 @@ import ctypes
 import io
 import json
 import math
-import re
 import struct
 import threading
 import traceback
@@ -17,8 +16,9 @@ import zlib
 import pya
 from klayout.lay import Annotation, CellView, Image, LayoutView
 
-import barcodes
 import dxf
+import litho_barcodes as barcodes
+import litho_gerber as gerber
 
 CATEGORIES = [
     ("shapes", "Draw shapes", "Desenhar formas"),
@@ -307,110 +307,25 @@ def _text_polygons(e, v):
     _draw(e, *(p.to_dtype(e.layout.dbu) for p in region.each()))
 
 
-BARCODE = [
-    Field("kind", "string", "Kind", "Tipo", "datamatrix",
-          [("datamatrix", "Data Matrix", "Data Matrix"), ("qr", "QR", "QR"), ("code128", "Code 128 (bars)", "Code 128 (barras)")]),
-    Field("m", "double", "Width of the smallest square or bar (µm)", "Largura do menor quadrado ou barra (µm)", 5),
-    Field("h", "double", "Height of the bars, for Code 128 (µm)", "Altura das barras, no Code 128 (µm)", 100),
-    Field("label", "bool", "Text below the code", "Texto embaixo do código", True),
-    Field("invert", "bool", "Inverted: draw the background", "Invertido: desenhar o fundo", False),
-]
-
-
-def _barcode_region(e, v, text):
-    """The code around 0,0, the box with the clear border that readers need, and the numbers of squares."""
-    _need(text.strip(), "There is no text", "Falta o texto")
-    encode, border = barcodes.KINDS[v["kind"]]
-    try:
-        rows = encode(text)
-    except ValueError as error:
-        if not text.isascii():
-            _need(False, str(error), "Este tipo só aceita letras sem acento, números e sinais. Use o QR")
-        _need(False, "The text is too long for this kind of code", "O texto é longo demais para este tipo de código")
-    module = _units(e, v["m"])
-    _need(module > 0, "The smallest square is too small", "O menor quadrado é pequeno demais")
-    high = _units(e, v["h"]) if v["kind"] == "code128" else module
-    _need(high > 0, "Height: must be positive", "Altura: deve ser positiva")
-    columns = len(rows[0])
-    left, top = -(columns * module) // 2, (len(rows) * high) // 2
-    region = pya.Region()
-    for y, row in enumerate(rows):
-        start = None
-        for x, dark in enumerate([*row, 0]):
-            if dark and start is None:
-                start = x
-            elif not dark and start is not None:
-                region.insert(pya.Box(left + start * module, top - (y + 1) * high, left + x * module, top - y * high))
-                start = None
-    region.merge()
-    box = pya.Box(left, top - len(rows) * high, left + columns * module, top).enlarged(border * module, border * module)
-    if v["label"]:
-        generator = pya.TextGenerator.default_generator()
-        for char in text:
-            _need(char == " " or not generator.text(char, 0.001).is_empty(), f"The text below cannot have '{char}': turn it off",
-                  f"O texto embaixo não aceita '{char}': desligue-o")
-        size = generator.text(text, 0.001).bbox()
-        # As wide as the code, but not higher than a fifth of it
-        scale = min(columns * module / size.width(), max(4 * module, box.width() / 5) / size.height())
-        label = generator.text(text, e.layout.dbu, scale * e.layout.dbu / 0.001)
-        size = label.bbox()
-        label.move(-size.center().x, box.bottom - size.top)
-        region += label
-        box = pya.Box(box.left, box.bottom - size.height() - border * module, box.right, box.top)
-    if v["invert"]:
-        region = pya.Region(box) - region
-    return region, box, (columns, len(rows))
-
-
 def _place_barcodes(e, v, items):
-    """items: text and position in µm. Each code is a cell: it can be selected and moved as one thing."""
     e._check_visible_layer()
-    layer = e._current_layer_index()
-    done = []
-    for text, x, y in items:
-        region, box, count = _barcode_region(e, v, text)
-        if len(done) == 0:
-            size = box, count
-        cell = e.layout.create_cell("CODE_" + re.sub("[^A-Za-z0-9_-]", "_", text)[:24])
-        cell.shapes(layer).insert(region)
-        done.append(e.cell.insert(pya.DCellInstArray(cell.cell_index(), pya.DTrans(x, y))))
+    done, box, count = barcodes.place(e.layout, e.cell, e._current_layer_index(), v, items, _)
     e.set_mode("select")
     e._select(instances=done)
-    return size
+    return box, count
 
 
-@tool("barcode", "shapes", "Bar code, QR or Data Matrix", "Código de barras, QR ou Data Matrix",
-      Field("text", "string", "Text", "Texto", "CHIP-001"), X, Y, *BARCODE)
+@tool("barcode", "shapes", *barcodes.SINGLE_TITLE, *(Field(*f) for f in barcodes.SINGLE), X, Y, *(Field(*f) for f in barcodes.COMMON))
 def _barcode(e, v):
-    box, (columns, rows) = _place_barcodes(e, v, [(v["text"], v["x"], v["y"])])
-    size = f"{_number(box.width() * e.layout.dbu)} × {_number(box.height() * e.layout.dbu)} µm"
-    squares = "" if v["kind"] == "code128" else f"{columns} × {rows}. "
-    return squares + _("Keep this area free of other shapes: ", "Deixe esta área livre de outras formas: ") + size
+    box, count = _place_barcodes(e, v, [(v["text"], v["x"], v["y"])])
+    return barcodes.summary(e.layout, v, box, count, _)
 
 
-@tool("barcode_series", "shapes", "Numbered series of codes", "Série numerada de códigos",
-      Field("text", "string", "Text (### becomes the number)", "Texto (### vira o número)", "CHIP-###"),
-      Field("start", "int", "First number", "Primeiro número", 1),
-      Field("nx", "int", "Columns", "Colunas", 3), Field("ny", "int", "Rows", "Linhas", 3),
-      Field("dx", "double", "Distance between columns (µm)", "Distância entre colunas (µm)", 1000),
-      Field("dy", "double", "Distance between rows (µm)", "Distância entre linhas (µm)", 1000),
-      Field("x", "double", "Center X of the first, at the top left (µm)", "Centro X do primeiro, em cima à esquerda (µm)", 0),
-      Field("y", "double", "Center Y of the first (µm)", "Centro Y do primeiro (µm)", 0), *BARCODE)
+@tool("barcode_series", "shapes", *barcodes.SERIES_TITLE, *(Field(*f) for f in barcodes.SERIES + barcodes.COMMON))
 def _barcode_series(e, v):
-    _need("#" in v["text"], "The text needs # where the number goes", "O texto precisa de # no lugar do número")
-    _need(v["nx"] > 0 and v["ny"] > 0 and v["nx"] * v["ny"] <= 2000, "From 1 to 2000 codes", "De 1 a 2000 códigos")
-    _need(v["start"] >= 0, "The first number cannot be negative", "O primeiro número não pode ser negativo")
-    items = [(re.sub("#+", lambda m, n=v["start"] + row * v["nx"] + column: str(n).zfill(len(m[0])), v["text"]),
-              v["x"] + column * v["dx"], v["y"] - row * v["dy"]) for row in range(v["ny"]) for column in range(v["nx"])]
-    # The last one has the most digits
-    box = _barcode_region(e, v, items[-1][0])[1]
-    wide, high = box.width() * e.layout.dbu, box.height() * e.layout.dbu
-    _need((v["nx"] == 1 or v["dx"] >= wide) and (v["ny"] == 1 or v["dy"] >= high),
-          f"The codes would touch: each one needs {_number(wide)} × {_number(high)} µm",
-          f"Os códigos ficariam encostados: cada um precisa de {_number(wide)} × {_number(high)} µm")
+    items = barcodes.series(e.layout, v, _)
     _place_barcodes(e, v, items)
-    return _(f"{len(items)} codes, from {items[0][0]} to {items[-1][0]}, by rows",
-             f"{len(items)} códigos, de {items[0][0]} a {items[-1][0]}, por linhas")
+    return barcodes.series_summary(items, _)
 
 
 # -- Selection
@@ -1190,7 +1105,7 @@ def _bookmark_goto(e, v):
       Field("unit", "string", "Unit, for DXF only", "Unidade, só para DXF", "1.0", [(str(size), n, n) for n, size, _code in dxf.UNITS]), file="open")
 def _import_cell(e, v):
     other = pya.Layout()
-    with dxf.readable(v["path"]) as source:
+    with (gerber if gerber.is_gerber(v["path"]) else dxf).readable(v["path"]) as source:
         other.read(source, dxf.load_options({"unit": v["unit"]}))
     tops = other.top_cells()
     _need(tops, "The file is empty", "O arquivo está vazio")
@@ -1205,27 +1120,62 @@ def _import_cell(e, v):
     return _("Cells placed: ", "Células inseridas: ") + ", ".join(i.cell.name for i in done)
 
 
+def _differences(e, layout, cell, tolerance):
+    """Of the cell being shown to a cell of another layout: name of the layer, what is only here, only there."""
+    infos = {}
+    for info in [*e.layout.layer_infos(), *layout.layer_infos()]:
+        # The same layer may have a name in only one of them
+        infos.setdefault(info.name if info.is_named() else (info.layer, info.datatype), info)
+    result = []
+    for info in sorted(infos.values(), key=lambda i: (i.layer, i.datatype, i.name)):
+        a, b = (one.find_layer(info) for one in (e.layout, layout))
+        a = pya.Region() if a is None else pya.Region(e.cell.begin_shapes_rec(a))
+        b = pya.Region() if b is None else pya.Region(cell.begin_shapes_rec(b), pya.ICplxTrans(layout.dbu / e.layout.dbu))
+        if a.is_empty() and b.is_empty():
+            continue
+        size = _units(e, tolerance / 2) if tolerance > 0 else 0
+        result.append((info.to_s(), *((d.sized(-size).sized(size) if size else d) for d in (a - b, b - a))))
+    return result
+
+
 @tool("compare", "files", "Compare with a file (XOR)", "Comparar com um arquivo (XOR)", Field("t", "double", "Tolerance (µm)", "Tolerância (µm)", 0), edits=False, file="open")
 def _compare(e, v):
     other = pya.Layout()
-    with dxf.readable(v["path"]) as source:
+    with (gerber if gerber.is_gerber(v["path"]) else dxf).readable(v["path"]) as source:
         other.read(source, dxf.load_options({}))
     tops = [c for c in other.top_cells() if c.name == e.cell.name] or other.top_cells()
     _need(len(tops) == 1, "The file must have one top cell", "O arquivo deve ter uma só célula de topo")
-    results = []
-    infos = {i.to_s(): i for i in [*e.layout.layer_infos(), *other.layer_infos()]}
-    for name, info in sorted(infos.items()):
-        a, b = (layout.find_layer(info) for layout in (e.layout, other))
-        a = pya.Region() if a is None else pya.Region(e.cell.begin_shapes_rec(a))
-        b = pya.Region() if b is None else pya.Region(tops[0].begin_shapes_rec(b), pya.ICplxTrans(other.dbu / e.layout.dbu))
-        if a.is_empty() and b.is_empty():
-            continue
-        difference = a ^ b
-        if v["t"] > 0:
-            size = _units(e, v["t"] / 2)
-            difference = difference.sized(-size).sized(size)
-        results.append((name, difference))
+    results = [(name, (here + there).merged()) for name, here, there in _differences(e, other, tops[0], v["t"])]
     e._show_results(results or [("XOR", pya.Region())])
+
+
+def _other_layouts(e):
+    others = e.others()
+    _need(others, "Open the other layout first, in another tab", "Abra antes o outro layout, em outra aba")
+    names = [name for _number, name, _editor in others]
+    return [[name if names.count(name) == 1 else f"{name} ({names[:i + 1].count(name)})", str(number)]
+            for i, (number, name, _editor) in enumerate(others)]
+
+
+@tool("compare_open", "files", "Compare with another open layout (XOR)", "Comparar com outro layout aberto (XOR)",
+      Field("other", "string", "Layout (the cell shown in it)", "Layout (a célula mostrada nele)", choices=_other_layouts),
+      Field("t", "double", "Tolerance (µm)", "Tolerância (µm)", 0), edits=False)
+def _compare_open(e, v):
+    found = [(name, editor) for number, name, editor in e.others() if str(number) == v["other"]]
+    _need(found, "This layout is not open any more", "Este layout não está mais aberto")
+    title, other = found[0]
+    results = []
+    for name, here, there in _differences(e, other.layout, other.cell, v["t"]):
+        if here.is_empty() and there.is_empty():
+            results.append((name, here))
+        if not here.is_empty():
+            results.append((_(f"{name}: only here", f"{name}: só neste"), here))
+        if not there.is_empty():
+            results.append((_(f"{name}: only in {title}", f"{name}: só em {title}"), there))
+    e._show_results(results or [("XOR", pya.Region())])
+    if all(region.is_empty() for _name, region in results):
+        return _(f"No differences between {e.cell.name} and {other.cell.name} ({title}). Labels are not compared.",
+                 f"Nenhuma diferença entre {e.cell.name} e {other.cell.name} ({title}). Os rótulos não são comparados.")
 
 
 @tool("save_cell", "files", "Save one cell as GDS", "Salvar uma célula em GDS", CELL, edits=False, file="save", file_name="cell.gds")

@@ -13,11 +13,15 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tarfile
 import urllib.request
 import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / "python"))
+from install_packages import PACKAGES as PURE  # noqa: E402 - the bar codes, in pure Python: ready to use in the app
+
 KLAYOUT = "0.30.14"
 EXPAT = "2.11.0"
 PYTHON = "3.13.16-0"  # Chaquopy's build of Python: must be the version used by the app
@@ -30,15 +34,6 @@ SOURCES = {
     f"expat-{EXPAT}.tar.gz": (
         f"https://github.com/libexpat/libexpat/releases/download/R_{EXPAT.replace('.', '_')}/expat-{EXPAT}.tar.gz",
         "b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f"),
-}
-# Bar codes, in pure Python: ready to use in the app
-PURE = {
-    "segno-1.6.6-py3-none-any.whl": (
-        "https://files.pythonhosted.org/packages/d6/02/12c73fd423eb9577b97fc1924966b929eff7074ae6b2e15dd3d30cb9e4ae/segno-1.6.6-py3-none-any.whl",
-        "28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7"),
-    "ppf_datamatrix-0.2-py3-none-any.whl": (
-        "https://files.pythonhosted.org/packages/85/2a/2545197c1d19c645afa24a8aa144f21b889a0ad70743c35dcd1672393805/ppf_datamatrix-0.2-py3-none-any.whl",
-        "819be65eae444b760e178d5761853f78f8e5fca14fec2809b5e3369978fa9244"),
 }
 ABIS = {  # ABI: (Python platform, hash of Chaquopy's Python)
     "arm64-v8a": ("aarch64-linux-android", "fae8cfd4d3910b6f978b22279fe820c0c6ba49d0ea20f7b106aa6130f1c8f355"),

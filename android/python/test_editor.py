@@ -5,12 +5,15 @@
 """
 import ast
 import json
+import math
 import os
 import pathlib
 import struct
 import sys
 import tempfile
+import time
 import traceback
+import zipfile
 import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -20,10 +23,13 @@ import pya  # noqa: E402
 
 import app_bridge  # noqa: E402
 import cnst_extended as ex  # noqa: E402
+import documents  # noqa: E402
 import drc  # noqa: E402
+import litho_gerber as gerber  # noqa: E402
 import messages  # noqa: E402
 import tools  # noqa: E402
 import view3d  # noqa: E402
+import editor  # noqa: E402
 from editor import Editor  # noqa: E402
 from klayout.lay import PixelBuffer  # noqa: E402
 from klayout.rdb import ReportDatabase  # noqa: E402
@@ -421,6 +427,449 @@ def _run(e, *rules):
     for _ in rules:
         e.drc_step()
     return [r["count"] for r in state(e)["drc"]["rules"]]
+
+
+def _documents():
+    d = documents.Documents()
+    d.resize(1000, 1000)
+    d.view.zoom_box(pya.DBox(-50, -50, 50, 50))
+    return d
+
+
+def test_documents():
+    d = _documents()
+    first = state(d)["document"]
+    d.set_mode("box")
+    drag(d, (500, 499), (600, 399))
+    d.set_option("grid", "0.5")
+    d.set_option("background", "#ffffff")
+    d.drc_set_rule(-1, json.dumps({"name": "w", "check": "width", "layer": "1/0", "other": "", "value": "1"}))
+    d.stack_set("1/0", "3", "4")
+    d.new()
+    now = state(d)
+    second = now["document"]
+    check("two layouts", now["documents"], [{"id": first, "name": "layout.gds", "changed": True},
+                                            {"id": second, "name": "layout-2.gds", "changed": False}])
+    check("the new one is empty", (shapes(d), now["undo"], "layers" in now, "cells" in now), ([], None, True, True))
+    check("choices go along", (now["grid"], now["background"], len(d.drc.rules), d.stack.heights["1/0"]), ("0.5", "#ffffff", 1, (3, 4)))
+    check("size of the view", struct.unpack("<II", d.frame()[:8]), (1000, 1000))
+    d.set_mode("polygon")
+    d.tap(300, 300)
+    d.drc_delete_rule(0)
+    d.show(first)
+    now = state(d)
+    check("shown again", (shapes(d), now["mode"], now["drawing"], len(d.drc.rules)), (["box (0,0;10000,10000)"], "select", False, 0))
+    d.action("undo")
+    check("own undo", shapes(d), [])
+    d.show(second)
+    check("shape given up", (state(d)["drawing"], state(d)["mode"]), (False, "select"))
+    raises("unknown layout", "not open", d.show, 99)
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "a.gds")
+        source = drawn((0, 0, 5, 5))
+        source.save(path)
+        d = _documents()
+        d.open(path, "{}", "a.gds")
+        check("instead of the empty one", [i["name"] for i in state(d)["documents"]], ["a.gds"])
+        d.open(path, "{}", "b.gds")
+        check("side by side", [i["name"] for i in state(d)["documents"]], ["a.gds", "b.gds"])
+        before = state(d)["documents"]
+        bad = os.path.join(folder, "bad.gds")
+        pathlib.Path(bad).write_text("nothing")
+        raises("bad file", "", d.open, bad, "{}", "bad.gds")
+        check("bad file changes nothing", state(d)["documents"], before)
+        # Saving works by number: the layout may not be the one being shown any more
+        a, b = (i["id"] for i in before)
+        d.action("new_cell", "X")
+        d.show(a)
+        d.save_document(path, b)
+        d.document_saved(b, "c.oas")
+        check("saved", state(d)["documents"], [{"id": a, "name": "a.gds", "changed": False}, {"id": b, "name": "c.oas", "changed": False}])
+        layout = pya.Layout()
+        layout.read(path)
+        check("the right one", layout.has_cell("X"))
+        d.close(a)
+        check("closed", (state(d)["document"], shapes(d)), (b, ["box (0,0;5000,5000)"]))
+        d.close(b)
+        check("never without a layout", ([i["name"] for i in state(d)["documents"]], shapes(d)), (["layout.gds"], []))
+        last = state(d)["document"]
+        d.close(last)
+        check("nothing to close", state(d)["document"], last)
+        for _ in range(documents.MAX_DOCUMENTS - 1):
+            d.new()
+        raises("too many", "close one first", d.new)
+        d.action("new_cell", "Y")
+        raises("too many files", "close one first", d.open, path)
+        d.close(state(d)["document"])
+        d.action("new_cell", "Y")
+        d.open(path)
+        check("in the place of the closed one", len(state(d)["documents"]), documents.MAX_DOCUMENTS)
+        while len(state(d)["documents"]) > 1:
+            d.close(state(d)["documents"][0]["id"])
+            d.frame()
+        for _ in range(30):  # closed editors leave nothing that breaks the others
+            d.new()
+            d.frame()
+            d.close(state(d)["documents"][0]["id"])
+        check("many times", len(state(d)["documents"]), 1)
+
+
+def test_fit_stays():
+    d = _documents()
+    d.fit()
+    d.resize(800, 500)
+    check("empty layout", d.view.box().height(), 100.0)
+    d.cell.shapes(0).insert(pya.DBox(0, 0, 300, 200))
+
+    def whole():
+        return d.cell.dbbox().inside(d.view.box())
+
+    d.fit()
+    d.resize(800, 400)  # the tabs appear
+    check("still whole", whole())
+    d.resize(300, 900)  # the tablet is turned
+    check("whole after turning", whole())
+    d.new()
+    d.resize(300, 850)
+    d.show(state(d)["documents"][0]["id"])
+    check("whole in the other tab", whole())
+    # A zoom that the user has chosen is kept
+    d.transform_view(0, 0, 3.0, 100, 100)
+    scale = d.view.box().width() / 300
+    d.resize(600, 800)
+    near("scale kept", d.view.box().width() / 600, scale, 1e-6)
+    # What is drawn after that does not make it jump
+    d.fit()
+    d.action("new_cell", "A")
+    scale = d.view.box().width() / 600
+    d.resize(500, 700)
+    near("scale kept after a change", d.view.box().width() / 500, scale, 1e-6)
+
+
+def test_compare_open():
+    d = _documents()
+    raises("only one", "another tab", d.tool_fields, "compare_open")
+    d.cell.shapes(0).insert(pya.DBox(0, 0, 10, 10))
+    d.cell.shapes(d.layout.layer(5, 0)).insert(pya.DBox(0, 0, 1, 1))
+    first = state(d)["document"]
+    d.new()
+    d.layout.dbu = 0.005
+    d.cell.shapes(d.layout.layer(1, 0)).insert(pya.DBox(0, 0, 10, 10))
+    d.cell.shapes(d.layout.layer(5, 0, "metal")).insert(pya.DBox(0, 0, 1, 1))
+    field = json.loads(d.tool_fields("compare_open"))[0]
+    check("choices", (field["choices"], field["default"]), ([["layout.gds", str(first)]], str(first)))
+
+    def compare(tolerance="0"):
+        text = d.run_tool("compare_open", json.dumps({"other": field["default"], "t": tolerance}))
+        return text, [(r["name"], r["count"]) for r in state(d)["drc"]["rules"]]
+
+    used.add("compare_open")
+    text, rows = compare()
+    check("equal, with another unit and a named layer", ("No differences" in text, rows), (True, [("1/0", 0), ("metal (5/0)", 0)]))
+    d.cell.shapes(0).insert(pya.DBox(20, 0, 21, 1))
+    d.cell.shapes(d.layout.layer(5, 0)).clear()
+    d.cell.shapes(d.layout.layer(7, 0)).insert(pya.DBox(0, 0, 10.02, 10))
+    text, rows = compare()
+    check("both sides", (text, rows), ("", [("1/0: only here", 1), ("metal (5/0): only in layout.gds", 1), ("7/0: only here", 1)]))
+    d.drc_go(1, 0)
+    check("goes to the place", pya.DBox(0, 0, 1, 1).inside(d.view.box()))
+    check("nothing to save or undo", (state(d)["changed"], state(d)["undo"]), (False, None))
+    second = state(d)["document"]
+    d.show(first)
+    d.cell.shapes(d.layout.layer(7, 0)).insert(pya.DBox(0, 0, 10, 10))
+    d.show(second)
+    check("small difference", compare()[1][-1], ("7/0: only here", 1))
+    check("tolerance", compare("0.05")[1][-1], ("7/0", 0))
+    d.new()
+    d.document_saved(state(d)["document"], "layout.gds")
+    d.show(second)
+    check("same names", [c[0] for c in json.loads(d.tool_fields("compare_open"))[0]["choices"]], ["layout.gds (1)", "layout.gds (2)"])
+    d.close(first)
+    raises("closed", "not open", compare)
+
+
+def test_paste_between():
+    d = _documents()
+    first = state(d)["document"]
+    d.choose_pcell("NIST_LithoToolbox", "Ring_Disk", json.dumps({}))
+    d.tap(500, 499)
+    d.set_mode("select")
+    d.action("select_all")
+    d.action("make_cell", "PART")
+    d.set_mode("box")
+    drag(d, (500, 499), (600, 399))
+    d.action("new_layer", "7/3")
+    d.cell.shapes(d.layout.layer(7, 3)).insert(pya.Text("label", pya.Trans(1000, 2000)))
+    d.set_mode("select")
+    d.action("select_all")
+    check("selected", state(d)["selected"], 3)
+    d.action("copy")
+    source = {i.to_s(): pya.Region(d.cell.begin_shapes_rec(d.layout.layer(i))) for i in d.layout.layer_infos()}
+
+    def same(name):
+        for layer, region in source.items():
+            index = d.layout.find_layer(pya.LayerInfo.from_string(layer))
+            there = pya.Region(d.cell.begin_shapes_rec(index)) if index is not None else pya.Region()
+            scaled = there.sized(0) if d.layout.dbu == 0.001 else there.transformed(pya.ICplxTrans(d.layout.dbu / 0.001))
+            check(f"{name} {layer}", (scaled ^ region).area(), 0)
+
+    d.new()
+    second = state(d)["document"]
+    check("can be pasted", state(d)["clipboard"])
+    d.layout.create_cell("PART").shapes(0).insert(pya.Box(0, 0, 1, 1))  # another cell with the same name
+    d.action("paste")
+    same("pasted")
+    now = state(d)
+    check("selected and changed", (now["selected"], now["changed"]), (3, True))
+    check("label", [s.text_string for s in d.cell.shapes(d.layout.layer(7, 3)).each()], ["label"])
+    check("cells", sorted(c.name for c in d.layout.each_cell()), ["PART", "PART$1", "Ring_Disk", "TOP"])
+    part = d.layout.cell("PART$1")
+    ring = next(part.each_inst())
+    check("still a PCell", (ring.is_pcell(), ring.cell.library().name()), (True, "NIST_LithoToolbox"))
+    d.action("paste")
+    check("still one cell", sum(c.name.startswith("PART") for c in d.layout.each_cell()), 2)
+    d.action("undo")
+    d.action("undo")
+    check("undone", (d.cell.dbbox().empty(), d.layout.has_cell("PART$1")), (True, False))
+    d.action("paste")
+    same("after the undo")
+    d.action("undo")
+    d.action("redo")
+    same("after the redo")
+
+    e = fresh()
+    e.action("new_layer", "9/9")
+    e.action("undo")
+    check("one undo for a new layer", (state(e)["undo"], e.layout.find_layer(9, 9)), (None, None))
+
+    # The PCell can be changed, without a change in the other layout
+    d.show_cell(d.layout.cell("PART$1").cell_index())
+    d.action("select_all")
+    values = {p["name"]: p["default"] for p in json.loads(d.properties())}
+    name = next(n for n in values if n.startswith("p.") and "outer" in n.lower() or n.startswith("p.r"))
+    values[name] = "20"
+    d.set_properties(json.dumps(values))
+    check("changed here", d.cell.dbbox().width() > 30)
+    d.show(first)
+    same("not there")
+
+    # The layout that it came from may be closed, and the other one may have another unit
+    d.new()
+    d.close(first)
+    d.close(second)
+    d.layout.dbu = 0.005
+    d.view.zoom_box(pya.DBox(1000, 1000, 1010, 1010))
+    d.action("paste")
+    for layer, region in source.items():
+        index = d.layout.find_layer(pya.LayerInfo.from_string(layer))
+        there = pya.Region(d.cell.begin_shapes_rec(index))
+        if not region.is_empty():
+            near("other unit " + layer, there.area() * 25, region.area(), 1e-3)
+            check("other unit, place " + layer, there.bbox().to_dtype(0.005).to_s(), region.bbox().to_dtype(0.001).to_s())
+    check("comes into view", d.cell.dbbox().inside(d.view.box()))
+
+    # An array keeps its pitch, and all PCells stay the same
+    d = _documents()
+    d.action("new_cell", "A")
+    d.layout.cell("A").shapes(0).insert(pya.Box(0, 0, 1000, 1000))
+    d.cell.insert(pya.CellInstArray(d.layout.cell("A").cell_index(), pya.ICplxTrans(2, 30, True, 5000, 0),
+                                    pya.Vector(3000, 0), pya.Vector(0, 4000), 3, 2))
+    d.action("select_all")
+    d.action("cut")
+    d.action("undo")
+    before = pya.Region(d.cell.begin_shapes_rec(0))
+    d.new()
+    d.action("paste")
+    check("array", ((pya.Region(d.cell.begin_shapes_rec(0)) ^ before).area(), next(d.cell.each_inst()).na), (0, 3))
+    d.action("duplicate")
+    d.new()
+    d.action("paste")
+    check("duplicate does not change what was copied", len(list(d.cell.each_inst())), 1)
+    for library in app_bridge.LIBRARIES:
+        for name in pya.Library.library_by_name(library).layout().pcell_names():
+            one, two = pya.Layout(), pya.Layout()
+            cell = one.create_cell(name, library, {})
+            copy = two.cell(editor.copy_cell(cell, two, {}))
+            check(name, (copy.is_pcell_variant(), copy.library().name(), copy.pcell_parameters() == cell.pcell_parameters(),
+                         copy.dbbox() == cell.dbbox()), (True, library, True, True))
+
+
+def test_session():
+    with tempfile.TemporaryDirectory() as root:
+        folder, old = os.path.join(root, "session"), os.path.join(root, "session.oas")
+
+        def started(name="old.gds"):
+            d = _documents()
+            d.restore(folder, old, name)
+            return d
+
+        def names(d):
+            return [(i["name"], i["changed"]) for i in state(d)["documents"]]
+
+        # The one kept by version 0.11 must not be lost
+        drawn((0, 0, 9, 9)).save(old)
+        d = started()
+        check("old session", (names(d), shapes(d)), ([("old.gds", True)], ["box (0,0;9000,9000)"]))
+        check("has to be kept", state(d)["unkept"])
+        check("still there", os.path.exists(old))
+        d.keep()
+        check("kept", (state(d)["unkept"], os.path.exists(old)), (False, False))
+        d.new()
+        check("an empty one is not kept", state(d)["unkept"])
+        d.keep()
+        d.set_mode("box")
+        drag(d, (500, 499), (600, 399))
+        check("changes", state(d)["unkept"])
+        d.keep()
+        d.new()
+        d.action("new_cell", "Z")
+        d.keep()
+        d.show(state(d)["documents"][1]["id"])
+        d.keep()
+        check("up to date", state(d)["unkept"], False)
+
+        d = started()
+        check("all come back", names(d), [("old.gds", True), ("layout.gds", True), ("layout-2.gds", True)])
+        check("the one that was shown", shapes(d), ["box (0,0;10000,10000)"])
+        check("nothing new to keep", state(d)["unkept"], False)
+        ids = [i["id"] for i in state(d)["documents"]]
+        path = os.path.join(root, "x.gds")
+        d.save_document(path, ids[1])
+        d.document_saved(ids[1], "x.gds")
+        d.close(ids[0])
+        check("saved and closed", state(d)["unkept"])
+        d.keep()
+        check("files", sorted(os.listdir(folder)), sorted([f"{ids[2]}.oas", "index.json"]))
+        d = started()
+        check("only with changes", (names(d), d.layout.has_cell("Z")), ([("layout-2.gds", True)], True))
+        # New layouts do not take the file of another one
+        d.new()
+        d.action("new_cell", "W")
+        d.keep()
+        file = os.path.join(folder, f"{state(d)['document']}.oas")
+        pathlib.Path(file).write_text("cut")
+        d = started()
+        check("damaged file", names(d), [("layout-2.gds", True)])
+        pathlib.Path(folder, "index.json").write_text("{")
+        d = started()
+        check("damaged index", names(d), [("layout.gds", False)])
+        d.keep()
+        check("starts again", state(d)["unkept"], False)
+
+
+def test_gerber():
+    head = "%FSLAX24Y24*%\n%MOIN*%\n%ADD10C,0.04*%\n%ADD11R,0.1X0.05*%\n%ADD12R,0.1X0.1X0.04*%\n%ADD13P,0.1X4X0X0.04*%\n%ADD14R,0.1X0.1X0.04X0.02*%\n"
+    circle = "G75*\nG36*\nX20000Y0D02*\nG03*\nX20000Y0I5000J0D01*\nG37*\nG01*\n"
+    drill = "M48\nMETRIC,TZ\nT1C0.500\n%\nT1\nX1.0Y2.0\nX4.0Y2.0\nM30\n"
+    round_hole = math.pi * 0.02 ** 2
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "open.bin")
+
+        def area(body):
+            """In square inches."""
+            pathlib.Path(path).write_text(head + body + "M02*\n")
+            e = fresh()
+            check("nothing to ask", e.import_fields(path), "[]")
+            e.open(path)
+            check("nothing left behind", os.listdir(folder), ["open.bin"])
+            return pya.Region(e.cell.begin_shapes_rec(e.layout.layer_indexes()[0])).merged().area() / 25.4e6 ** 2
+
+        near("flash", area("D11*\nX0Y0D03*\n"), 0.005, 1e-4)
+        near("line", area("D10*\nX0Y0D02*\nX10000Y0D01*\n"), 0.04 + round_hole, 1e-3)
+        near("clear", area("D11*\nX0Y0D03*\n%LPC*%\nD10*\nX0Y0D03*\n"), 0.005 - round_hole, 1e-3)
+        near("hole of four sides", area("D14*\nX0Y0D03*\n"), 0.01 - 0.0008, 1e-3)
+        # KLayout does not do these well. Corrected in android.patch for Android, and in the file for the others
+        near("arc", area(circle), math.pi / 4, 1e-3)
+        near("round hole of a rectangle", area("D12*\nX0Y0D03*\n"), 0.01 - round_hole, 1e-3)
+        near("round hole of a polygon", area("D13*\nX0Y0D03*\n"), 0.005 - round_hole, 1e-3)
+        near("quarter of a circle", area("G74*\nG36*\nX20000Y0D02*\nG03X10000Y10000I10000J0D01*\nG01X10000Y0D01*\nG37*\n"), math.pi / 4, 1e-3)
+        ring = math.pi * (0.52 ** 2 - 0.48 ** 2)
+        near("ring drawn by an arc", area("G75*\nD10*\nX20000Y0D02*\nG02X20000Y0I-5000J0D01*\n"), ring, 1e-3)
+
+        pathlib.Path(path).write_text(drill)
+        e = fresh()
+        e.open(path)
+        check("drill", str(e.cell.dbbox()), "(750,1750;4250,2250)")
+        pathlib.Path(path).write_text(drill.replace("METRIC,TZ\n", "").replace(".0", "0000"))
+        raises("drill without unit", "no unit", e.open, path)
+        pathlib.Path(path).write_text("M48\nINCH,TZ\nT1C0.0200\n%\nT1\nX10000Y20000\nM30\n")
+        e.open(path)
+        check("drill in inches", str(e.cell.dbbox()), "(25146,50546;25654,51054)")
+        pathlib.Path(path).write_text("M48\nMETRIC,TZ\n%\nM30\n")
+        e.open(path)
+        check("no holes", e.cell.dbbox().empty())
+
+        def pack(**files):
+            with zipfile.ZipFile(path, "w") as f:
+                for name, data in files.items():
+                    f.writestr(name.replace("__", "/"), data)
+
+        flash = head + "D11*\nX0Y0D03*\nM02*\n"
+        pack(**{"b__Cu &<top>.gbr": flash, "b__drill.drl": drill, "notes.txt": "nothing", "a.gbr": flash, "..__..__evil.gbr": flash})
+        e = fresh()
+        e.open(path)
+        check("layers of the ZIP", sorted(i.to_s() for i in e.layout.layer_infos()), ["Cu_top (3/0)", "a (2/0)", "drill (4/0)", "evil (1/0)"])
+        check("not changed", state(e)["changed"], False)
+        check("nothing outside of the folder", os.listdir(folder), ["open.bin"])
+        width = e.cell.dbbox().width()
+        pack(**{"notes.txt": "nothing"})
+        raises("no Gerber", "no Gerber files", e.open, path)
+        pathlib.Path(path).write_bytes(b"PK\x03\x04 cut")
+        raises("bad ZIP", "", e.open, path)
+        pack(a=flash)
+        limit, gerber.MAX_SIZE = gerber.MAX_SIZE, 50
+        raises("large ZIP", "too large", e.open, path)
+        gerber.MAX_SIZE = limit
+        pathlib.Path(path).write_text(head + "D99*\nX0Y0D03*\nM02*\n")
+        raises("unknown aperture", "", e.open, path)
+        check("layout kept", e.cell.dbbox().width(), width)
+
+        # Written and read again: nothing may change
+        target = os.path.join(folder, "a.zip")
+
+        def same(name, layout, cell):
+            other = fresh()
+            other.open(target)
+            count = 0
+            for index in layout.layer_indexes():
+                region = pya.Region(cell.begin_shapes_rec(index)).merged()
+                if region.is_empty():
+                    continue
+                count += 1
+                found = other.layout.find_layer(layout.get_info(index))
+                check(name + " layer", found is not None)
+                if found is not None:
+                    check(name, (region ^ pya.Region(other.cell.begin_shapes_rec(found))).area(), 0)
+            check(name + " layers", len(other.layout.layer_indexes()), count)
+
+        e = drawn((0, 0, 10, 10), (10, 10, 20, 20), (-5000, -7000, -4990.001, -6999))
+        nested = pya.Region(pya.Box(0, 0, 1000, 1000))
+        for size, dark in ((100, False), (200, True), (300, False)):
+            box = pya.Region(pya.Box(size, size, 1000 - size, 1000 - size))
+            nested = nested + box if dark else nested - box
+        e.cell.shapes(e.layout.layer(12, 3, "metal*%é")).insert(nested)
+        e.cell.shapes(e.layout.layer(14, 0)).insert(pya.Text("only a label", pya.Trans()))
+        e.save(target)
+        with zipfile.ZipFile(target) as f:
+            check("names", sorted(f.namelist()), ["1_0.gbr", "metal-12_3.gbr"])
+        same("islands in holes", e.layout, e.cell)
+        raises("empty", "nothing to save", fresh().save, target)
+        huge = drawn((0, 0, 1, 1))
+        huge.layout.dbu = 100
+        huge.cell.shapes(0).insert(pya.Box(0, 0, 200000, 1))
+        raises("too large to write", "too large for Gerber", huge.save, target)
+        done = 0
+        for library in app_bridge.LIBRARIES:
+            for name in pya.Library.library_by_name(library).layout().pcell_names():
+                layout = pya.Layout()
+                cell = layout.create_cell(name, library, {})
+                if sum(pya.Region(cell.begin_shapes_rec(i)).count() for i in layout.layer_indexes()) > 2000:
+                    continue
+                gerber.write(layout, cell, target)
+                same(name, layout, cell)
+                done += 1
+        check("PCells in Gerber", done > 100)
 
 
 def test_drc():
@@ -836,6 +1285,13 @@ def test_tools_files():
         e.cell.shapes(0).insert(pya.DBox(20, 0, 21, 1))
         run(e, "compare", path=path)
         check("different", sum(r["count"] for r in state(e)["drc"]["rules"]), 1)
+        packed = os.path.join(folder, "a.zip")
+        e.save(packed)
+        run(e, "compare", path=packed)
+        check("equal to a Gerber", sum(r["count"] for r in state(e)["drc"]["rules"]), 0)
+        run(e, "import_cell", path=packed, x=100, y=0)
+        check("import of a Gerber", e.cell.dbbox().to_s(), "(0,0;121,10)")
+        e.action("undo")
         run(e, "import_cell", path=path, x=100, y=0)
         check("import", (e.cell.dbbox().to_s(), state(e)["selected"]), ("(0,0;110,10)", 1))
         e.action("undo")
@@ -920,6 +1376,7 @@ def test_tools_failure():
     # Every tool can at least describe its fields, even with nothing in the layout
     e = fresh()
     e.action("select_all")
+    e.others = lambda: [(1, "other", fresh())]
     for name in tools.TOOLS:
         json.loads(e.tool_fields(name))
     missing = sorted(set(tools.TOOLS) - used)
@@ -1004,6 +1461,85 @@ def test_3d():
     view3d.MAX_TRIANGLES = limit
 
 
+def read_stl(path):
+    """Triangles of a binary STL. Fails if a solid is open, inside out or has a wrong normal."""
+    with open(path, "rb") as f:
+        data = f.read()
+    count, = struct.unpack_from("<I", data, 80)
+    check("size of the file", len(data), 84 + 50 * count)
+    check("binary", not data.startswith(b"solid"))
+    edges, triangles, volume, wrong = {}, [], 0.0, 0
+    for i in range(count):
+        v = struct.unpack_from("<12f", data, 84 + 50 * i)
+        normal, a, b, c = v[:3], v[3:6], v[6:9], v[9:]
+        for edge in ((a, b), (b, c), (c, a)):
+            edges[edge] = edges.get(edge, 0) + 1
+        u, w = [q - p for p, q in zip(a, b)], [q - p for p, q in zip(a, c)]
+        cross = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        wrong += sum(p * q for p, q in zip(cross, normal)) < 0
+        volume += sum(p * q for p, q in zip(cross, a)) / 6
+        triangles.append((a, b, c))
+    check("open edges", sum(n != edges.get((b, a), 0) for (a, b), n in edges.items()), 0)
+    check("wrong normals", wrong, 0)
+    return triangles, volume
+
+
+def test_stl():
+    def save(e, layers, scale="1", zoom_z="1", visible_only=False):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.stl")
+            e.stl_save(path, json.dumps({"layers": layers, "scale": scale, "zoom_z": zoom_z, "visible_only": visible_only}))
+            return read_stl(path)
+    e = drawn((0, 0, 10, 10), (5, 5, 20, 10))
+    e.cell.shapes(e.layout.find_layer(3, 0)).insert(pya.DBox(-10, 0, -5, 5))
+    e.stack_layers()
+    e.stack_set("1/0", "2", "0.5")
+    e.stack_set("3/0", "-1", "3")
+    near("volume", save(e, ["1/0", "3/0"])[1], 150 * 0.5 + 25 * 3, 1e-5)
+    triangles, volume = save(e, ["1/0"], "0,001", "10")
+    near("scale", volume, 150 * 0.5 * 10 * 1e-9, 1e-5)
+    points = [p for t in triangles for p in t]
+    for axis, (low, high) in enumerate(((0.010, 0.030), (0, 0.010), (0, 0.005))):
+        near("low", min(p[axis] for p in points), low, 1e-5)
+        near("high", max(p[axis] for p in points), high, 1e-5)
+    e.view.zoom_box(pya.DBox(0, 0, 5, 5))
+    near("visible", save(e, ["1/0"], visible_only=True)[1], 25 * 0.5, 1e-5)
+    raises("nothing", "nothing to show", save, e, [])
+    raises("scale 0", "positive", save, e, ["1/0"], "0")
+    raises("scale text", "Scale: invalid value", save, e, ["1/0"], "x")
+    raises("heights", "positive", save, e, ["1/0"], "1", "-1")
+    # Parts that touch at a corner
+    near("corner", save(drawn_with_stack((0, 0, 1, 1), (1, 1, 2, 2)), ["1/0"])[1], 2, 1e-5)
+    limit, view3d.MAX_TRIANGLES = view3d.MAX_TRIANGLES, 10
+    raises("too much", "visible area", save, e, ["1/0"])
+    view3d.MAX_TRIANGLES = limit
+    # All PCells that are not too large, against the area of KLayout
+    done = 0
+    for library in app_bridge.LIBRARIES:
+        for name in pya.Library.library_by_name(library).layout().pcell_names():
+            e = fresh()
+            e.choose_pcell(library, name)
+            e.tap(500, 500)
+            layers = view3d.used_layers(e.view, e.cell)
+            regions = [pya.Region(e.cell.begin_shapes_rec(index)).merged() for _, index, _ in layers]
+            if not layers or sum(r.edges().count() for r in regions) > 5000:
+                continue
+            e.stack_layers()
+            for layer, _, _ in layers:
+                e.stack_set(layer, "0", "1")
+            # Rounding of the points that KLayout adds at the boundary: less than 1 nm along it
+            expected, perimeter = sum(r.area() for r in regions) * 1e-6, sum(r.perimeter() for r in regions) * 1e-3
+            check(name + " volume", abs(save(e, [layer for layer, _, _ in layers])[1] - expected) < 1e-3 * perimeter + 1e-4 * expected)
+            done += 1
+    check("PCells in STL", done > 100)
+
+
+def drawn_with_stack(*boxes):
+    e = drawn(*boxes)
+    e.stack_layers()
+    return e
+
+
 def test_section():
     e = drawn((0, 0, 10, 10), (10, 0, 15, 10), (30, 0, 40, 10))
     e.cell.shapes(e.layout.find_layer(2, 0)).insert(pya.DBox(-20, 2, 0, 8))
@@ -1046,7 +1582,7 @@ def test_messages():
             return ["".join(p.value if isinstance(p, ast.Constant) else "{}" for p in node.values)]
         return [node.value] if isinstance(node, ast.Constant) else []
     root = HERE.parent.parent
-    files = [HERE / f"{n}.py" for n in ("editor", "drc", "view3d", "app_bridge", "dxf")] + [root / "python" / "cnst_extended.py"]
+    files = [HERE / f"{n}.py" for n in ("editor", "drc", "view3d", "app_bridge", "dxf", "documents")] + [root / "python" / f"{n}.py" for n in ("cnst_extended", "litho_gerber")]
     found = [t for f in files for n in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
              if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) for a in n.exc.args for t in templates(a)]
     check("messages found", len(found) > 60)
@@ -1074,6 +1610,18 @@ def test_messages():
                 check("grating fails", False)
     finally:
         e.set_language("en")
+
+
+def test_complete_frame():
+    e = fresh()
+    shapes = e.cell.shapes(e.layout.find_layer(1, 0))
+    for i in range(200):
+        for j in range(300):
+            shapes.insert(pya.Polygon.ellipse(pya.Box(i * 1000, j * 1000, i * 1000 + 700, j * 1000 + 700), 16))
+    e.view.zoom_fit()
+    first = e.frame()
+    time.sleep(1)
+    check("all shapes in the first frame", first == e.frame())
 
 
 def test_view():

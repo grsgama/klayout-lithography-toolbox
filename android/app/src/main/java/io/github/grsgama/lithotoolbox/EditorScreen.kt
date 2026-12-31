@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -76,8 +77,6 @@ private val TOOLS = listOf(
     "path" to R.string.tool_path, "text" to R.string.tool_text, "instance" to R.string.tool_instance,
 )
 
-private const val MIME = "application/octet-stream"
-
 @Composable
 fun EditorScreen(model: EditorModel) {
     var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
@@ -99,6 +98,7 @@ fun EditorScreen(model: EditorModel) {
             HorizontalDivider()
             ToolBar(model) { dialog = it }
             HorizontalDivider()
+            DocumentTabs(model) { dialog = it }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (showCells) {
                     CellsPanel(model, { dialog = it }, Modifier.width(if (wide) 210.dp else 150.dp).fillMaxHeight())
@@ -167,40 +167,44 @@ private fun MenuBar(
     val saved = stringResource(R.string.saved)
     val some = state.selected > 0
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::open) }
-    val saveGds = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val saveGds = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.saveAs(it, "gds", saved) }
     }
-    val saveOas = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val saveOas = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.saveAs(it, "oas", saved) }
     }
     val exported = stringResource(R.string.exported)
-    val exportDxf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val exportDxf = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.export(it, "dxf", exported) }
     }
-    val exportCif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val exportCif = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.export(it, "cif", exported) }
     }
+    val exportGerber = rememberLauncherForActivityResult(CreateFile()) { uri ->
+        uri?.let { model.export(it, "zip", exported) }
+    }
     val openRules = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::openRules) }
-    val saveRules = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val saveRules = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.saveRules(it, saved) }
     }
-    val exportErrors = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val exportErrors = rememberLauncherForActivityResult(CreateFile()) { uri ->
         uri?.let { model.exportErrors(it, saved) }
     }
     val base = model.fileName.substringBeforeLast('.')
-    fun ifSaved(action: () -> Unit) = if (state.changed) dialog(Dialog.Discard(action)) else action()
-
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
             Menu(R.string.menu_file) { item ->
-                item(R.string.new_layout, true) { ifSaved { model.new() } }
-                item(R.string.open, true) { ifSaved { open.launch(arrayOf("*/*")) } }
+                item(R.string.new_layout, true) { model.new() }
+                item(R.string.open, true) { open.launch(arrayOf("*/*")) }
                 item(R.string.save, true) { if (!model.save(saved)) saveGds.launch("$base.gds") }
                 item(R.string.save_gds, true) { saveGds.launch("$base.gds") }
                 item(R.string.save_oas, true) { saveOas.launch("$base.oas") }
                 item(R.string.export_dxf, true) { exportDxf.launch("$base.dxf") }
                 item(R.string.export_cif, true) { exportCif.launch("$base.cif") }
+                item(R.string.export_gerber, true) { exportGerber.launch("$base-gerber.zip") }
                 item(R.string.share, true) { model.share { share(context, it) } }
+                HorizontalDivider()
+                item(R.string.close_layout, true) { closeLayout(model, dialog) }
             }
             Menu(R.string.menu_edit) { item ->
                 item(R.string.undo, state.undo != null) { model.action("undo") }
@@ -267,6 +271,48 @@ private fun MenuBar(
             Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1,
         )
     }
+}
+
+private fun closeLayout(model: EditorModel, dialog: (Dialog) -> Unit) =
+    if (model.state.changed) dialog(Dialog.Discard { model.close() }) else model.close()
+
+/** The open layouts, if there is more than one. */
+@Composable
+private fun DocumentTabs(model: EditorModel, dialog: (Dialog) -> Unit) {
+    val documents = model.state.documents
+    if (documents.size < 2) return
+    val scroll = rememberScrollState()
+    LaunchedEffect(documents.size, model.state.document, scroll.maxValue) {
+        scroll.animateScrollTo(scroll.maxValue * documents.indexOfFirst { it.id == model.state.document } / (documents.size - 1))
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+        val close = stringResource(R.string.close_layout)
+        documents.forEach { document ->
+            val shown = document.id == model.state.document
+            Row(
+                Modifier
+                    .background(if (shown) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .clickable { if (!shown) model.showDocument(document.id) }
+                    .semantics { selected = shown },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    (if (document.changed) "● " else "") + document.name,
+                    Modifier.padding(start = 12.dp, end = if (shown) 0.dp else 12.dp).padding(vertical = 10.dp).widthIn(max = 220.dp),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                // Only on the one that can be seen, so that no other is closed by mistake
+                if (shown) Text(
+                    "✕",
+                    Modifier.clickable { closeLayout(model, dialog) }.semantics { contentDescription = close }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            VerticalDivider(Modifier.height(24.dp))
+        }
+    }
+    HorizontalDivider()
 }
 
 @Composable
@@ -371,7 +417,7 @@ private fun StatusBar(model: EditorModel, dialog: (Dialog) -> Unit) {
 
 private fun share(context: Context, file: File) {
     val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-    val send = Intent(Intent.ACTION_SEND).setType(MIME).putExtra(Intent.EXTRA_STREAM, uri)
+    val send = Intent(Intent.ACTION_SEND).setType(UNKNOWN_TYPE).putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
         context.startActivity(Intent.createChooser(send, file.name))

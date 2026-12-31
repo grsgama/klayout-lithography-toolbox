@@ -7,6 +7,14 @@
     <string name="menu_selection">Seleção</string>
     <string name="menu_view">Exibir</string>
     <string name="save_picture">Salvar imagem…</string>
+    <string name="stl_open">Exportar STL…</string>
+    <string name="stl_title">Exportar STL</string>
+    <string name="stl_scale">Tamanho de 1 µm no arquivo</string>
+    <string name="stl_heights">Aumentar as alturas ×</string>
+    <string name="stl_size">Tamanho: até %1$s × %2$s × %3$s mm</string>
+    <string name="stl_invalid">Os dois valores devem ser positivos</string>
+    <string name="stl_hint">Para o tamanho real, use 0,001 mm. Só entram as camadas visíveis nesta tela. O STL não guarda cores nem nomes de camadas.</string>
+    <string name="stl_save">Salvar…</string>
     <string name="section_file">corte</string>
     <string name="section">Corte transversal</string>
     <string name="section_open">Corte transversal…</string>
@@ -69,12 +77,14 @@
     <string name="save_gds">Salvar como GDS…</string>
     <string name="export_dxf">Exportar como DXF (µm)…</string>
     <string name="export_cif">Exportar como CIF…</string>
-    <string name="exported">Exportado. DXF e CIF não guardam as PCells: salve também em GDS ou OASIS</string>
+    <string name="export_gerber">Exportar célula atual como Gerber (.zip)…</string>
+    <string name="exported">Exportado. Este formato não guarda as PCells: salve também em GDS ou OASIS</string>
     <string name="dxf_unit">Unidade e tamanho do desenho</string>
     <string name="dxf_join">Unir linhas soltas em polígonos</string>
     <string name="open_file">Abrir</string>
     <string name="save_oas">Salvar como OASIS…</string>
     <string name="share">Compartilhar…</string>
+    <string name="close_layout">Fechar</string>
     <string name="saved">Arquivo salvo</string>
     <string name="undo">Desfazer</string>
     <string name="redo">Refazer</string>
@@ -156,6 +166,6 @@
     <string name="choose_pcell">Escolha uma PCell</string>
     <string name="search">Buscar</string>
     <string name="place">Inserir</string>
-    <string name="help_text">Um dedo usa a ferramenta escolhida. Dois dedos movem e dão zoom.\n\n• Caixa e régua: arraste de um canto ao outro, ou toque nos dois.\n• Polígono e caminho: toque em cada ponto; para terminar, toque duas vezes ou use Concluir.\n• Selecionar: toque em uma forma, ou arraste em volta de várias. Um toque longo soma à seleção. Arraste o que está selecionado para mover. Toque duas vezes para ver as propriedades.\n• Parcial: selecione lados ou vértices e arraste.\n• PCell: escolha, ajuste os parâmetros e toque onde quer inserir.\n• Ferramentas: círculos, matrizes, alinhamento, operações entre camadas, medidas, imagens e scripts em Python, com busca.\n• DRC: escreva as regras, execute a verificação e toque em uma regra para ver os erros no desenho.\n\nFormas novas vão para a camada destacada. Toque em uma camada para escolher, ou na cor dela para ocultar.\n\nO layout é mantido quando o app fecha, mas só Arquivo &gt; Salvar grava em um arquivo seu.</string>
+    <string name="help_text">Um dedo usa a ferramenta escolhida. Dois dedos movem e dão zoom.\n\n• Caixa e régua: arraste de um canto ao outro, ou toque nos dois.\n• Polígono e caminho: toque em cada ponto; para terminar, toque duas vezes ou use Concluir.\n• Selecionar: toque em uma forma, ou arraste em volta de várias. Um toque longo soma à seleção. Arraste o que está selecionado para mover. Toque duas vezes para ver as propriedades.\n• Parcial: selecione lados ou vértices e arraste.\n• PCell: escolha, ajuste os parâmetros e toque onde quer inserir.\n• Vários layouts: Novo e Abrir criam uma aba para cada um. Copie em uma aba e cole em outra; as PCells continuam editáveis.\n• Ferramentas: círculos, matrizes, alinhamento, operações entre camadas, medidas, imagens e scripts em Python, com busca.\n• DRC: escreva as regras, execute a verificação e toque em uma regra para ver os erros no desenho.\n\nFormas novas vão para a camada destacada. Toque em uma camada para escolher, ou na cor dela para ocultar.\n\nO layout é mantido quando o app fecha, mas só Arquivo &gt; Salvar grava em um arquivo seu.</string>
     <string name="about_text">Editor de layout com as PCells do KLayout Lithography Toolbox. O desenho, as ferramentas de edição e a geometria são os do KLayout (0.30.14, versão reduzida).\n\nPort do CNST Nanolithography Toolbox do NIST. Não oficial: sem vínculo com o NIST ou o KLayout.\n\nO KLayout é software livre sob a GNU GPL, versão 3 ou posterior, e este app também: https://www.klayout.de\nPython para Android: Chaquopy (MIT).\nQR: segno, © Lars Heuer (BSD). Data Matrix: ppf.datamatrix, © Adrian Schlatter (MIT).</string>
 </resources>

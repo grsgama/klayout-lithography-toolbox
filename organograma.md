@@ -1,7 +1,7 @@
 # Organograma do projeto
 
 > Leia este arquivo antes de começar qualquer tarefa e atualize-o ao terminar.
-> Última atualização: 2026-12-28
+> Última atualização: 2026-12-31
 
 ## Objetivo
 
@@ -18,6 +18,13 @@ KLayout (inicialização)
         ├── python/cnst_extended_pcells.py   demais classes PCell (parâmetros e produce_impl)
         └── python/cnst_extended.py          funções de desenho (geometria)
 
+pymacros/litho_menu.lym     cria o menu "Litho Toolbox" no KLayout do computador
+└── python/litho_menu.py    janelas e ações do menu (usa o Qt do KLayout; não vai no app)
+    ├── python/litho_barcodes.py    códigos de barras, QR e Data Matrix  ─┐ usados também
+    └── python/litho_gerber.py      lê e grava Gerber                    ─┘ pelo app
+python/install_packages.py  baixa segno e ppf.datamatrix, com hash (install.sh e android/klayout/build.py)
+
+python/test_menu.py         testa o menu dentro do programa KLayout
 python/test_all_pcells.py   instancia todas as PCells com os valores padrão
 install.sh                  copia o pacote para ~/.klayout/salt (Linux/macOS)
 grain.xml                   metadados do pacote (versão 0.0.1)
@@ -35,6 +42,7 @@ android/
 ├── app/                        app em Kotlin (Compose) + Chaquopy; usa os arquivos de `python/` da raiz
 ├── klayout/                    receita que compila o motor do KLayout para Android
 ├── python/editor.py            o editor: traduz toques e ações para a tela do KLayout
+├── python/documents.py         os layouts abertos ao mesmo tempo, cada um com o seu editor
 ├── python/app_bridge.py        lista das PCells e seus parâmetros
 └── python/test_editor.py       testa o editor no Linux, com as 166 PCells
 ```
@@ -133,8 +141,8 @@ com `@tool` nesse arquivo e um teste**; `test_editor.py` falha se houver ferrame
       `tools.py` grava o PNG
 - [x] Testado na tela do emulador: anel, área, script, salvar PNG, imagem de fundo, busca de ferramenta e de formas. As
       outras ferramentas foram testadas só pelo editor (Linux, Android x86_64 e ARM em `qemu`), não pela tela
-- [ ] **Falta do KLayout:** LVS e extração de netlist, Gerber e LEF/DEF, tecnologias, propriedades de usuário,
-      várias abas/layouts, macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
+- [ ] **Falta do KLayout:** LVS e extração de netlist, LEF/DEF, tecnologias, propriedades de usuário,
+      macros e DRC em Ruby, camadas agrupadas, sessões, pacotes
 - [ ] **Falta do LayoutEditor:** editor de esquemas, macros em C++, vetorizar imagem.
       Inventário feito só pela documentação pública: o programa não foi instalado
 - [x] Arquivo vazio deixado por um salvamento que falha: tratado na 0.9.1
@@ -152,7 +160,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Conferido: volume e área do topo iguais aos do KLayout, normais para fora. Na tela do emulador: giro, alturas,
       vistas, ocultar, voltar ao app e `Bolometer`
 - [ ] Não testado: gesto de dois dedos na visão 3D (o emulador não simula) e desempenho no tablet
-- [ ] Possíveis próximos passos: exportar STL, ler o script 2.5D (`.lyd25`) do KLayout
+- [ ] Possível próximo passo: ler o script 2.5D (`.lyd25`) do KLayout
 
 #### Versão 0.7: corte transversal (pedido do usuário)
 
@@ -176,7 +184,7 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 
 #### Versão 0.9: códigos de barras (pedido do usuário)
 
-- [x] Ferramentas → Desenhar formas → "Código de barras, QR ou Data Matrix" e "Série numerada de códigos" (`barcodes.py`,
+- [x] Ferramentas → Desenhar formas → "Código de barras, QR ou Data Matrix" e "Série numerada de códigos" (`python/litho_barcodes.py`,
       `tools.py`): Data Matrix, QR e Code 128; texto legível embaixo; versão invertida (desenha o fundo)
 - [x] Cada código é uma célula `CODE_...`; a série troca `###` pelo número e recusa códigos encostados
 - [x] QR vem do `segno` (BSD) e Data Matrix do `ppf.datamatrix` (MIT): Python puro, baixados com hash por `klayout/build.py`
@@ -198,6 +206,70 @@ OpenGL ES 2. As alturas são aplicadas só no desenho: mudá-las não refaz a ge
 - [x] Na tela do emulador: salvamento de imagem que falha não deixa arquivo, salvamentos válidos (PNG e GDS) saem completos,
       e o erro de célula repetida aparece em português
 
+#### Versão 0.10: exportar STL (pedido do usuário)
+
+- [x] Visão 3D → "Exportar STL…": escala (mm no arquivo para cada µm; padrão 1), aumento das alturas (padrão 1) e tamanho
+      final na tela. Só entram as camadas visíveis e, se ligada a opção, só a área visível
+- [x] `view3d.stl`: STL binário, um sólido fechado por polígono. As paredes saem das bordas da triangulação (`_closed`),
+      porque o Delaunay do KLayout acrescenta pontos nas bordas. A malha da tela (`_solid`) **não** é fechada: não usar no STL
+- [x] Teste `stl`: nenhuma borda aberta, nenhuma face invertida e volume igual ao do KLayout nas PCells com até 5.000 bordas.
+      Cinco arquivos conferidos também com um programa independente (`trimesh`)
+- [x] `CreateFile.kt`: pergunta ao Android o tipo de cada extensão. Com outro tipo, um nome repetido virava `a.stl (1)`
+- [x] Android x86_64 e ARM simulado sem falhas (ARM: 9,5 min com o emulador ligado). Na tela do emulador: exportar tudo,
+      exportar com uma camada oculta em tamanho real, nome repetido
+- [ ] Não testado: tablet real, abrir o STL em um fatiador ou programa de CAD
+- [ ] Camadas encostadas ou sobrepostas são sólidos separados: não há união booleana. Limite: 300 mil triângulos
+- [ ] O STL não guarda cores nem nomes de camadas: para separar materiais, exportar uma camada por vez (a posição
+      em X e Y é a mesma; em Z, cada arquivo começa em 0)
+
+#### Versão 0.11: Gerber (pedido do usuário)
+
+- [x] `python/litho_gerber.py`, leitura: Gerber RS-274X e furação Excellon, sozinhos ou em ZIP (uma camada por arquivo, com o nome dele).
+      O KLayout lê por um projeto `.pcb` temporário. ZIP: até 200 arquivos e 200 MB descompactados
+- [x] Gravação: ZIP com um `.gbr` por camada da célula mostrada, em mm com 6 decimais (exato para 1 nm). O KLayout não grava
+      Gerber. O número da camada vai em um comentário (`G04 Layer 5/0 nome*`), que o app lê de volta
+- [x] Motor: módulo `pcb` incluído no `CMakeLists.txt`, e dois defeitos do KLayout corrigidos em `android.patch`: arcos com só
+      32 lados por volta e furo redondo ignorado em aberturas retangulares e poligonais. **O KLayout do computador (0.30.14)
+      continua com os dois defeitos.** Quem já tem o motor compilado precisa apagar a pasta `work` para aplicar o patch
+- [x] Conferido: 166 PCells gravadas e lidas sem nenhuma diferença; 4 arquivos do KiCad comparados com um leitor independente
+      (`gerbonara`), com até 0,03% de diferença, nas curvas
+- [x] Defeito antigo do editor corrigido: o desenho saía incompleto em layouts pesados ou aparelhos lentos, porque o KLayout
+      desenhava em outra thread e `frame` não esperava. Agora `drawing-workers` é 0 (teste `complete_frame`)
+- [x] Testes do editor e da biblioteca: passam no Linux e no motor Android x86_64 e ARM (simulado)
+- [x] No emulador: ZIP do KiCad aberto pela tela (4 camadas) e exportado de novo, sem nenhuma diferença
+- [x] Tablet real: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
+- [x] No KLayout do computador, os dois defeitos são contornados pelo item Abrir Gerber do menu
+- [ ] Não grava furação (Excellon) nem rótulos. Macros com comentários `G04` no meio não abrem (o app mostra o erro)
+- [x] Furação sem unidade ou formato: o KLayout a deixava vazia sem avisar; o app mostra um erro (`_check_drills`)
+
+#### Versão 0.12: vários layouts abertos (pedido do usuário)
+
+- [x] `documents.py`: até 10 layouts, cada um com o seu `Editor` (desfazer, seleção, zoom e erros de DRC próprios). O app
+      fala com `Documents`, que repassa ao editor mostrado o que não é dele. Regras de DRC, alturas, grade, fundo e
+      script acompanham a troca de aba
+- [x] Tela: uma aba por layout quando há mais de um; Novo e Abrir criam uma aba; **Arquivo → Fechar** pergunta se há alterações
+- [x] Copiar e colar entre layouts (`copy_cell`): células, PCells ainda editáveis e tamanho em µm mantido com outro `dbu`.
+      Não usa `copy_tree` do KLayout, que transforma as PCells em desenho fixo. Uma célula com nome já usado vira `NOME$1`
+- [x] Sessão: `files/session/` guarda todos os layouts com alterações; a `session.oas` até a 0.11 ainda é lida
+- [x] Desfazer: uma ação que cria camada (nova camada, colar) agora volta com um só toque
+- [x] Testes: editor e biblioteca passam no Linux e no motor Android x86_64 e ARM (simulado). No emulador: atualização da
+      0.11.0 com desenho não salvo, copiar/colar entre abas, encerramento forçado, fechar, abrir e salvar em GDS
+- [x] Tablet real: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
+- [x] Corte do desenho ao aparecer a barra de abas: corrigido na 0.13
+- [ ] Layouts abertos sem alterações não voltam se o Android fechar o app (como antes)
+
+#### Versão 0.13: comparar abas e enquadramento (pedido do usuário)
+
+- [x] Ao mudar o tamanho da tela (barra de abas, girar o tablet), o desenho enquadrado é enquadrado de novo (`Editor.fitted`).
+      Um zoom escolhido pelo usuário, ou um desenho alterado depois do enquadramento, mantém a escala
+- [x] **Ferramentas → Comparar com outro layout aberto (XOR)**: célula mostrada em cada aba, por camada, separando o que
+      existe só em um ou só no outro. Aceita outra unidade (`dbu`) e camada com nome em só um dos dois. Não compara rótulos
+- [x] Comparar com um arquivo e importar como célula agora aceitam Gerber
+- [x] Conferido no emulador: abas sem corte, comparação de layouts diferentes e do mesmo desenho em Gerber e GDS
+- **Não é defeito:** salvar em GDS ou OASIS corta polígonos com furos até a borda, na grade de 1 nm, e a comparação exata mostra
+      lascas menores que isso. Com tolerância de 0,002 µm elas somem
+- [x] Tablet real: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
+
 ### Como montar o APK
 
 Precisa do Android SDK (platform 36, build-tools 36.0.0, NDK 28.2.13676358), JDK 17+, Python 3.13, CMake e Ninja.
@@ -215,11 +287,40 @@ o APK sai com a chave de depuração da máquina e o Android não o aceita como 
 
 Cuidado: uma função Python sem retorno chega ao Kotlin como `null` (ver `Bridge.run`).
 
+## Menu Litho Toolbox no KLayout do computador (branch `feature/menu-klayout`, pedido do usuário)
+
+Decisão: levar as ferramentas exclusivas do app para um menu do próprio KLayout, em vez de criar outro programa.
+
+- [x] Código de barras/QR/Data Matrix, série numerada e **Salvar como Gerber (.zip)**, com a mesma geometria do app
+      (`litho_barcodes.py` e `litho_gerber.py` saíram de `android/python/` e servem aos dois). Português ou inglês, conforme o sistema
+- [x] Um desfazer remove cada ação; se a gravação falha, o arquivo que já existia é mantido
+- [x] `install.sh` baixa `segno` e `ppf.datamatrix`; sem eles (Windows, sem internet), o menu oferece o download
+- [x] Testado no KLayout 0.28.16, sem tela (`python/test_menu.py`); os 10 códigos do GDS foram lidos com o ZXing
+- [x] App com os arquivos movidos: APK montado, testes no Linux e no motor Android (x86_64 e ARM simulado) aprovados
+- [x] KLayout do computador do usuário: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função); versão do programa não informada
+- [ ] Ver quais das outras ferramentas do app fazem falta no KLayout
+
+#### Abrir Gerber (branch `feature/abrir-gerber`, pedido do usuário)
+
+- [x] Item **Abrir Gerber**: um ou mais arquivos ou ZIP, uma camada por arquivo, em uma aba nova (`litho_menu.show_gerber`)
+- [x] Contorna os dois defeitos do KLayout (até a 0.30.14) sem alterá-lo: `litho_gerber.corrected` reescreve o Gerber antes da
+      leitura, com arcos em 128 segmentos por volta e furos redondos como macros. No app não é usado, porque o motor dele já
+      é corrigido (`CORRECTED_KLAYOUT`)
+- [x] Conferido: 40 Gerber aleatórios e 5 de exemplo iguais aos do motor corrigido, a menos do arredondamento de 0,25 µm dos
+      arquivos; KLayout 0.28.16 e 0.30.14 idênticos; 5 arquivos comparados com o `gerbonara`, até 0,03% de diferença
+- [x] Testes do editor e da biblioteca: passam no Linux e no motor Android (x86_64 e ARM simulado). Menu testado no 0.28.16
+- [x] KLayout do computador do usuário: testado pelo usuário em 31/12/2026: "aparentemente tudo ok" (sem detalhes por função)
+- [ ] **Macros com comentários `G04` no meio** continuam sem abrir
+
 ## Como testar
 
 Com o KLayout: `klayout -b -r python/test_all_pcells.py`
 
 Sem o KLayout: `pip install klayout` e `python python/test_all_pcells.py`
+
+Menu do KLayout: `./install.sh` e depois `klayout -e -rm python/test_menu.py` (sem tela: `QT_QPA_PLATFORM=offscreen`; nunca
+com `-z`, porque o Qt encerra ao fechar a primeira janela). O KLayout 0.28.16 do Ubuntu pode travar ao fechar no modo
+de visualização (`double free`), mesmo sem nada deste projeto instalado
 
 Editor do app Android: `python android/python/test_editor.py`
 
@@ -285,5 +386,12 @@ Editor do app Android: `python android/python/test_editor.py`
       acessível com `git checkout 08af84e`. A sessão do Claude não consegue enviar tags (erro 403)
 - [x] Branch `develop` criada a partir da `main` em 29/12/2026. Fluxo: `feature/*` → `develop` → `main`
 - [x] `feature/melhorias-0.9.1` juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/exportar-stl` (app 0.10.0) juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/gerber` (app 0.11.0) juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/varios-layouts` (app 0.12.0) juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/comparar-abas` (app 0.13.0) juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/menu-klayout` (menu no KLayout do computador) juntada à `develop` por pull request, a pedido do usuário
+- [x] `feature/abrir-gerber` (Abrir Gerber no menu do KLayout) juntada à `develop` por pull request, a pedido do usuário
+- [x] `develop` (app 0.13.0 e menu do KLayout) levada para a `main` por pull request, depois dos testes do usuário
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)

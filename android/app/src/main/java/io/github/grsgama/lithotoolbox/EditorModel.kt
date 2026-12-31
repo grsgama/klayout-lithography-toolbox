@@ -25,6 +25,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** The image of the layout. The number changes even if the bitmap is the same object. */
@@ -76,9 +77,10 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     /** One finger moves the drawing instead of using the tool. */
     var hand by mutableStateOf(false)
 
-    var fileName by mutableStateOf("layout.gds")
-        private set
-    private var fileUri: Uri? = null
+    val fileName: String get() = state.documents.find { it.id == state.document }?.name ?: "layout.gds"
+
+    /** Where each layout was opened or saved, by its id. */
+    private val files = mutableMapOf<Int, Uri>()
 
     // -- Drawing. Only one image is waiting to be made at any time.
 
@@ -93,8 +95,10 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     private val bitmaps = arrayOfNulls<Bitmap>(3)
     private var frames = 0
     private var autosave: Job? = null
-    private var sessionChanges = -1
-    private val session = File(application.filesDir, "session.oas")
+    private val session = File(application.filesDir, "session")
+
+    /** Up to version 0.11, when only one layout could be open. */
+    private val oldSession = File(application.filesDir, "session.oas")
     private val rulesFile = File(application.filesDir, "rules.drc")
     private val stackFile = File(application.filesDir, "stack.json")
     private val incoming = File(application.cacheDir, "open.bin")
@@ -102,21 +106,11 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     /** A file that can only be opened after some questions to the user. */
     var importing by mutableStateOf<Import?>(null)
         private set
-    private val preferences = application.getSharedPreferences("session", 0)
 
     init {
         launchSafely {
-            onPython { bridge ->
-                if (session.exists()) {
-                    try {
-                        bridge.run("open", session.path)
-                        bridge.run("mark_changed")
-                    } catch (_: IllegalArgumentException) {
-                        // Incomplete file: starts with an empty layout
-                    }
-                }
-            }
-            if (session.exists()) fileName = preferences.getString("name", null) ?: fileName
+            val oldName = getApplication<Application>().getSharedPreferences("session", 0).getString("name", null)
+            onPython { it.run("restore", session.path, oldSession.path, oldName ?: "layout.gds") }
             if (rulesFile.exists()) {
                 try {
                     rules = onPython { bridge ->
@@ -227,7 +221,7 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         next.cells?.let { cells = it }
         next.drc?.let { drc = it }
         state = next.copy(layers = null, cells = null, drc = null)
-        if (next.changed && next.changes != sessionChanges && autosave?.isActive != true) saveSession(3000)
+        if (next.unkept && autosave?.isActive != true) saveSession(3000)
     }
 
     // -- Files
@@ -235,35 +229,29 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     private fun saveSession(wait: Long) {
         autosave = launchSafely {
             delay(wait)
-            preferences.edit().putString("name", fileName).apply()
-            val changes = state.changes
-            onPython { bridge ->
-                val temporary = File(session.path.replace(".oas", ".new.oas"))
-                bridge.run("save", temporary.path)
-                temporary.renameTo(session)
-            }
-            sessionChanges = changes
+            onPython { it.run("keep") }
         }
     }
 
     /** The app may be closed by Android at any time after this. */
     fun onBackground() {
-        if (ready && state.changed) {
+        if (ready && state.unkept) {
             autosave?.cancel()
             saveSession(0)
         }
     }
 
-    private fun forgetSession(name: String, uri: Uri?) {
-        autosave?.cancel()
-        fileName = name
-        fileUri = uri
-        preferences.edit().putString("name", name).apply()
+    fun new() = act { it.run("new") }
+
+    fun showDocument(id: Int) {
+        // What is being done belongs to the layout on the screen
+        if (!busy && checking == null) act { it.run("show", id) }
     }
 
-    fun new() = act(done = { forgetSession("layout.gds", null) }) {
-        it.run("new")
-        session.delete()
+    /** Without its changes: ask the user before. */
+    fun close() {
+        val id = state.document
+        act(done = { files.remove(id) }) { it.run("close", id) }
     }
 
     fun open(uri: Uri) {
@@ -305,15 +293,15 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun read(name: String, uri: Uri, values: Map<String, String>) {
-        onPython { bridge ->
+        val id = onPython { bridge ->
             try {
-                bridge.run("open", incoming.path, JSONObject(values).toString())
+                bridge.run("open", incoming.path, JSONObject(values).toString(), name)
+                bridge.run("shown")!!.toInt()
             } finally {
                 incoming.delete()
             }
-            session.delete()
         }
-        forgetSession(name, uri)
+        files[id] = uri
     }
 
     private fun nameOf(uri: Uri): String =
@@ -323,7 +311,7 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
 
     /** False if the app has to ask for a place first. */
     fun save(done: String): Boolean {
-        val uri = fileUri ?: return false
+        val uri = files[state.document] ?: return false
         if (extension(fileName) == null) return false
         save(uri, fileName, done)
         return true
@@ -335,20 +323,18 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun save(uri: Uri, name: String, done: String) = launchSafely {
+        val id = state.document
         busy = true
         error = null
         try {
             withContext(Dispatchers.IO) {
                 removingEmpty(uri) {
-                    val file = write(name)
+                    val file = write(name, "save_document", id)
                     onPython { copyTo(uri, file) }
                 }
             }
-            onPython { bridge ->
-                bridge.run("mark_saved")
-                session.delete()
-            }
-            forgetSession(name, uri)
+            onPython { it.run("document_saved", id, name) }
+            files[id] = uri
             message = done
         } finally {
             busy = false
@@ -385,13 +371,13 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     fun export(uri: Uri, format: String, done: String) = writeWith("save", uri, "export.$format", done)
 
     /** [function] of editor.py writes a file, which goes to the place chosen by the user. */
-    private fun writeWith(function: String, uri: Uri, name: String, done: String) = launchSafely {
+    private fun writeWith(function: String, uri: Uri, name: String, done: String, vararg args: Any) = launchSafely {
         busy = true
         error = null
         try {
             withContext(Dispatchers.IO) {
                 removingEmpty(uri) {
-                    val file = write(name, function)
+                    val file = write(name, function, *args)
                     onPython { copyTo(uri, file) }
                 }
             }
@@ -403,9 +389,9 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Writes the layout in the cache, where other apps can only read what is shared with them. */
-    private suspend fun write(name: String, function: String = "save"): File = onPython { bridge ->
+    private suspend fun write(name: String, function: String = "save", vararg args: Any): File = onPython { bridge ->
         val folder = File(getApplication<Application>().cacheDir, "export").apply { mkdirs() }
-        File(folder, File(name).name).also { bridge.run(function, it.path) }
+        File(folder, File(name).name).also { bridge.run(function, it.path, *args) }
     }
 
     fun share(onReady: (File) -> Unit) {
@@ -482,6 +468,12 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     }
 
     // -- 3D view
+
+    /** The solids of [layers]. [scale]: mm in the file for each µm. */
+    fun saveStl(uri: Uri, layers: List<String>, scale: String, zoomZ: String, visibleOnly: Boolean, done: String) = writeWith(
+        "stl_save", uri, "export.stl", done,
+        JSONObject().put("layers", JSONArray(layers)).put("scale", scale).put("zoom_z", zoomZ).put("visible_only", visibleOnly).toString(),
+    )
 
     /** The layers with shapes and their solids, in the same order. */
     suspend fun mesh(visibleOnly: Boolean): Pair<List<StackLayer>, Mesh> = onPython { bridge ->
