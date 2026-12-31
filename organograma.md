@@ -391,6 +391,11 @@ Editor do app Android: `python android/python/test_editor.py`
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da
       camada Front dessas sete muda**, inclusive em layouts salvos, quando recalculados. As outras PCells não mudaram.
       Conferido: com larguras constantes, a MATA é a MARA espelhada na vertical, sem nenhuma diferença
+- [x] 0.13.2: APK montado; editor sem falhas e biblioteca com 202 de 202 no Linux, no KLayout 0.28.16 e no motor Android (x86_64
+      e ARM simulado). O APK não foi aberto no emulador nem em tablet real
+- [x] Conferida no KLayout do usuário (por ele e por outra sessão do Claude): MATA e MATALW com pontos centrados, alavancas
+      separadas e barras do lado de fora. Espaço barra-alavanca: 5,000 µm na horizontal em toda a altura (4,996 µm na
+      perpendicular, com pontas de 7 para 3 µm). Medir pelas caixas das peças dá 4,8 µm, que não é o espaço real
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
@@ -408,7 +413,8 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `develop` (app 0.13.0 e menu do KLayout) levada para a `main` por pull request, depois dos testes do usuário
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [x] `feature/rede-hexagonal` (app 0.13.1) juntada à `develop` por pull request, a pedido do usuário
-- [ ] Levar a `develop` (0.13.1) para a `main` depois do teste do usuário
+- [x] `feature/alavancas-trapezio` (app 0.13.2) juntada à `develop` por pull request, a pedido do usuário
+- [x] `develop` (0.13.2: rede regular e correção das sete PCells) levada para a `main` por pull request, a pedido do usuário
 - [x] `main` (`4aff870`) testada no computador do usuário por outra sessão do Claude, em clone novo, com o relato colado pelo
       usuário: `install.sh` sem erros, `test_menu.py` com 0 falhas e 200 de 200 PCells. Mensagens "no PDK info found for tech"
       no log vêm do plugin SiEPIC-Tools
