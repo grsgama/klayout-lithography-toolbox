@@ -13,7 +13,7 @@ import math
 import os
 
 import pya
-from klayout.lay import ButtonState, LayoutView, ObjectInstPath
+from klayout.lay import ButtonState, LayoutView, Marker, ObjectInstPath
 
 import app_bridge
 import drc
@@ -43,6 +43,10 @@ CONFIG = {
     "search-range-box": "16",
     "ruler-snap-range": "16",
 }
+
+
+RANGES = ("search-range", "search-range-box", "ruler-snap-range")
+PEN_RANGE = "6"  # also in EditorCanvas.kt
 
 
 def _micron(value):
@@ -125,6 +129,10 @@ class Editor:
         self.drag = None
         self.points = 0  # clicks of the shape being drawn
         self.last = (0, 0)
+        self.pointed = None  # where a pen is over the screen, without touching it
+        self.pointer_used = None
+        self.ghost = None  # frame of the PCell that the pen would place
+        self.placed_box = pya.DBox()
         self.start = None
         self.clipboard = None
         self.pasted = None  # clipboard, {cell in it: (cell here, its name)}
@@ -156,6 +164,7 @@ class Editor:
 
     def close(self):
         """The editor cannot be used after this."""
+        self._clear_pointed()
         self.drc.clear()
         self.view.cancel()
         self.view._destroy()
@@ -263,7 +272,7 @@ class Editor:
         return dict(self.drc.state(), outdated=self.drc_changes != self.changes)
 
     def _position(self):
-        p = self._micron_point(*self.last)
+        p = self._micron_point(*(self.pointed or self.last))
         text = f"{p.x:.3f}, {p.y:.3f} µm"
         if self.start is not None:
             d = p - self.start
@@ -349,6 +358,7 @@ class Editor:
         self._event("release", x, y, LEFT | keys)
 
     def set_mode(self, mode):
+        self._clear_pointed()
         self.view.cancel()
         self.points, self.start, self.drag = 0, None, None
         if mode != self.mode:
@@ -400,8 +410,59 @@ class Editor:
         if not it.current().visible:
             raise ValueError("The current layer is hidden")
 
+    def pointer(self, pen, snap=False):
+        """A pen is more precise than a finger. It can also show, before the touch, to which corner or edge it will snap."""
+        if self.pointer_used == (pen, snap):
+            return
+        self.pointer_used = (pen, snap)
+        for key in RANGES:
+            self.view.set_config(key, PEN_RANGE if pen else CONFIG[key])
+        self.view.set_config("edit-snap-to-objects", "true" if snap else "false")
+
+    def hover(self, x, y):
+        """A pen over the screen: the cursor, and the shape being drawn, go there."""
+        self.pointed = (x, y)
+        if self.mode == "instance":
+            # KLayout would already add the cell to the layout
+            self._show_ghost(self._micron_point(int(x), int(y)))
+            return
+        self.view.set_config("tracking-cursor-enabled", "true")
+        self._event("move", x, y, 0)
+
+    def _show_ghost(self, place):
+        self._clear_pointed(keep=True)
+        grid = float(self.view.get_config("edit-grid"))
+        box = self.placed_box.moved(*(math.floor(v / grid + 0.5) * grid for v in (place.x, place.y)))
+        self.ghost = Marker(self.view)
+        self.ghost.set(pya.DPolygon(box))
+        self.ghost.line_width = 1
+        self.ghost.dither_pattern = 1
+        self.ghost.vertex_size = 0
+
+    def _clear_pointed(self, keep=False):
+        if self.ghost is not None:
+            self.ghost.destroy()
+            self.ghost = None
+        if not keep:
+            self.pointed = None
+
+    def hover_end(self):
+        if self.pointed is None:
+            return
+        self._clear_pointed()
+        if self.mode == "instance":
+            return
+        self.view.set_config("tracking-cursor-enabled", "true" if self.points or self.drag else "false")
+        if self.points:
+            self._event("move", *self.last, 0)
+        else:
+            self.view.send_leave_event()
+            if self.mode == "text":
+                self.view.cancel()  # takes away the text at the pen
+
     def tap(self, x, y, add=False):
         self.last = (x, y)
+        self._clear_pointed()
 
         def action():
             self._check_layer()
@@ -428,6 +489,7 @@ class Editor:
 
     def drag_start(self, x, y):
         self.last = (x, y)
+        self._clear_pointed()
 
         def action():
             self._check_layer()
@@ -493,7 +555,7 @@ class Editor:
         if self.view.selection_size() == 0:
             return False
         box = self.view.selection_bbox()
-        margin = 12 * self.view.box().width() / self.size[0]
+        margin = (5 if self.pointer_used and self.pointer_used[0] else 12) * self.view.box().width() / self.size[0]
         return box.enlarged(margin, margin).contains(self._micron_point(x, y))
 
     # -- Actions on the selection
@@ -925,16 +987,17 @@ class Editor:
         """The next touches place this PCell."""
         declaration = app_bridge._declaration(library, name)
         values = self._convert(declaration, json.loads(values_json))
-        self._check_preview(library, name, values)
-        self._choose(library, name, values)
+        _source, cell = self._check_preview(library, name, values)  # the cell needs its layout
+        self._choose(library, name, values, cell.dbbox())
 
     def choose_cell(self, index):
         cell = self.layout.cell(index)
         if index == self.cell.cell_index() or self.cell.cell_index() in cell.called_cells():
             raise ValueError(f"Cell '{cell.name}' cannot be placed inside itself")
-        self._choose("", cell.name, {})
+        self._choose("", cell.name, {}, cell.dbbox())
 
-    def _choose(self, library, name, values):
+    def _choose(self, library, name, values, box):
+        self.placed_box = box
         view = self.view
         view.set_config("edit-inst-lib-name", library)
         view.set_config("edit-inst-cell-name", name)

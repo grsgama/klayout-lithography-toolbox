@@ -127,6 +127,10 @@
     <string name="discard">Descartar</string>
     <string name="discard_text">O layout tem alterações que não foram salvas. Descartá-las?</string>
     <string name="tool_hand">Mão</string>
+    <string name="tool_pen">Caneta</string>
+    <string name="pen_found">Caneta encontrada: ela usa a ferramenta, e um dedo move o desenho. O botão Caneta muda isso</string>
+    <string name="pen_snap_off">Caneta: não encaixar nas formas</string>
+    <string name="pen_snap_on">Caneta: encaixar nas formas</string>
     <string name="tool_select">Selecionar</string>
     <string name="tool_move">Mover</string>
     <string name="tool_partial">Parcial</string>

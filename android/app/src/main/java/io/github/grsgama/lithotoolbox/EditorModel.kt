@@ -77,6 +77,55 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     /** One finger moves the drawing instead of using the tool. */
     var hand by mutableStateOf(false)
 
+    // -- The pen
+
+    private val settings = application.getSharedPreferences("settings", 0)
+
+    /** The pen uses the tool and one finger moves the drawing. Turned on when the first pen is found. */
+    var penOnly by mutableStateOf(settings.getBoolean("pen_only", false))
+        private set
+
+    /** Of no use on a device without a pen. */
+    var penKnown by mutableStateOf(settings.contains("pen_only"))
+        private set
+
+    /** The pen also finds the corners and edges of the shapes, and not only the grid. */
+    var penSnap by mutableStateOf(settings.getBoolean("pen_snap", true))
+        private set
+
+    /** Where the pen is over the screen, without touching it. */
+    var pen by mutableStateOf<Pair<Float, Float>?>(null)
+        private set
+
+    fun changePenOnly(on: Boolean) {
+        penOnly = on
+        penKnown = true
+        settings.edit().putBoolean("pen_only", on).apply()
+    }
+
+    fun changePenSnap(on: Boolean) {
+        penSnap = on
+        settings.edit().putBoolean("pen_snap", on).apply()
+    }
+
+    fun penFound() {
+        if (penKnown) return
+        changePenOnly(true)
+        message = getApplication<Application>().getString(R.string.pen_found)
+    }
+
+    fun hover(x: Float, y: Float) {
+        pen = x to y
+        draw()
+    }
+
+    fun hoverEnd() {
+        pen = null
+        act { it.run("hover_end") }
+    }
+
+    private fun Bridge.pointer(pen: Boolean) = run("pointer", pen, pen && penSnap)
+
     val fileName: String get() = state.documents.find { it.id == state.document }?.name ?: "layout.gds"
 
     /** Where each layout was opened or saved, by its id. */
@@ -165,9 +214,21 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         act { it.run("set_mode", mode) }
     }
 
-    fun tap(x: Float, y: Float, add: Boolean) = act { it.run("tap", x / pixelSize, y / pixelSize, add) }
+    fun tap(x: Float, y: Float, add: Boolean, pen: Boolean) {
+        this.pen = null
+        act {
+            it.pointer(pen)
+            it.run("tap", x / pixelSize, y / pixelSize, add)
+        }
+    }
 
-    fun dragStart(x: Float, y: Float) = act { it.run("drag_start", x / pixelSize, y / pixelSize) }
+    fun dragStart(x: Float, y: Float, pen: Boolean) {
+        this.pen = null
+        act {
+            it.pointer(pen)
+            it.run("drag_start", x / pixelSize, y / pixelSize)
+        }
+    }
 
     fun dragMove(x: Float, y: Float) {
         drag = x to y
@@ -197,10 +258,15 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
             onPython { }
             val done = movement
             val point = drag
+            val over = pen.takeIf { point == null && !hand }
             frameWaiting = false
             val number = frames++
             val (bitmap, next) = onPython { bridge ->
                 if (point != null) bridge.run("drag_move", point.first / pixelSize, point.second / pixelSize)
+                if (over != null) {
+                    bridge.pointer(true)
+                    bridge.run("hover", over.first / pixelSize, over.second / pixelSize)
+                }
                 if (done != Movement()) {
                     val s = done.scale
                     bridge.run("transform_view", done.x / pixelSize / s, done.y / pixelSize / s, s, 0, 0)

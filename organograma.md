@@ -430,7 +430,16 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Rótulos com acento (branch `fix/acentos-rotulos`, app 0.13.6), a pedido do usuário: `plain_text` (`cnst_extended.py`) tira o acento
       ("Ação" vira "Acao", "µ" vira "u"), e o que não tem equivalente vira "?". Vale também para a ferramenta "Texto em polígonos" do
       app. Um rótulo vazio dava erro no desenho desde a 0.13.4; agora só não é desenhado. As 166 não mudam no padrão
-- [ ] Mostrar a correção dos acentos ao usuário antes de juntar na `develop`. Não mexer na `main`
+- [x] 0.13.6 mostrada ao usuário e APK enviado; testes no ARM simulado passaram
+- [ ] Juntar a `fix/acentos-rotulos` na `develop`: esperar a resposta do usuário. Não mexer na `main`
+- [x] S Pen, partes 1 e 2, a pedido do usuário, que usa um Galaxy Tab S9 (branch `feature/s-pen`, app 0.14.0, a partir da
+      `fix/acentos-rotulos`):
+      - `Gestures.kt`: a caneta usa a ferramenta, um dedo move o desenho e a palma é ignorada; sem nada do Android, com testes em
+        `GesturesTest.kt`. Liga sozinho na primeira caneta encontrada; botão Caneta para mudar
+      - `editor.py`: `pointer` (busca de 6 em vez de 16 pontos, e encaixe em cantos e bordas), `hover` e `hover_end` (cursor, linha,
+        coordenadas). Com PCell é desenhada só uma moldura: o cursor do KLayout já criaria a célula no layout
+- [ ] S Pen: conferir no Tab S9 (palma, precisão, caneta perto da tela)
+- [ ] S Pen, parte 3 (botão lateral): só depois de o usuário usar as partes 1 e 2
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`

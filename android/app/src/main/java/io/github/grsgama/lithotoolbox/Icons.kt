@@ -70,6 +70,10 @@ fun ToolIcon(tool: String, color: Color, modifier: Modifier) {
                 drawPath(shape(8f, 21f, 3f, 21f, 3f, 16f, closed = false), color, style = thin)
                 filled(shape(8f, 8f, 16f, 8f, 16f, 16f, 8f, 16f))
             }
+            "pen" -> {
+                filled(shape(4f, 20f, 5.5f, 14.5f, 16.5f, 3.5f, 20.5f, 7.5f, 9.5f, 18.5f))
+                line(13.5f, 6.5f, 17.5f, 10.5f)
+            }
             "delete" -> { line(5f, 5f, 19f, 19f); line(19f, 5f, 5f, 19f) }
             "properties" -> { for (y in listOf(6f, 12f, 18f)) { line(4f, y, 6f, y); line(9f, y, 20f, y) } }
         }
