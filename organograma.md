@@ -386,10 +386,12 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] MATA x MATALW comparadas (31/12/2026, sem mudar desenhos): na MATA, as alavancas de cima usam `L2`, `W2a` e `W2b`; na
       MATALW, as de cima repetem as de baixo, e esses três campos não têm efeito. Iguais no padrão porque lá os valores coincidem
 - [ ] Nomes talvez trocados: o estilo interno `TrapVLW` ("variable L/W"?) está na MATA e o `TrapCONST` na MATALW. Só o Java confirma
-- [ ] **Defeito a corrigir** em `draw_coupled_array`: `get_trap_beam` centra a alavanca no ponto em que o resto da conta espera a
-      borda esquerda. Em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, os pontos de metal ficam a W/2 (2,5 µm no padrão) do
-      centro. Em MATA e MATALW, além disso, os eletrodos laterais (`get_side_electrodes`) entram na área das alavancas e ligam as
-      de cima às de baixo: a camada Front vira uma peça só. A MARA está certa e serve de referência
+- [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
+      `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
+      dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da
+      camada Front dessas sete muda**, inclusive em layouts salvos, quando recalculados. As outras PCells não mudaram.
+      Conferido: com larguras constantes, a MATA é a MARA espelhada na vertical, sem nenhuma diferença
+- [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
 - [ ] Comparar a geometria com o original em Java
@@ -407,4 +409,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `develop` (app 0.9.1) levada para a `main` por pull request, a pedido do usuário, depois do teste no tablet
 - [x] `feature/rede-hexagonal` (app 0.13.1) juntada à `develop` por pull request, a pedido do usuário
 - [ ] Levar a `develop` (0.13.1) para a `main` depois do teste do usuário
+- [x] `main` (`4aff870`) testada no computador do usuário por outra sessão do Claude, em clone novo, com o relato colado pelo
+      usuário: `install.sh` sem erros, `test_menu.py` com 0 falhas e 200 de 200 PCells. Mensagens "no PDK info found for tech"
+      no log vêm do plugin SiEPIC-Tools
 - [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)

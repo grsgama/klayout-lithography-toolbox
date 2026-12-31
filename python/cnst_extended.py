@@ -1141,51 +1141,22 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         return draw_ellipse(dbu, cx, cy, r, r, numSides)
         
     def get_trap_beam(Wa, Wb, L, top):
-        pts = []
-        if not top:
-            pts = [
-                pya.Point(snap(-Wa/2.0/dbu), 0),
-                pya.Point(snap(Wa/2.0/dbu), 0),
-                pya.Point(snap(Wb/2.0/dbu), snap(L/dbu)),
-                pya.Point(snap(-Wb/2.0/dbu), snap(L/dbu))
-            ]
-        else:
-            pts = [
-                pya.Point(snap(-Wa/2.0/dbu), snap(L/dbu)),
-                pya.Point(snap(Wa/2.0/dbu), snap(L/dbu)),
-                pya.Point(snap(Wb/2.0/dbu), 0),
-                pya.Point(snap(-Wb/2.0/dbu), 0)
-            ]
-        return pya.Region(pya.Polygon(pts))
-        
-    def get_side_electrodes(L, Wa, Wb, hOver, lenSide, top):
-        pts = []
-        d = (L - hOver) * (Wa - Wb) / (2.0 * L)
-        w_bot = Wa - 2.0 * d
-        w_top = Wb
-        if not top:
-            pts = [
-                pya.Point(snap(-w_bot/2.0/dbu), 0),
-                pya.Point(snap(w_bot/2.0/dbu), 0),
-                pya.Point(snap((w_bot/2.0 + lenSide)/dbu), 0),
-                pya.Point(snap((w_top/2.0 + lenSide)/dbu), snap(hOver/dbu)),
-                pya.Point(snap(w_top/2.0/dbu), snap(hOver/dbu)),
-                pya.Point(snap(-w_top/2.0/dbu), snap(hOver/dbu)),
-                pya.Point(snap((-w_top/2.0 - lenSide)/dbu), snap(hOver/dbu)),
-                pya.Point(snap((-w_bot/2.0 - lenSide)/dbu), 0)
-            ]
-        else:
-            pts = [
-                pya.Point(snap(-w_bot/2.0/dbu), snap(hOver/dbu)),
-                pya.Point(snap(w_bot/2.0/dbu), snap(hOver/dbu)),
-                pya.Point(snap((w_bot/2.0 + lenSide)/dbu), snap(hOver/dbu)),
-                pya.Point(snap((w_top/2.0 + lenSide)/dbu), 0),
-                pya.Point(snap(w_top/2.0/dbu), 0),
-                pya.Point(snap(-w_top/2.0/dbu), 0),
-                pya.Point(snap((-w_top/2.0 - lenSide)/dbu), 0),
-                pya.Point(snap((-w_bot/2.0 - lenSide)/dbu), snap(hOver/dbu))
-            ]
-        return pya.Region(pya.Polygon(pts))
+        """The left end of the base, which is Wa wide, is at x = 0."""
+        base, tip = (snap(L/dbu), 0) if top else (0, snap(L/dbu))
+        return pya.Region(pya.Polygon([
+            pya.Point(0, base),
+            pya.Point(snap(Wa/dbu), base),
+            pya.Point(snap((Wa + Wb)/2.0/dbu), tip),
+            pya.Point(snap((Wa - Wb)/2.0/dbu), tip)
+        ]))
+
+    def get_side_electrode(L, Wa, Wb, hOver, lenSide, left):
+        """Beside the first or last lever, along its edge, outside of the array. The end near the lever is at x = 0 below."""
+        slope = snap(hOver * (Wa - Wb) / (2.0 * L) / dbu)
+        length = snap((-lenSide if left else lenSide)/dbu)
+        top = snap(hOver/dbu)
+        return pya.Region(pya.Polygon([
+            pya.Point(0, 0), pya.Point(length, 0), pya.Point(length + slope, top), pya.Point(slope, top)]))
 
     if style == "Rect":
         leverBottom = pya.Region(pya.Box(0, 0, snap(W1a/dbu), snap(L1/dbu)))
@@ -1319,12 +1290,12 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
             front.insert(leverTop.dup().transform(pya.Trans(snap((shift + e)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
             metal.insert(get_circle(shift + e + W2a/2.0, L1 - hOverlap/2.0 + hElectrode, diameter/2.0))
             
-        sideElectrodeBottom = get_side_electrodes(L1, W1a, W1b, hOverlap, lengthSide, False)
-        sideElectrodeTop = get_side_electrodes(L2, W2a, W2b, hOverlap, lengthSide, True)
+        sideElectrodeLeft = get_side_electrode(L1, W1a, W1b, hOverlap, lengthSide, True)
+        sideElectrodeRight = get_side_electrode(L2, W2a, W2b, hOverlap, lengthSide, False)
         
         dPrime = (W2a - W2b) / 2.0
-        front.insert(sideElectrodeBottom.dup().transform(pya.Trans(snap(d/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
-        front.insert(sideElectrodeTop.dup().transform(pya.Trans(snap((electrodeLength - dPrime)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeLeft.dup().transform(pya.Trans(snap(d/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeRight.dup().transform(pya.Trans(snap((electrodeLength - dPrime)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
         
         back = pya.Region(create_back_side_path(dbu, L1, L2, hOverlap, electrodeLength, hElectrode, LB, HB))
         
@@ -1349,12 +1320,12 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
             front.insert(leverTop.dup().transform(pya.Trans(snap((shift + e)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
             metal.insert(get_circle(shift + e + W1a/2.0, L1 - hOverlap/2.0 + hElectrode, diameter/2.0))
             
-        sideElectrodeBottom = get_side_electrodes(L1, W1a, W1b, hOverlap, lengthSide, False)
-        sideElectrodeTop = get_side_electrodes(L1, W1a, W1b, hOverlap, lengthSide, True)
+        sideElectrodeLeft = get_side_electrode(L1, W1a, W1b, hOverlap, lengthSide, True)
+        sideElectrodeRight = get_side_electrode(L1, W1a, W1b, hOverlap, lengthSide, False)
         
         dPrime = (W1a - W1b) / 2.0
-        front.insert(sideElectrodeBottom.dup().transform(pya.Trans(snap(d/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
-        front.insert(sideElectrodeTop.dup().transform(pya.Trans(snap((electrodeLength - dPrime)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeLeft.dup().transform(pya.Trans(snap(d/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
+        front.insert(sideElectrodeRight.dup().transform(pya.Trans(snap((electrodeLength - dPrime)/dbu), snap((L1 - hOverlap + hElectrode)/dbu))))
         
         back = pya.Region(create_back_side_path(dbu, L1, L1, hOverlap, electrodeLength, hElectrode, LB, HB))
         

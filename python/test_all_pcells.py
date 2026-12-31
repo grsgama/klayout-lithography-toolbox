@@ -147,6 +147,44 @@ else:
     print("PASSED")
     passed += 1
 
+print("Coupled levers have the metal dots at their centers, and keep the space ... ", end="")
+wrong = []
+
+
+def coupled(name, **given):
+    """Front and metal layers."""
+    values = {"numElements": 3, "diameter": 1.0, "space": 6.0, "lengthSide": 23.0}
+    cell = layout.create_cell(name, "NIST_MEMS_NEMS", {**values, **given})
+    return [pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in (1, 3)]
+
+
+for name, pieces in (("MARA", 4), ("MATA", 4), ("MATALW", 4), ("MAR2", 6), ("MAT2", 6), ("MAR3", 6), ("MAT3", 6), ("MARC", 4)):
+    for given in ({}, {"W1a": 8.0, "W1b": 4.0, "W2a": 8.0, "W2b": 4.0}, {"L1": 47.0, "W1a": 7.0, "W1b": 4.0, "L2": 53.0, "W2a": 6.0, "W2b": 3.0}):
+        front, metal = coupled(name, **given)
+        if front.count() != pieces:
+            wrong.append((name, given, f"{front.count()} pieces"))
+        y = metal.bbox().center().y
+        levers = []
+        for height in (y - 15000, y + 15000):  # out of the overlap
+            line = pya.Region(pya.Box(front.bbox().left, height, front.bbox().right, height + 2))
+            levers += [p.bbox().center().x for p in (front & line).merged().each()]
+        if any(min(abs(p.bbox().center().x - x) for x in levers) > 2 for p in metal.each()):
+            wrong.append((name, given, "dots out of the centers"))
+        if name in ("MATA", "MATALW") and "L1" not in given and front.space_check(5990).count() > 0:
+            wrong.append((name, given, "space"))
+# With the same width at both ends, the levers are those of MARA upside down
+rectangles, trapezoids = coupled("MARA")[0], coupled("MATA")[0]
+rectangles.transform(pya.Trans(pya.Trans.M0))
+rectangles.move(0, trapezoids.bbox().bottom - rectangles.bbox().bottom)
+if not (rectangles ^ trapezoids).is_empty():
+    wrong.append("MATA is not MARA upside down")
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
 print("Polar_Array has no coincident copies ... ", end="")
 cell = layout.create_cell("Polar_Array", "NIST_LithoToolbox", {"cell_name": "Ring_Disk"})
 # Default: 4 radii, 0 to 360 degrees in steps of 30
