@@ -396,6 +396,23 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Conferida no KLayout do usuário (por ele e por outra sessão do Claude): MATA e MATALW com pontos centrados, alavancas
       separadas e barras do lado de fora. Espaço barra-alavanca: 5,000 µm na horizontal em toda a altura (4,996 µm na
       perpendicular, com pontas de 7 para 3 µm). Medir pelas caixas das peças dá 4,8 µm, que não é o espaço real
+- [x] `main` 0.13.2 (`5a17c39`) instalada no computador do usuário por outra sessão do Claude: 202 de 202 (relato colado). A
+      medida de 4,8 µm da barra lateral foi refeita lá e deu 5,000 µm; nada a corrigir
+- [x] Revisão das 166 PCells, sem mudar desenhos (branch `feature/revisao-pcells`): lista em `docs/revisao-pcells.md`
+- [x] **Corrigidas** as 11 PCells do grupo A, a pedido do usuário (app 0.13.3, branch `feature/corrige-11-pcells`). O desenho
+      delas muda também em layouts salvos; as outras 155 não mudam no padrão. Como ficou cada uma: `docs/revisao-pcells.md`
+- [x] `foldedSpring2H` e `foldedSpring2J`: perna direita sempre ligada à âncora (0.13.3)
+- [x] Valores padrão das 10 PCells do grupo B trocados (0.13.3). Layouts salvos não mudam com essa troca
+- [x] As 11 conferidas no computador do usuário por outra sessão do Claude, no commit `c96965d` (relato colado). Ela achou furos
+      de 1 nm no centro da `Spiral_Delay_Line` com os valores padrão: corrigidos nas duas espirais, com teste. A `cantileverCustom`
+      agora vai de Start a End seja qual for o sinal de Variance
+- [x] 0.13.3 no commit `645b2d2`: 203 de 203 na biblioteca e nenhuma falha no editor (Linux, Android x86_64 e ARM simulado) e no
+      menu (KLayout 0.28.16). Outra sessão do Claude conferiu no computador do usuário (relato colado): só as 21 PCells previstas
+      mudam no padrão. O APK não foi aberto no emulador nem em tablet real
+- [x] Pull request de `feature/corrige-11-pcells` para a `develop`, a pedido do usuário (inclui a revisão das 166)
+- [ ] O PR #15, da mesma branch direto para a `main`, foi aberto pela conta do usuário. Decidir: fechar e levar a `develop` para a
+      `main` pelo fluxo normal
+- [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
 - [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
