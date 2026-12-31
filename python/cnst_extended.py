@@ -8,7 +8,37 @@ class MergedPCell(pya.PCellDeclarationHelper):
     Overlaps would be exposed twice if the data preparation does not merge them. Layers
     without overlaps are left as drawn. Arrays do not use this class, since merging
     their copies would increase the file size.
+
+    It also keeps the fields without effect out of the form. They remain parameters, so
+    that saved layouts keep opening, with the values that they had.
     """
+    never_used = ()  # parameters that this PCell ignores: hidden
+    # {parameter: {selector: values of the selector for which the parameter has no effect}}
+    hidden_for = {}
+    # {parameter with choices: the choice that draws the same as a text out of the list}.
+    # KLayout would replace such a text, in an old layout, by the first choice.
+    other_choice = {}
+
+    def param(self, name, value_type, description, hidden=False, **options):
+        return super(MergedPCell, self).param(name, value_type, description, hidden=hidden or name in self.never_used, **options)
+
+    def _listed(self, name, value):
+        choices = next(p.choice_values() for p in self.get_parameters() if p.name == name)
+        return value if value in choices else self.other_choice[name]
+
+    def coerce_parameters(self, layout, parameters):
+        names = [p.name for p in self.get_parameters()]
+        parameters = [self._listed(n, v) if n in self.other_choice else v for n, v in zip(names, parameters)]
+        return super(MergedPCell, self).coerce_parameters(layout, parameters)
+
+    def callback(self, layout, name, states):
+        """Called by the form of KLayout 0.28 or later, when it opens and after each change."""
+        for name in self.other_choice:
+            state = states.parameter(name)
+            state.value = self._listed(name, state.value)
+        for name, rules in self.hidden_for.items():
+            states.parameter(name).visible = not any(states.parameter(s).value in values for s, values in rules.items())
+
     def produce(self, layout, layers, parameters, cell):
         super(MergedPCell, self).produce(layout, layers, parameters, cell)
         for li in layout.layer_indexes():
@@ -23,6 +53,14 @@ class MergedPCell(pya.PCellDeclarationHelper):
                 for shape in list(shapes.each(pya.Shapes.SRegions)):
                     shapes.erase(shape)
                 shapes.insert(merged)
+
+def hidden_by(selector, without_effect):
+    """MergedPCell.hidden_for, from {value of the selector: "names of the parameters without effect"}."""
+    rules = {}
+    for value, names in without_effect.items():
+        for name in names.split():
+            rules.setdefault(name, {selector: []})[selector].append(value)
+    return rules
 
 def snap(x):
     """Rounds a coordinate, already divided by dbu, to the database grid.
@@ -513,7 +551,8 @@ def parse_pcell_params(decl, text):
             raise RuntimeError(f"Parameter '{name}' cannot be set as text")
 
         choices = p.choice_values()
-        if choices and parsed not in choices:
+        # In these, a text out of the list is accepted, as before they had a list
+        if choices and parsed not in choices and name not in getattr(decl, "other_choice", ()):
             raise RuntimeError(invalid + f"expected one of {', '.join(map(str, choices))}")
         params[name] = parsed
     return params
@@ -559,8 +598,8 @@ def text_region(layout, layer_info, text_str, size):
         raise RuntimeError("PCell 'TEXT' not found in library 'Basic'")
     return pya.Region(text_cell.begin_shapes_rec(layout.layer(layer_info))).merged()
 
-def draw_text(layout, cell, layer_info, text_str, x, y, size, max_width=None, cut_from=None):
-    """Places a text label.
+def draw_text(layout, cell, layer_info, text_str, x, y, size, max_width=None, cut_from=None, centered=False):
+    """Places a text label. x, y is its lower left corner or, if centered, its center.
 
     With max_width (um), a label that is wider is reduced to fit. With cut_from, the label
     is cut out of that region, to be visible on a filled area, instead of being drawn.
@@ -573,6 +612,8 @@ def draw_text(layout, cell, layer_info, text_str, x, y, size, max_width=None, cu
         width = glyphs.bbox().right * dbu
         if max_width is not None and width > max_width:
             glyphs = text_region(layout, layer_info, text_str, size * max_width / width)
+        if centered:
+            glyphs.move(-glyphs.bbox().center().x, -glyphs.bbox().center().y)
         # Copied as shapes, and not as an instance, so that MergedPCell can merge it
         glyphs.move(snap(x/dbu), snap(y/dbu))
         if cut_from is not None:

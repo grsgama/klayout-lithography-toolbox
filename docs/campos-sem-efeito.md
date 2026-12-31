@@ -1,7 +1,7 @@
-# Campos sem efeito: proposta para aprovação
+# Campos sem efeito
 
-**Situação: aguarda a aprovação do usuário. Nada desta lista foi aplicado ainda.** Já aplicado, a pedido dele: a descrição de
-Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das versões `Inv` diz que o vão real é (Separation - Width)/2.
+**Situação: aprovada pelo usuário em 31/12/2026 e aplicada na 0.13.4** (grupos A, B e C). A descrição de Separation da
+`spiralDelayLineArch`, da `spiralDelayLineArchV2` e das versões `Inv` diz que o vão real é (Separation - Width)/2.
 
 ## Regras
 
@@ -143,24 +143,37 @@ O campo some só enquanto a escolha não o usa, e volta quando ela muda.
 
 ## C. Fazer funcionar
 
-| PCell | Campo | Hoje | Proposta |
+| PCell | Campo | Antes | Agora |
 |---|---|---|---|
-| `Vernier_With_Labels` | Label 1 e Label 2 | O texto não aparece: sai um bloquinho no lugar | Nova caixa "Draw the labels", **desligada no padrão**. Ligada, desenha os textos no lugar dos bloquinhos |
-| `Reticle_Barcode_Frame` | Label Text | Com as ferramentas Contact, sai uma caixa de 20 x 2 mm no lugar do texto | Nova caixa "Draw the label", **desligada no padrão**. Ligada, desenha o texto nessa área. Com ASML, o campo some: não sabemos onde o original o põe |
-| `Grayscale`, `Spirals`, `Fractals`, `Reticle_Barcode_Frame`, `Photonic_Crystal` | Style, Output Mode, Tool, Lattice | É preciso digitar o nome exato; com um erro de digitação, a escolha não vale | Lista para escolher, com os mesmos valores |
+| `Vernier_With_Labels` | Label 1 e Label 2 | O texto não aparecia: saía um bloquinho no lugar | Nova caixa "Draw the labels", **desligada no padrão**. Ligada, desenha os textos no lugar dos bloquinhos |
+| `Reticle_Barcode_Frame` | Label Text | Com as ferramentas Contact, saía uma caixa de 20 x 2 mm no lugar do texto | Nova caixa "Draw the label", **desligada no padrão**. Ligada, desenha o texto nessa área. Com ASML, o campo some, e o texto sai também do nome exibido: não sabemos onde o original o põe |
+| `Grayscale`, `Spirals`, `Fractals`, `Reticle_Barcode_Frame`, `Photonic_Crystal` | Style, Output Mode, Tool, Lattice | Era preciso digitar o nome exato | Lista para escolher, com os mesmos valores |
 
 ## D. Deixar como está
 
 - `n_clad` na `Grating_Coupler` e na `Grating_Coupler_With_Waveguide`: não muda o desenho, porque o período pedido já o fixa, mas
-  serve para recusar combinações impossíveis. Proposta: só avisar isso na descrição.
+  serve para recusar combinações impossíveis.
 - `delta_radius` na `GuckelRingArray`: vale quando Radius End é maior que Radius Start.
 - Campos da célula nos três arrays: valem quando há um nome em "PCell or Cell to Array".
 - Campos ligados a uma caixa, como os da inversão: continuam visíveis com a caixa desligada.
 
-## Pontos para decidir
+## Textos fora da lista
 
-1. `MATALW` e `MATALWs`: L2, W2a e W2b não têm efeito, porque as alavancas de cima repetem as de baixo. Pode ser assim no original
-   em Java ou um defeito da tradução. Proposta: esconder e manter a dúvida anotada.
-2. `Apodized_Grating`: Increment não entra em nenhuma conta, e não sabemos o papel dele no original. Proposta: esconder.
+Nas PCells do grupo C, um layout salvo pode ter um texto que não está na lista. O desenho dele não muda, nem ao editar outro campo:
+
+| Campo | Texto fora da lista | A lista mostra |
+|---|---|---|
+| Lattice da `Photonic_Crystal` | desenhava hexagonal, até com "square" | Hexagonal |
+| Output Mode da `Grayscale` | valia como Datatypes | Datatypes |
+| Style da `Grayscale`, da `Spirals` e da `Fractals`; Tool da `Reticle_Barcode_Frame` | não desenhava nada | None (draws nothing) |
+
+A opção "None" foi acrescentada para isso: sem ela, o KLayout trocaria o texto pela primeira opção ao editar qualquer campo.
+
+## Casos discutíveis, escondidos com a aprovação do usuário
+
+1. `MATALW` e `MATALWs`: L2, W2a e W2b não têm efeito, porque as alavancas de cima repetem as de baixo. **Para L2, W2a e W2b
+   independentes, use a `MATA` ou a `MATAs`.** Continua a dúvida dos nomes: os estilos internos (`TrapVLW` na MATA e `TrapCONST` na
+   MATALW) sugerem que podem estar trocados em relação ao original em Java.
+2. `Apodized_Grating`: Increment não entra em nenhuma conta, e não sabemos o papel dele no original.
 3. `cantileverSCH` e `cantileverHCH`: Length não tem efeito, porque a alavanca é só um arco de um quarto de volta, definido por
-   Curvature Radius. Proposta: esconder.
+   Curvature Radius.

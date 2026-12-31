@@ -265,6 +265,36 @@ def test_pcells():
     check("preview", (struct.unpack("<II", image[:8]), len(image), len(set(image)) > 3), ((200, 100), 80008, True))
 
 
+def test_pcell_fields_without_effect():
+    listed = {f["name"]: f for f in json.loads(app_bridge.parameters("NIST_LithoToolbox", "Spirals"))}
+    check("hidden for some styles", (listed["b"]["hidden_for"], listed["turns"]["hidden_for"]), ({"style": ["Archimedean", "Fermat"]}, {}))
+    names = [f["name"] for f in json.loads(app_bridge.parameters("NIST_MEMS_NEMS", "cantileverL"))]
+    check("never used", ("endL" in names, "startL" in names), (False, True))
+
+    # A layout from before, with values that the form does not show or list
+    e = fresh()
+    for name, library, values in (("cantileverL", "NIST_MEMS_NEMS", {"endL": 77.0}), ("Photonic_Crystal", "NIST_LithoToolbox", {"lattice": "hexagonal"})):
+        e.cell.insert(pya.CellInstArray(e.layout.create_cell(name, library, values).cell_index(), pya.Trans()))
+        e.set_mode("select")
+        e.action("select_all")
+        shown = fields(e)
+        check(name + " hidden field", "p.endL" in shown, False)
+        field = "p.numElements" if name == "cantileverL" else "p.nx"
+        e.set_properties(json.dumps({**{k: str(v) for k, v in shown.items()}, field: "4"}))
+        instance = next(e.cell.each_inst())
+        if name == "cantileverL":
+            check("hidden value kept", instance.pcell_parameter("endL"), 77)
+            check("and the other changed", instance.pcell_parameter("numElements"), 4)
+        else:
+            check("text out of the list kept", instance.pcell_parameter("lattice"), "hexagonal")
+        rules = [f["hidden_for"] for f in e._instance_fields(instance) if f.get("hidden_for")]
+        check("no rules here", rules, [])
+        instance.delete()
+    e.cell.insert(pya.CellInstArray(e.layout.create_cell("Spirals", "NIST_LithoToolbox", {}).cell_index(), pya.Trans()))
+    rules = {f["name"]: f["hidden_for"] for f in e._instance_fields(next(e.cell.each_inst())) if f.get("hidden_for")}
+    check("rules of an instance", rules["p.a"], {"p.style": ["Archimedean"]})
+
+
 def test_cells_and_layers():
     e = fresh()
     box(e, 0, 0, 10, 10)

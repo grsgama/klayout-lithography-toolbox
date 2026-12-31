@@ -413,10 +413,12 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.13.3 na `develop` (PR #16, `abedeca`) e na `main` (PR #17, `7ae2288`), a pedido do usuário. Revisão automática do Codex no
       #16: nenhum apontamento. O PR #15, aberto pela conta do usuário direto para a `main`, foi fechado sem juntar, a pedido dele
 - [ ] Testar o APK 0.13.3 em tablet real
-- [ ] **Campos sem efeito** (branch `feature/campos-sem-efeito`). A lista está em `docs/campos-sem-efeito.md` e **aguarda a aprovação
-      do usuário: não aplicar antes**. Condições dele: não remover nem renomear parâmetros, só esconder; não mudar desenho nos
-      valores padrão. Ideia para aplicar: `hidden` na declaração (grupo A); `callback` da PCell no KLayout e uma regra por campo no
-      JSON do app (grupo B). O `callback` existe no KLayout 0.28.16 e no 0.30.14, mas ainda não foi testado na janela
+- [x] **Campos sem efeito** (branch `feature/campos-sem-efeito`, app 0.13.4), com a lista aprovada pelo usuário:
+      `docs/campos-sem-efeito.md`. Nenhum parâmetro removido ou renomeado; dois novos, desligados no padrão (`draw_labels` e
+      `draw_label`). Na `MergedPCell`: `never_used` (sempre escondido), `hidden_for` (conforme o estilo; `callback` no KLayout e regra
+      no JSON do app) e `other_choice` (texto salvo fora da lista). As 166 não mudam no padrão
+- [x] Conferido na janela de propriedades do KLayout 0.28.16: 14 casos gravados com o código anterior, em GDS e OASIS, editados e com o
+      desenho certo. No app, editar uma instância agora mantém os parâmetros que não aparecem na tela (antes voltariam ao padrão)
 - [x] Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das `Inv`: a descrição diz o vão real, conferido por medida.
       Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
 - [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)

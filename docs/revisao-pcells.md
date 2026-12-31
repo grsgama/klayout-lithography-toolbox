@@ -73,8 +73,6 @@ são escolhas para o desenho sair inteiro, não recomendações de projeto. Valo
 - `linearDriveL1` e `linearDriveV1` desenham exatamente a mesma coisa.
 - Já conhecidas: distância entre linhas do `Hexagonal_Array`; nomes `MATA` e `MATALW`; posição das alavancas da família MAR/MAT.
 
-## D. Parâmetros que aparecem na tela e não têm efeito
+## D. Parâmetros que apareciam na tela e não tinham efeito
 
-Muitas PCells da mesma família compartilham a mesma tela (`cantilever*`, `flexure*`, `foldedSpring*`, `align*`, `resoPattern*`,
-MAR/MAT), e cada uma usa só parte dos campos. Não é erro de desenho, mas confunde. Fora das famílias, sem efeito em nenhum caso:
-`increment` na `Apodized_Grating`. Outros só valem com uma opção ligada (por exemplo, os furos da `Cantilever`).
+Escondidos na 0.13.4: `campos-sem-efeito.md`.

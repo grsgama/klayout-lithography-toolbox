@@ -235,12 +235,13 @@ private fun PCellDialog(model: EditorModel, close: () -> Unit) {
 
 @Composable
 internal fun ParameterList(params: List<Param>, values: MutableMap<String, String>) {
+    fun current(name: String) = values[name] ?: params.find { it.name == name }?.default
     // Not a LazyColumn, which would drop the field being edited when it is scrolled away
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        params.forEach { param ->
+        params.filter { param -> param.hiddenFor.none { (name, hiding) -> current(name) in hiding } }.forEach { param ->
             key(param.name) {
                 ParameterField(param, values[param.name] ?: param.default) { values[param.name] = it }
             }

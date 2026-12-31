@@ -18,6 +18,8 @@ data class Param(
     val default: String,
     /** Description and value of each choice, or empty. */
     val choices: List<Pair<String, String>>,
+    /** Name of another field: its values for which this one has no effect. */
+    val hiddenFor: Map<String, List<String>> = emptyMap(),
 )
 
 /** One of tools.py. [file]: null, open, open_image, save or save_image. */
@@ -152,6 +154,11 @@ fun parseParams(text: String): List<Param> = JSONArray(text).objects().map { p -
             val choice = choices.getJSONArray(it)
             choice.getString(0) to choice.get(1).toString()
         },
+        hiddenFor = p.optJSONObject("hidden_for")?.let { rules ->
+            rules.keys().asSequence().associateWith { name ->
+                rules.getJSONArray(name).let { list -> List(list.length()) { list.getString(it) } }
+            }
+        } ?: emptyMap(),
     )
 }
 
