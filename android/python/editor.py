@@ -7,6 +7,7 @@ itself does with Qt windows. It runs on Linux too (see test_editor.py).
 Positions are in pixels of the view, from the top left corner.
 """
 import base64
+import contextlib
 import json
 import math
 import os
@@ -374,6 +375,14 @@ class Editor:
             busy = bool(self.points or self.drag)
             self.view.set_config("tracking-cursor-enabled", "true" if busy else "false")
 
+    @contextlib.contextmanager
+    def _without_leftovers(self):
+        """Takes out the PCell variants that an edit leaves unused, as KLayout does. For use in a transaction, so that undo
+        brings them back. The cell being shown and the library cells that were already on top stay."""
+        keep = {c.cell_index() for c in self.layout.top_cells() if c.is_proxy()} | {self.cell.cell_index()}
+        yield
+        self.layout.cleanup(list(keep))
+
     def _update_layers(self):
         """Shows the layers that an edit has added to the layout."""
         self.view.add_missing_layers()
@@ -504,7 +513,8 @@ class Editor:
         def run():
             self.view.transaction(name.replace("_", " ").capitalize())
             try:
-                method(*args)
+                with self._without_leftovers():
+                    method(*args)
                 # Now, so that one undo takes back the layout and the list of layers
                 self._update_layers()
             finally:
@@ -1163,7 +1173,8 @@ class Editor:
         def run():
             self.view.transaction(title)
             try:
-                result.append(tool["run"](self, values))
+                with self._without_leftovers():
+                    result.append(tool["run"](self, values))
                 # Now, so that one undo takes back the layout and the list of layers
                 self._update_layers()
             except BaseException:

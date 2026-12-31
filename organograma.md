@@ -424,7 +424,10 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.13.4 no emulador (Android 8, x86_64): campos da `Spirals` mudam com o estilo, na inserção e nas propriedades; um valor
       escondido (Coefficient a = 3) se mantém depois de trocar o estilo, aplicar e voltar; caixa dos rótulos da `Vernier_With_Labels`
 - [ ] Levar a `develop` para a `main` só depois de o usuário conferir a 0.13.4 no computador e no tablet
-- [ ] Só visual: ao editar uma PCell, a versão antiga fica solta na lista de células do app. Não vai para o GDS nem para o OASIS
+- [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
+      app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
+      `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`
+- [ ] Mostrar a correção ao usuário antes de juntar na `develop`
 - [x] Separation da `spiralDelayLineArch`, da `spiralDelayLineArchV2` e das `Inv`: a descrição diz o vão real, conferido por medida.
       Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
 - [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
