@@ -423,7 +423,12 @@ Editor do app Android: `python android/python/test_editor.py`
       (KLayout 0.28.16). PR #18 junto na `develop` (`c6013c0`); o Codex revisou `35a6e07` e não apontou nada
 - [x] 0.13.4 no emulador (Android 8, x86_64): campos da `Spirals` mudam com o estilo, na inserção e nas propriedades; um valor
       escondido (Coefficient a = 3) se mantém depois de trocar o estilo, aplicar e voltar; caixa dos rótulos da `Vernier_With_Labels`
-- [ ] Levar a `develop` para a `main` só depois de o usuário conferir a `develop` no computador e a 0.13.5 no tablet, e pedir
+- [x] Conferência no computador do usuário (KLayout 0.28.16, `develop` em `2f7454d`), relatada por outra sessão: 204 de 204, menu, as
+      166 PCells e os dois layouts com a `ArchV2` iguais
+- [x] Levar a `develop` (0.13.5) para a `main` por pull request, a pedido do usuário e sem o teste em um tablet real
+- [ ] Testar a 0.13.5 em um tablet real
+- [ ] Rótulos desenhados: letras com acento, "ç" e "µ" somem sem aviso, porque a fonte do KLayout não os tem. Proposta: trocar por
+      letras sem acento ("ç" por "c", "ã" por "a", "µ" por "u"). O usuário ainda não pediu
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`
