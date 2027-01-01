@@ -230,6 +230,29 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** The pen has asked for the properties of what it touched. */
+    var showProperties by mutableStateOf(false)
+
+    /** With the button of the pen, here and in [areaStart]. */
+    fun buttonTap(x: Float, y: Float) {
+        pen = null
+        hand = false
+        var found = false
+        act(done = { showProperties = found }) {
+            it.pointer(true)
+            found = it.run("button_tap", x / pixelSize, y / pixelSize)?.toBoolean() == true
+        }
+    }
+
+    fun areaStart(x: Float, y: Float) {
+        pen = null
+        hand = false
+        act {
+            it.pointer(true)
+            it.run("area_start", x / pixelSize, y / pixelSize)
+        }
+    }
+
     fun dragMove(x: Float, y: Float) {
         drag = x to y
         draw()

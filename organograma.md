@@ -448,9 +448,13 @@ Editor do app Android: `python android/python/test_editor.py`
       botão só muda o que um dedo faz (ligado: move; desligado: usa a ferramenta). O funcionamento não mudou. No emulador, o mesmo arrasto de um
       dedo moveu o desenho com o botão ligado e fez uma caixa com ele desligado. APK 0.14.1 enviado ao usuário
 - [x] PR #23 (S Pen e "Dedo move", app 0.14.1) junto na `develop` (`2a4816b`), a pedido do usuário
-- [ ] Ler a revisão do Codex nos PRs #22 e #23 antes de levar a `develop` para a `main`, que continua na 0.13.5
+- [x] Revisão do Codex nos PRs #22 e #23 lida: não apontou nada
 - [ ] Levar a `develop` para a `main`: só quando o usuário pedir. Depois, ele cria a tag `v0.14.1`
-- [ ] S Pen, parte 3 (botão lateral): só depois de o usuário usar as partes 1 e 2
+- [x] S Pen, parte 3, botão lateral, a pedido do usuário (branch `feature/s-pen-botao`, app 0.15.0). Com ele apertado: um toque
+      seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
+      ferramenta (`area_start`). Os dois passam para Selecionar. A Samsung usa ações próprias com o botão (211 a 214, como no
+      `SPenSupport.java` do Chromium): `MainActivity.kt` as converte
+- [ ] S Pen, parte 3: conferir no Tab S9 antes de juntar na `develop`, o que só acontece quando o usuário pedir
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`

@@ -514,6 +514,37 @@ class Editor:
                 self.start = self._micron_point(x, y)
         self._guard(action, edits=False)
 
+    def button_tap(self, x, y):
+        """A touch with the button of the pen: ends a polygon or a path, or selects what is there. True to show its properties."""
+        if self.points and self.mode in MANY_POINTS:
+            self.finish()
+            return False
+        if self.points:
+            self.tap(x, y)
+            return False
+        if self.mode != "select":
+            self.set_mode("select")
+        if self.view.selection_size() != 1 or not self._on_selection(x, y):
+            self.tap(x, y)
+        return self.view.selection_size() == 1
+
+    def area_start(self, x, y):
+        """A drag with the button of the pen: selects an area with any tool, also over what is selected."""
+        if self.points:
+            self.drag_start(x, y)
+            return
+        if self.mode != "select":
+            self.set_mode("select")
+        self.last = (x, y)
+        self._clear_pointed()
+
+        def action():
+            self._event("move", x, y, 0)
+            self._event("press", x, y, LEFT)
+            self.drag = "area"
+            self.start = self._micron_point(x, y)
+        self._guard(action, edits=False)
+
     def drag_move(self, x, y):
         self.last = (x, y)
         if self.drag:

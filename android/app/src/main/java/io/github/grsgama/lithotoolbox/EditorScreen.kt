@@ -88,6 +88,12 @@ fun EditorScreen(model: EditorModel) {
             View3dScreen(model) { dialog = Dialog.None }
             return@BoxWithConstraints
         }
+        LaunchedEffect(model.showProperties) {
+            if (model.showProperties) {
+                dialog = Dialog.Properties
+                model.showProperties = false
+            }
+        }
         LaunchedEffect(model.state.section) { if (model.state.section == "ready") model.loadSection() }
         model.section?.let { section ->
             SectionScreen(model, section, model::startSection) { model.section = null }
