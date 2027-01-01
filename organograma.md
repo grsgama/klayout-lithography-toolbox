@@ -449,7 +449,7 @@ Editor do app Android: `python android/python/test_editor.py`
       dedo moveu o desenho com o botão ligado e fez uma caixa com ele desligado. APK 0.14.1 enviado ao usuário
 - [x] PR #23 (S Pen e "Dedo move", app 0.14.1) junto na `develop` (`2a4816b`), a pedido do usuário
 - [x] Revisão do Codex nos PRs #22 e #23 lida: não apontou nada
-- [ ] Levar a `develop` para a `main`: só quando o usuário pedir. Depois, ele cria a tag `v0.14.1`
+- [ ] Levar a `develop` para a `main`: só quando o usuário pedir. Depois, ele cria a tag `v0.15.0`
 - [x] S Pen, parte 3, botão lateral, a pedido do usuário (branch `feature/s-pen-botao`, app 0.15.0). Com ele apertado: um toque
       seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
       ferramenta (`area_start`). Os dois passam para Selecionar. A Samsung usa ações próprias com o botão (211 a 214, como no
@@ -457,7 +457,8 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Parte 3 testada: biblioteca 204 de 204 e editor sem falhas no Linux, no Android x86_64 e no ARM simulado; no emulador, com caneta
       simulada, propriedades, área e fim do polígono. Os códigos 211 a 214 só têm teste da conversão: o emulador não os aceita.
       Não usar `PointerButtons` do Compose para este botão: a numeração é outra e ele se confunde com a ponta. APK 0.15.0 enviado
-- [ ] S Pen, parte 3: conferir no Tab S9 antes de juntar na `develop`, o que só acontece quando o usuário pedir
+- [x] S Pen, parte 3, no Tab S9: o usuário testou a 0.15.0 e disse que "aparentemente está tudo ok". A `feature/s-pen-botao` entra na
+      `develop` por pull request, a pedido dele. A `main` continua na 0.13.5
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`
