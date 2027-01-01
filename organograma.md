@@ -382,10 +382,27 @@ Editor do app Android: `python android/python/test_editor.py`
       gravado antes da opção). App 0.13.1, na branch `feature/rede-hexagonal`
 - [x] 0.13.1: APK montado; editor sem falhas e biblioteca com 201 de 201 no Linux e no motor Android (x86_64 e ARM simulado).
       Não aberta no emulador nem em tablet real
-- [ ] Conferir com o Java se o dobro da distância é do original do NIST ou erro da conversão
+- [x] `Hexagonal_Array` comparada com o GDS do NIST (`scriptingArraysAndInstancing`): **o dobro da distância é erro da conversão**. No
+      NIST as linhas ficam a `dx*cos(30°)`; com **Regular lattice** ligada, as 40 cópias do exemplo coincidem (0 nm). No NIST, o
+      `numberOfRows` conta pares de linhas (5 dá 10 linhas); aqui `ny` conta linhas
+- [x] `Hexagonal_Array`: Regular lattice ligada por padrão (0.15.2, branch `fix/comparacao-nist`, aprovado pelo usuário). Arquivos gravados da
+      0.13.1 à 0.15.1 não mudam. Repetida dentro de outro arranjo, continua com as linhas distantes, a não ser com `regular=true`
+- [ ] **Limite da mudança**: arquivos gravados até a 0.13.0 não guardam a opção e **mudam ao abrir** na 0.15.2 (confirmado). Abrir e salvar
+      antes numa versão da 0.13.1 à 0.15.1 resolve (testado em GDS e OASIS). O KLayout não distingue "campo ausente" de "PCell nova"
 - [x] MATA x MATALW comparadas (31/12/2026, sem mudar desenhos): na MATA, as alavancas de cima usam `L2`, `W2a` e `W2b`; na
       MATALW, as de cima repetem as de baixo, e esses três campos não têm efeito. Iguais no padrão porque lá os valores coincidem
-- [ ] Nomes talvez trocados: o estilo interno `TrapVLW` ("variable L/W"?) está na MATA e o `TrapCONST` na MATALW. Só o Java confirma
+- [x] Nomes da MATA e da MATALW: **não estão trocados**. No NIST a MATALW recebe só `L Wa Wb`; a MATA recebe `L1 W1a W1b L2 W2a W2b`
+- [x] As sete do grupo e a MARA comparadas com o GDS do NIST (`scriptingMEMSarraysFLAT`, 11 exemplos), em 01/01/2027, pela cópia pública
+      `nmz787/CNST_Nanolithography_Toolbox` (versão 2016.10.01), com leitura autorizada pelo usuário. Pontos de metal e alavancas iguais.
+      Comparados só os parâmetros dos exemplos; o programa Java não foi executado
+- [x] MATA e MATALW: no NIST, a ponta das barras laterais longe das alavancas é reta; aqui é inclinada. Fica assim (decisão do usuário)
+- [x] MAR2 e MAT2 (0.15.2): a camada Back ganhou o `botOffset` no comprimento, como no código do NIST (lido com `javap`). Batem com os
+      exemplos do NIST. Muda também os layouts salvos, com ciência do usuário
+- [x] 0.15.2: 206 de 206 no Linux, no KLayout 0.28.16 e no motor Android (x86_64 e ARM simulado); editor e menu sem falhas; APK montado. Nos valores padrão mudam só
+      `Hexagonal_Array`, `MAR2`, `MAR2s`, `MAT2` e `MAT2s`. Não testada em tablet real
+- [x] PR #27 (`fix/comparacao-nist`, 0.15.2) para a `develop`, junção pedida pelo usuário. Codex sem achados no #25 e no #26
+- [ ] Levar a 0.15.2 da `develop` para a `main` (hoje na 0.15.0) e criar a tag, quando o usuário pedir
+- [ ] Os exemplos do NIST têm GDS de muitas outras PCells: dá para comparar as demais do mesmo modo
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da
@@ -457,7 +474,8 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.15.1 testada: biblioteca 204 de 204 no Linux, no KLayout 0.28.16, no Android x86_64 e no ARM simulado; editor e menu sem falhas;
       166 PCells iguais nos valores padrão. Junta na `develop` por pull request, a pedido do usuário. A `main` fica na 0.15.0
 - [ ] "45º", com o ordinal do teclado brasileiro, sai como "45o": não foi mudado, porque "1º" usa o mesmo sinal
-- [ ] Tag `v0.15.0` na `main`, commit `3b1502e`: o usuário cria, porque a sessão não pode enviar tags
+- [x] Tag `v0.15.0` no GitHub, no commit `3b1502e` da `main`, criada pelo usuário e conferida
+- [x] PR #26 (`fix/grau-e-ohm`, app 0.15.1) junto na `develop` (`3dfdcbe`)
 - [x] S Pen, parte 3, botão lateral, a pedido do usuário (branch `feature/s-pen-botao`, app 0.15.0). Com ele apertado: um toque
       seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
       ferramenta (`area_start`). Os dois passam para Selecionar. A Samsung usa ações próprias com o botão (211 a 214, como no
@@ -480,7 +498,7 @@ Editor do app Android: `python android/python/test_editor.py`
       Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
 - [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
 - [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
-- [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
+- [x] Comparar essas sete com o original: feito em 01/01/2027 com o GDS do NIST (ver MATA e MATALW acima)
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
 - [ ] Comparar a geometria com o original em Java

@@ -35,7 +35,7 @@ Você pode instalar facilmente usando o script de instalação incluído:
 *   **Library of the Cell to Array:** por exemplo `NIST_LithoToolbox` (padrão), `NIST_MEMS_NEMS` ou `Basic`.
 *   **Cell Parameters:** opcional, por exemplo `r_outer=3.5; r_inner=2`. Use ponto como separador decimal, `true`/`false` para opções e `5/0` para camadas. Os nomes são os do código da PCell; um nome desconhecido mostra um erro com a lista dos válidos.
 
-O `Hexagonal_Array` tem a opção **Regular lattice** (rede regular): ligue-a para uma rede hexagonal de verdade, em que cada cópia fica a Pitch X das seis vizinhas. Ela vem desligada, com as linhas ao dobro da distância, para não mudar os layouts que já existem.
+`Hexagonal_Array` tem a opção **Regular lattice**, ligada por padrão, como no original do NIST: cada cópia fica a Pitch X das seis vizinhas. Desligada, as linhas ficam com o dobro da distância, que era o padrão até a versão 0.15.1. Layouts salvos com a opção desligada mantêm o desenho. Layouts salvos antes de a opção existir (versões até a 0.13.0) não a guardam e mudariam ao abrir: antes, abra e salve esses arquivos uma vez com uma versão da 0.13.1 à 0.15.1. Quando a `Hexagonal_Array` é repetida por outro arranjo, as linhas continuam com o dobro da distância, a não ser que os parâmetros da célula tenham `regular=true`.
 
 Os parâmetros não informados mantêm o valor padrão, e a camada é a do array. Se a célula não for encontrada ou um parâmetro for inválido, aparece um erro. Para repetir uma célula do seu próprio layout, use o array nativo de instâncias do KLayout: uma PCell de biblioteca não a enxerga.
 

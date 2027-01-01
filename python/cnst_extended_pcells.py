@@ -100,7 +100,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
         self.param("nx", self.TypeInt, "Columns (X)", default = 5)
         self.param("ny", self.TypeInt, "Rows (Y)", default = 5)
         self.param("dx", self.TypeDouble, "Pitch X (um)", default = 10.0)
-        self.param("regular", self.TypeBoolean, "Regular lattice (all neighbors at Pitch X; off = rows twice as far apart)", default = False)
+        self.param("regular", self.TypeBoolean, "Regular lattice (all neighbors at Pitch X; off = rows twice as far apart)", default = True)
         self.param("x_offset", self.TypeDouble, "Offset X (um)", default = 0.0)
         self.param("y_offset", self.TypeDouble, "Offset Y (um)", default = 0.0)
         self.param("fallback_shape", self.TypeString, "Fallback Shape", default = "Square", choices = [["Square", "Square"], ["Circle", "Circle"], ["Cross", "Cross"], ["None", "None"]])
@@ -121,7 +121,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
         target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
-        # Off by default: layouts made before this option keep their rows
+        # Off in the arrays saved before it became the default: they keep their rows
         dy = self.dx * math.cos(math.radians(30.0))
         if not self.regular:
             dy *= 2.0
