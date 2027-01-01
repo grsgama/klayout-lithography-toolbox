@@ -7,6 +7,14 @@ Como: cada PCell foi desenhada com os parâmetros de um exemplo e comparada com 
 manual e no código compilado (lido com `javap`, nunca executado).
 Limites: um ou poucos exemplos por PCell, com os parâmetros dele; rótulos de texto não foram comparados.
 
+**Situação (0.15.3, branch `fix/correcoes-nist`, aprovada pelo usuário):** corrigidas as de importância alta e média, menos a `ArchV2` e a
+`Fractals`, que ficam só documentadas aqui. As sete que mudam o desenho, também em layouts salvos: `Reticle_Barcode_Frame` (ASML),
+`cantileverUCC`, `alignFFFB1`, `alignFFFB2`, `align3Level`, `alignVern` (e estes estilos na `Alignment_Mark`) e `Bolometer`. Todas elas
+passaram a coincidir com os exemplos (até 10 nm), menos o rótulo e o logotipo da moldura. As tabelas abaixo descrevem a versão 0.15.2.
+
+**Ainda por corrigir:** `alignVernLb1` e `alignVernLb2` têm o mesmo erro da cruz curta (100 e 102 µm é o meio comprimento no NIST). A
+primeira versão deste documento dizia, por engano, que só os rótulos eram diferentes.
+
 ## Diferenças
 
 ### Alta
@@ -22,7 +30,7 @@ Limites: um ou poucos exemplos por PCell, com os parâmetros dele; rótulos de t
 | PCell | Diferença | Correção proposta | Muda o que já existe? |
 |---|---|---|---|
 | `alignFFFB1` | Braços da cruz da camada 1 mais curtos: 60 µm no total, e não 120 | Alongar os braços | Sim |
-| `align3Level`, `alignVern` | Cruz mais curta que no NIST, numa camada | Alongar os braços | Sim |
+| `align3Level`, `alignVern`, `alignVernLb1`, `alignVernLb2` | Cruz com a metade do comprimento do NIST | Alongar os braços | Sim |
 | `alignFFFB2` | Camada 1 com 100 µm, e não 120. Na camada 2, o quadro é fechado junto à cruz; no NIST há um vão | Igualar ao NIST | Sim |
 | `Bolometer` (L e U) | Quadro da camada D com os cantos retos; no NIST, arredondados | Arredondar | Sim |
 | `cantileverUCP` | O NIST tem dois comprimentos (abaixo e acima); aqui um só serve aos dois | Campo novo, opcional | Não |
@@ -66,7 +74,7 @@ Erro do próprio NIST: a espiral retangular ignora o número de voltas e desenha
 - **Fotônica:** directionalCoupler1 a 4, raceTrack, Grating_Coupler_With_Waveguide (normal e inversa), Exponential_Taper, S_Bend_Funnel,
   Bend_180_Degree_Inverse (com e sem fenda), Photonic_Crystal hexagonal (`ny` conta linhas; no NIST, pares de linhas)
 - **Outras:** spiralArch, spiralFermat, spiralLog, alignMarksCustom (1 a 4), Grayscale (elipses, retângulos e rampas), Hexagonal_Array;
-  Vernier e alignVernLb1 e Lb2 (menos os rótulos)
+  Vernier (menos os rótulos)
 
 ## Não comparadas
 

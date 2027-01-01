@@ -404,8 +404,18 @@ Editor do app Android: `python android/python/test_editor.py`
 - [ ] Levar a 0.15.2 da `develop` para a `main` (hoje na 0.15.0) e criar a tag, quando o usuário pedir
 - [x] As demais PCells comparadas com os exemplos do NIST (01/01/2027, branch `docs/comparacao-nist-geral`), só levantando as diferenças:
       `docs/comparacao-nist.md`, com a importância, a correção proposta e as que não foram comparadas. **Nenhuma PCell mudou**
-- [ ] Usuário escolher quais corrigir. Altas: `Reticle_Barcode_Frame` (código de barras ilegível e moldura incompleta) e `cantileverUCC`
-      (viga do centro no lugar errado). Mudam layouts salvos. **Até lá, não fabricar retícula com o código de barras da ASML**
+- [x] Correções aprovadas pelo usuário ("Aplicar as correções"), branch `fix/correcoes-nist`, app 0.15.3. **Mudam o desenho, também em
+      layouts salvos:** `Reticle_Barcode_Frame` (ASML), `cantileverUCC`, `alignFFFB1`, `alignFFFB2`, `align3Level`, `alignVern` e `Bolometer`.
+      Não mudam: `foldedSpring2I` e `2J` (nome exibido "Electrode Radius"), `cantileverUCP` (campo novo `length2_up`, 0 = como antes) e
+      `Apodized_Grating` (limite de 100 mil linhas). `ArchV2` e `Fractals` só documentadas
+- [x] Código de barras lido por um leitor independente (ZXing) e igual ao do exemplo do NIST. Texto inválido ou com mais de 12 caracteres
+      não é desenhado, e o motivo aparece na camada de erro. Rótulo da moldura ASML: só com "Draw the label" ligado. Sem o logotipo NIST/CNST.
+      Não testado no leitor de uma ASML
+- [x] 0.15.3: biblioteca 207 de 207 no Linux, no KLayout 0.28.16 e no Android x86_64 e ARM simulado; editor e menu sem falhas. Com arquivos GDS e OASIS gravados na
+      0.15.2, só as sete acima mudam. APK enviado. Não testada em tablet real
+- [ ] `alignVernLb1` e `alignVernLb2`: mesma cruz curta, fora da lista aprovada. Corrigir é trocar `create_cross` por `nist_cross` nos
+      dois estilos (`register_library.py`); perguntado ao usuário
+- [ ] `fix/correcoes-nist` (inclui a `docs/comparacao-nist-geral`): abrir pull request para a `develop` quando o usuário pedir
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da

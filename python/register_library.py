@@ -186,10 +186,14 @@ class AlignmentMarkPCell(ex.MergedPCell):
             r.insert(pya.Box(snap(-W/2.0/dbu), snap(-L/2.0/dbu), snap(W/2.0/dbu), snap(L/2.0/dbu)))
             return r
             
-        def create_cross_2(L1, W1, L2, W2):
+        # In the NIST marks, the length of a cross goes from its center to the end of each arm
+        def nist_cross(L, W):
+            return create_cross(2.0 * L, W)
+
+        def nist_cross_2(L1, W1, L2, W2):
             r = pya.Region()
-            r.insert(pya.Box(snap(-L1/2.0/dbu), snap(-W1/2.0/dbu), snap(L1/2.0/dbu), snap(W1/2.0/dbu)))
-            r.insert(pya.Box(snap(-W2/2.0/dbu), snap(-L2/2.0/dbu), snap(W2/2.0/dbu), snap(L2/2.0/dbu)))
+            r.insert(pya.Box(snap(-L1/dbu), snap(-W1/2.0/dbu), snap(L1/dbu), snap(W1/2.0/dbu)))
+            r.insert(pya.Box(snap(-W2/2.0/dbu), snap(-L2/dbu), snap(W2/2.0/dbu), snap(L2/dbu)))
             return r
 
         def create_verniers(w, pitch, rotate_deg, tx, ty):
@@ -225,14 +229,14 @@ class AlignmentMarkPCell(ex.MergedPCell):
             self.cell.shapes(lyr1).insert(region)
 
         elif self.style == "alignFFFB1":
-            crossB = create_cross(60.0, 10.0)
+            crossB = nist_cross(60.0, 10.0)
             for angle in [0, 90, 180, 270]:
                 rBH = pya.Region(pya.Box(snap(2.5/dbu), snap(2.5/dbu), snap(20.0/dbu), snap(20.0/dbu)))
                 rBH.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else (pya.Trans.R270 if angle==270 else pya.Trans.R0))))
                 crossB -= rBH
             self.cell.shapes(lyr1).insert(crossB)
             
-            crossF = create_cross(10.0, 5.0)
+            crossF = nist_cross(10.0, 5.0)
             
             boxFbig1 = pya.Region(pya.Box(snap(-80.0/dbu), snap(-80.0/dbu), snap(80.0/dbu), snap(80.0/dbu)))
             boxFsmall1 = pya.Box(snap(-75.0/dbu), snap(-75.0/dbu), snap(75.0/dbu), snap(75.0/dbu))
@@ -247,14 +251,14 @@ class AlignmentMarkPCell(ex.MergedPCell):
             self.cell.shapes(lyr2).insert(boxFbig2)
             
         elif self.style == "alignFFFB2":
-            crossB = create_cross(60.0, 5.0)
+            crossB = nist_cross(60.0, 5.0)
             for angle in [0, 90, 180, 270]:
                 rBH = pya.Region(pya.Box(snap(20.0/dbu), snap(-5.0/dbu), snap(50.0/dbu), snap(5.0/dbu)))
                 rBH.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else (pya.Trans.R270 if angle==270 else pya.Trans.R0))))
                 crossB.insert(rBH)
             self.cell.shapes(lyr1).insert(crossB)
             
-            crossF = create_cross(10.0, 5.0)
+            crossF = nist_cross(10.0, 5.0)
             
             boxFbig1 = pya.Region(pya.Box(snap(-80.0/dbu), snap(-80.0/dbu), snap(80.0/dbu), snap(80.0/dbu)))
             boxFsmall1 = pya.Box(snap(-70.0/dbu), snap(-70.0/dbu), snap(70.0/dbu), snap(70.0/dbu))
@@ -264,7 +268,7 @@ class AlignmentMarkPCell(ex.MergedPCell):
             boxFsmall2 = pya.Box(snap(-50.0/dbu), snap(-50.0/dbu), snap(50.0/dbu), snap(50.0/dbu))
             boxFbig2 -= pya.Region(boxFsmall2)
             
-            crossBoxSmall = create_cross(60.0, 20.0)
+            crossBoxSmall = nist_cross(60.0, 20.0)
             boxFbig2 -= crossBoxSmall
             
             self.cell.shapes(lyr2).insert(crossF)
@@ -292,11 +296,11 @@ class AlignmentMarkPCell(ex.MergedPCell):
                 temp = quadrant.dup()
                 temp.transform(pya.Trans(pya.Trans.R90 if angle==90 else (pya.Trans.R180 if angle==180 else pya.Trans.R270)))
                 r2B.insert(temp)
-            cross2 = create_cross_2(300.0, 20.0, 200.0, 20.0)
+            cross2 = nist_cross_2(300.0, 20.0, 200.0, 20.0)
             g2 = pya.Region(r2A) - cross2 - r2B
             self.cell.shapes(lyr2).insert(g2)
             
-            g3 = create_cross_2(300.0, 20.0, 200.0, 20.0)
+            g3 = nist_cross_2(300.0, 20.0, 200.0, 20.0)
             r3 = pya.Region(pya.Box(snap(22.0/dbu), snap(22.0/dbu), snap(140.0/dbu), snap(140.0/dbu)))
             quadrant = r3.dup()
             for angle in [90, 180, 270]:
@@ -314,7 +318,7 @@ class AlignmentMarkPCell(ex.MergedPCell):
             lineL2 = 700.0
             lineW2 = 10.0
             
-            g1 = create_cross(L1, W1)
+            g1 = nist_cross(L1, W1)
             gtmp = pya.Region(pya.Box(snap(200.0/dbu), snap(-lineW1/2.0/dbu), snap((200.0+lineL1)/dbu), snap(lineW1/2.0/dbu)))
             for angle in [0, 90, 180, 270]:
                 temp = gtmp.dup()

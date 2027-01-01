@@ -91,6 +91,11 @@ PORTUGUESE = {
     "Cell parameters were given, but no cell to array": "Há parâmetros da célula, mas falta a célula a repetir",
     "Library '{}' not found": "A biblioteca '{}' não existe",
     "Cell '{}' not found in library '{}'": "A célula '{}' não existe na biblioteca '{}'",
+    "Barcode '{}' not drawn: {}": "Código de barras '{}' não desenhado: {}",
+    "the text is empty": "o texto está vazio",
+    "more than 12 characters": "mais de 12 caracteres",
+    "a Code 39 barcode cannot write {}": "um código de barras Code 39 não aceita {}",
+    "the grating would have more than {} lines: p1 is in micrometers": "a rede teria mais de {} linhas: p1 é em micrômetros",
     "'{}' is not a PCell and has no parameters": "'{}' não é uma PCell e não tem parâmetros",
 }
 # Names of values, inside of the messages above
