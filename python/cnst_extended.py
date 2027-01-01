@@ -595,7 +595,7 @@ def find_array_target(layout, lib_name, cell_name, layer_info, cell_params):
 # What has no plain letter of its own in Unicode
 PLAIN = {"\u00b5": "u", "\u03bc": "u", "\u00f8": "o", "\u00d8": "O", "\u00e6": "ae", "\u00c6": "AE", "\u0153": "oe", "\u0152": "OE",
          "\u00df": "ss", "\u00d7": "x", "\u2044": "/", "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2018": "'", "\u2019": "'", "`": "'",
-         "\u201c": '"', "\u201d": '"'}
+         "\u201c": '"', "\u201d": '"', "\u00b0": "deg", "\u03a9": "ohm"}
 
 def plain_text(text):
     """The text with only what the font of KLayout has, which leaves out any other character without a warning.

@@ -452,6 +452,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] PR #24 (botão lateral da S Pen, app 0.15.0) junto na `develop` (`537a3da`)
 - [x] Revisão do Codex no PR #24 lida: não apontou nada
 - [x] `develop` (app 0.15.0: acentos, S Pen e botão lateral) levada para a `main` pelo PR #25 (`3b1502e`), a pedido do usuário
+- [x] "°" e "Ω" nos rótulos (branch `fix/grau-e-ohm`, app 0.15.1), a pedido do usuário: saíam como "?" no desenho; agora `plain_text`
+      escreve "deg" e "ohm" ("45deg", "50 ohm", "25 degC")
+- [ ] Juntar a `fix/grau-e-ohm` na `develop`: só quando o usuário pedir
 - [ ] Tag `v0.15.0` na `main`, commit `3b1502e`: o usuário cria, porque a sessão não pode enviar tags
 - [x] S Pen, parte 3, botão lateral, a pedido do usuário (branch `feature/s-pen-botao`, app 0.15.0). Com ele apertado: um toque
       seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
