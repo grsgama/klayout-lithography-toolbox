@@ -454,6 +454,9 @@ Editor do app Android: `python android/python/test_editor.py`
       seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
       ferramenta (`area_start`). Os dois passam para Selecionar. A Samsung usa ações próprias com o botão (211 a 214, como no
       `SPenSupport.java` do Chromium): `MainActivity.kt` as converte
+- [x] Parte 3 testada: biblioteca 204 de 204 e editor sem falhas no Linux, no Android x86_64 e no ARM simulado; no emulador, com caneta
+      simulada, propriedades, área e fim do polígono. Os códigos 211 a 214 só têm teste da conversão: o emulador não os aceita.
+      Não usar `PointerButtons` do Compose para este botão: a numeração é outra e ele se confunde com a ponta. APK 0.15.0 enviado
 - [ ] S Pen, parte 3: conferir no Tab S9 antes de juntar na `develop`, o que só acontece quando o usuário pedir
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
