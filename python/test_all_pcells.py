@@ -371,7 +371,8 @@ for name, option, field, layers_, area in (("Vernier_With_Labels", "draw_labels"
     if label.count() < 2 or not (label - pya.Region(area)).is_empty() or abs(label.bbox().center().x) > 1:
         wrong.append((name, "label position", str(label.bbox())))
     # The font has no accents: no letter may disappear
-    for text, plain in (("A\u00e7\u00e3o 5 \u00b5m", "Acao 5 um"), ("\u00c9 \u03a9", "E ?"), ("a\u0303", "a")):
+    for text, plain in (("A\u00e7\u00e3o 5 \u00b5m", "Acao 5 um"), ("45\u00b0", "45deg"), ("50 \u03a9", "50 ohm"), ("50 \u2126", "50 ohm"), ("25 \u2103", "25 degC"),
+                        ("\u00c9 \u65e5", "E ?"), ("a\u0303", "a")):
         if drawing(name, "NIST_LithoToolbox", {**chosen, option: True, field: text}) != drawing(name, "NIST_LithoToolbox", {**chosen, option: True, field: plain}):
             wrong.append((name, "accents", text))
     empty = layout.create_cell(name, "NIST_LithoToolbox", {**chosen, option: True, field: ""})
