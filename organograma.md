@@ -401,8 +401,25 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.15.2: 206 de 206 no Linux, no KLayout 0.28.16 e no motor Android (x86_64 e ARM simulado); editor e menu sem falhas; APK montado. Nos valores padrão mudam só
       `Hexagonal_Array`, `MAR2`, `MAR2s`, `MAT2` e `MAT2s`. Não testada em tablet real
 - [x] PR #27 (`fix/comparacao-nist`, 0.15.2) para a `develop`, junção pedida pelo usuário. Codex sem achados no #25 e no #26
-- [ ] Levar a 0.15.2 da `develop` para a `main` (hoje na 0.15.0) e criar a tag, quando o usuário pedir
-- [ ] Os exemplos do NIST têm GDS de muitas outras PCells: dá para comparar as demais do mesmo modo
+- [ ] Levar a 0.15.4 da `develop` para a `main` (hoje na 0.15.0) e criar a tag, quando o usuário pedir
+- [x] As demais PCells comparadas com os exemplos do NIST (01/01/2027, branch `docs/comparacao-nist-geral`), só levantando as diferenças:
+      `docs/comparacao-nist.md`, com a importância, a correção proposta e as que não foram comparadas. **Nenhuma PCell mudou**
+- [x] Correções aprovadas pelo usuário ("Aplicar as correções"), branch `fix/correcoes-nist`, app 0.15.3. **Mudam o desenho, também em
+      layouts salvos:** `Reticle_Barcode_Frame` (ASML), `cantileverUCC`, `alignFFFB1`, `alignFFFB2`, `align3Level`, `alignVern` e `Bolometer`.
+      Não mudam: `foldedSpring2I` e `2J` (nome exibido "Electrode Radius"), `cantileverUCP` (campo novo `length2_up`, 0 = como antes) e
+      `Apodized_Grating` (limite de 100 mil linhas). `ArchV2` e `Fractals` só documentadas
+- [x] Código de barras lido por um leitor independente (ZXing) e igual ao do exemplo do NIST. Texto inválido ou com mais de 12 caracteres
+      não é desenhado, e o motivo aparece na camada de erro. Rótulo da moldura ASML: só com "Draw the label" ligado. Sem o logotipo NIST/CNST.
+      Não testado no leitor de uma ASML
+- [x] 0.15.3: biblioteca 207 de 207 no Linux, no KLayout 0.28.16 e no Android x86_64 e ARM simulado; editor e menu sem falhas. Com arquivos GDS e OASIS gravados na
+      0.15.2, só as sete acima mudam. APK enviado. Não testada em tablet real
+- [x] `alignVernLb1` e `alignVernLb2`: mesma cruz pela metade, corrigida a pedido do usuário ("Corrigir as duas"), app 0.15.4. Mudam também em
+      layouts salvos. Com as sete acima, são nove PCells que mudam em relação à 0.15.2
+- [x] 0.15.4: biblioteca 207 de 207 no Linux, no KLayout 0.28.16 e no Android x86_64 e ARM simulado; editor sem falhas; APK enviado. Não testada em tablet real
+- [x] 0.15.5: o Codex apontou no PR #28 que um espaço no começo ou no fim do código de barras era cortado sem aviso; agora o texto é
+      recusado com o motivo, como os outros inválidos. Mesmos testes da 0.15.4, sem falhas; APK enviado
+- [x] `fix/correcoes-nist` (PR #28, 0.15.5, inclui a `docs/comparacao-nist-geral`) para a `develop` por pull request, junção pedida pelo usuário.
+      Ele não relatou o teste no tablet. A `main` continua na 0.15.0
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da

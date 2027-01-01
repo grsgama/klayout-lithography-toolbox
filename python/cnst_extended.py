@@ -251,40 +251,36 @@ def draw_interdigitated_electrodes(layout, type_val, w1, w2, length1, length2, o
     return region
 
 # 4. Custom Barcode Draw Helper
+# Nine elements per character, bar and space in turns: 1 = wide, 0 = narrow. Always three wide ones
+CODE_39 = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. *$/+%", (
+    "000110100 100100001 001100001 101100000 000110001 100110000 001110000 000100101 100100100 001100100 "
+    "100001001 001001001 101001000 000011001 100011000 001011000 000001101 100001100 001001100 000011100 "
+    "100000011 001000011 101000010 000010011 100010010 001010010 000000111 100000110 001000110 000010110 "
+    "110000001 011000001 111000000 010010001 110010000 011010000 010000101 110000100 011000100 010010100 "
+    "010101000 010100010 010001010 000101010").split()))
+
 def draw_barcode_39(layout, text, x_start, y_start, height, bar_width):
+    """Code 39 bars of the text, with the start and stop characters. Raises ValueError for
+    a text that the code cannot write, instead of drawing bars that read as another text."""
     dbu = layout.dbu
     region = pya.Region()
-    
-    # Simple Code 39 character mapping (9 bits: 1 = thick, 0 = thin; 5 bars, 4 spaces)
-    # W = thick bar, w = thin bar, S = thick space, s = thin space
-    # For simplicity, we just use a small set of characters or a standard pattern:
-    code39_map = {
-        '0': "101001101", '1': "110100101", '2': "101100101", '3': "110110010",
-        '4': "101011001", '5': "110101100", '6': "101101100", '7': "101001101",
-        '8': "110100110", '9': "101100110", 'A': "110100001", 'B': "101100001",
-        'C': "110110000", 'D': "101011000", 'E': "110101100", 'F': "101101100",
-        '-': "100101101", '*': "100110110"
-    }
-    
-    # Start/stop symbol
-    full_text = "*" + text.upper() + "*"
+    text = text.upper()
+    if text != text.strip():  # the code would keep a space that nobody sees in the form
+        raise ValueError("the text starts or ends with a space")
+    wrong = sorted({char for char in text if char == "*" or char not in CODE_39})
+    if not text or wrong:
+        raise ValueError(f"a Code 39 barcode cannot write {' '.join(wrong)}" if text else "the text is empty")
+
     curr_x = x_start
-    
-    for char in full_text:
-        pattern = code39_map.get(char, "101001101")
-        # Pattern has 9 elements: 5 bars, 4 spaces
-        # Let's alternate drawing bars
-        for idx, bit in enumerate(pattern):
-            is_bar = (idx % 2 == 0)
-            is_thick = (bit == '1')
-            w = bar_width * 3.0 if is_thick else bar_width
-            
-            if is_bar:
+    for char in "*" + text + "*":
+        for idx, bit in enumerate(CODE_39[char]):
+            # Wide elements as in the NIST reticles: 450 um for narrow ones of 200 um
+            w = bar_width * 2.25 if bit == "1" else bar_width
+            if idx % 2 == 0:
                 region.insert(pya.Box(snap(curr_x/dbu), snap(y_start/dbu), snap((curr_x + w)/dbu), snap((y_start + height)/dbu)))
             curr_x += w
-        # Add character spacing
-        curr_x += bar_width * 2.0
-        
+        # Space between characters
+        curr_x += bar_width
     return region
 
 # 5. Bezier Curve Utilities
@@ -1775,7 +1771,7 @@ def draw_dc_beam_torsional2(layout, width1, width2, width3, width4, length1, len
     return r_struct, r_anchor
 
 
-def draw_cantilever_single_generic(layout, style, width, length, widthTop, lengthTop, length2, length3, hollowW, triangleHeight, radius, gap, rX1, rY1, rX2, rY2, paddleW, paddleL, baseHeight, baseExtent, anchorDistance):
+def draw_cantilever_single_generic(layout, style, width, length, widthTop, lengthTop, length2, length3, hollowW, triangleHeight, radius, gap, rX1, rY1, rX2, rY2, paddleW, paddleL, baseHeight, baseExtent, anchorDistance, length2_up=0.0):
     dbu = layout.dbu
     r_struct = pya.Region()
     r_anchor = pya.Region()
@@ -1994,7 +1990,8 @@ def draw_cantilever_single_generic(layout, style, width, length, widthTop, lengt
         add_s_anchor(width, baseHeight, baseExtent)
         r_struct.insert(pya.Box(snap(baseExtent/dbu), snap((baseHeight + length - width)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
         
-        LBOT = length2 if length2 > 0.0 else 0.0
+        # Length 2 is how far the middle beam goes down from the top or, if negative, up
+        LBOT = length - length2 if length2 > 0.0 else length
         LTOP = length if length2 > 0.0 else length - length2
         r_struct.insert(pya.Box(snap((baseExtent + lengthTop / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + LBOT)/dbu), snap((baseExtent + lengthTop / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + LTOP)/dbu)))
         
@@ -2015,7 +2012,7 @@ def draw_cantilever_single_generic(layout, style, width, length, widthTop, lengt
         add_s_anchor(width, baseHeight, baseExtent)
         r_struct.insert(pya.Box(snap(baseExtent/dbu), snap((baseHeight + length - width)/dbu), snap((baseExtent + lengthTop)/dbu), snap((baseHeight + length)/dbu)))
         
-        r_struct.insert(pya.Box(snap((baseExtent + lengthTop / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + length - width / 2.0 - length2)/dbu), snap((baseExtent + lengthTop / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + length - width / 2.0 + length2)/dbu)))
+        r_struct.insert(pya.Box(snap((baseExtent + lengthTop / 2.0 - widthTop / 2.0)/dbu), snap((baseHeight + length - width / 2.0 - length2)/dbu), snap((baseExtent + lengthTop / 2.0 + widthTop / 2.0)/dbu), snap((baseHeight + length - width / 2.0 + (length2_up if length2_up > 0.0 else length2))/dbu)))
         
         temp_mid = pya.Region(pya.Box(0, 0, snap((2.0 * baseExtent + width)/dbu), snap(baseHeight/dbu)))
         temp_mid.insert(pya.Box(snap(baseExtent/dbu), snap(baseHeight/dbu), snap((baseExtent + width)/dbu), snap((baseHeight + length3)/dbu)))

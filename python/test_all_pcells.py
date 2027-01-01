@@ -233,7 +233,7 @@ wrong = []
 def layers(name, **given):
     library = "NIST_MEMS_NEMS" if name in pya.Library.library_by_name("NIST_MEMS_NEMS").layout().pcell_names() else "NIST_LithoToolbox"
     cell = layout.create_cell(name, library, given)
-    return {n: pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in (1, 2)}
+    return {n: pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in range(1, 7)}
 
 
 def cut(region, at, vertical=False):
@@ -323,6 +323,67 @@ for name, pieces, anchors, holes in (("flexure2D", 1, 2, 2), ("cantileverPB3", 1
     body, anchor = (pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in number)
     found = [body.count(), anchor.count(), sum(p.holes() for p in body.each()), (anchor - body).area(), body.not_interacting(anchor).count() if anchors else 0]
     expect(name + " defaults", found, [pieces, anchors, holes, 0, 0])
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
+print("As in the NIST examples: barcode, middle beam, alignment marks and bolometer frame ... ", end="")
+wrong = []
+# ASML barcode: read back from the widths of the bars, from top to bottom
+import cnst_extended as ex
+if len(ex.CODE_39) != 44 or len(set(ex.CODE_39.values())) != 44 or any(len(v) != 9 or v.count("1") != 3 for v in ex.CODE_39.values()):
+    wrong.append("table of Code 39")
+for text, bar_w in (("123456", 200.0), ("0789ABCXYZ", 100.0), ("a-b.c $/+%", 200.0)):
+    frame = layers("Reticle_Barcode_Frame", barcode_text=text, bar_w=bar_w)[1]
+    bars = [p.bbox() for p in frame.merged().each() if p.bbox().left > 66000000 and 5000000 < p.bbox().bottom and p.bbox().top < 55000000]
+    bars.sort(key=lambda b: -b.top)
+    widths = []
+    for n, b in enumerate(bars):
+        widths += [b.height()] + ([b.bottom - bars[n + 1].top] if n + 1 < len(bars) else [])
+    bits = "".join("1" if w > 1.5 * bar_w * 1000 else "0" for w in widths)
+    read = "".join({v: k for k, v in ex.CODE_39.items()}.get(bits[n:n + 9], "?") for n in range(0, len(bits), 10))
+    if read != "*" + text.upper() + "*":
+        wrong.append(("barcode", text, read))
+    both = pya.Box()
+    for b in bars:
+        both += b
+    expect("barcode place", [both.center().x, both.center().y, both.width()], [69000000, 29150000, 5000000])
+for text, message in (("A*B", "cannot write *"), ("A_B", "cannot write _"), ("1234567890123", "more than 12"), ("", "the text is empty"), ("AB ", "with a space"), (" AB", "with a space")):
+    cell = layout.create_cell("Reticle_Barcode_Frame", "NIST_LithoToolbox", {"barcode_text": text})
+    found = [s.text_string for s in cell.shapes(layout.error_layer()).each() if s.is_text()]
+    if len(found) != 1 or message not in found[0] or any(p.bbox().bottom > 5000000 and p.bbox().top < 55000000 for p in pya.Region(cell.begin_shapes_rec(layout.layer(1, 0))).each()):
+        wrong.append(("barcode refused", text, found))
+plain, label = (layers("Reticle_Barcode_Frame", draw_label=draw)[1] for draw in (False, True))
+extra = (label - plain).bbox()
+expect("ASML label", [(plain - label).area(), extra.left > -69000000, extra.right < -66000000, extra.top > 36000000], [0, True, True, True])
+# Middle beam: its ends, above the base. Base of 20 um and extent of 15 um; top beam of 60 um, so the middle is at x = 45
+def middle(name, **given):
+    line = layers(name, **given)[1] & pya.Region(pya.Box(44999, 20001, 45001, 1000000))
+    return [line.bbox().bottom - 20000, line.bbox().top - 20000]
+expect("cantileverUCC down", middle("cantileverUCC", length2=30.0), [70000, 100000])
+expect("cantileverUCC up", middle("cantileverUCC", length2=-30.0), [95000, 130000])  # from the lower side of the top beam
+expect("cantileverUCP", middle("cantileverUCP", length2=30.0), [67500, 127500])
+expect("cantileverUCP up", middle("cantileverUCP", length2=30.0, length2_up=10.0), [67500, 107500])
+for name, sizes in (("alignFFFB1", ((120, 1), (160, 3))), ("alignFFFB2", ((120, 1), (160, 6))), ("align3Level", ((300, 4), (2000, 1), (600, 5))), ("alignVern", ((1600, 68), (1800, 71)))):
+    mark = layers(name, vern_reso=0.2)
+    expect(name, [v for n in range(len(sizes)) for v in (mark[n + 1].bbox().width(), mark[n + 1].count())], [v for w, c in sizes for v in (w * 1000, c)])
+# The cross along the x axis: cut out of a filled box, or drawn
+for name, sizes in (("alignVernLb1", (204, 200)), ("alignVernLb2", (200, 204))):
+    mark = layers(name)
+    for n, size in enumerate(sizes):
+        box = pya.Region(pya.Box(-110000, -110000, 110000, 110000))
+        cross = (box & mark[1]) if (name, n) == ("alignVernLb2", 0) else box - mark[n + 1]
+        expect(name, [cross.bbox().width(), cross.bbox().height()], [size * 1000, size * 1000])
+for kind in ("L-shape", "U-shape"):
+    frame = layers("Bolometer", type=kind, ri=4.0)[4].merged()
+    corner = frame.bbox().p2
+    wrong += [("Bolometer corner", kind)] * (not (frame & pya.Region(pya.Box(corner.x - 500, corner.y - 500, corner.x, corner.y))).is_empty())
+cell = layout.create_cell("Apodized_Grating", "NIST_LithoToolbox", {"p1": 4.3e-7})
+if not any("more than" in s.text_string for s in cell.shapes(layout.error_layer()).each() if s.is_text()):
+    wrong.append("Apodized_Grating limit")
 if wrong:
     print(f"FAILED ({wrong})")
     failed += 1
