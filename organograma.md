@@ -443,7 +443,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] S Pen no emulador, com caneta simulada (toque e aproximação): cursor, caixa, encaixe, seleção, moldura da PCell, dedo que move e
       botão Caneta. Defeito achado e corrigido: a palma movia o desenho com a caneta parada perto da tela. Biblioteca 204 de 204 e
       editor sem falhas também no ARM simulado (antes dessa correção, que é só do app em Kotlin). APK 0.14.0 enviado ao usuário
-- [ ] S Pen: conferir no Tab S9 (palma, precisão, caneta perto da tela)
+- [x] S Pen no Tab S9: o usuário instalou a 0.14.0 e relatou que "aparentemente está tudo funcionando bem com a caneta"
+- [ ] Botão Caneta: o usuário não sentiu diferença entre ligado e desligado. Ele só muda o que um dedo faz (ligado: move; desligado: usa
+      a ferramenta). Falta ele comparar com o dedo; se confundir, trocar o nome do botão. Só depois juntar a `feature/s-pen`
 - [ ] S Pen, parte 3 (botão lateral): só depois de o usuário usar as partes 1 e 2
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
