@@ -398,7 +398,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] MATA e MATALW: no NIST, a ponta das barras laterais longe das alavancas é reta; aqui é inclinada. Fica assim (decisão do usuário)
 - [x] MAR2 e MAT2 (0.15.2): a camada Back ganhou o `botOffset` no comprimento, como no código do NIST (lido com `javap`). Batem com os
       exemplos do NIST. Muda também os layouts salvos, com ciência do usuário
-- [x] 0.15.2: 206 de 206 no Linux, no KLayout 0.28.16 e no motor Android x86_64; editor e menu sem falhas. Nos valores padrão mudam só
+- [x] 0.15.2: 206 de 206 no Linux, no KLayout 0.28.16 e no motor Android (x86_64 e ARM simulado); editor e menu sem falhas; APK montado. Nos valores padrão mudam só
       `Hexagonal_Array`, `MAR2`, `MAR2s`, `MAT2` e `MAT2s`. Não testada em tablet real
 - [ ] Os exemplos do NIST têm GDS de muitas outras PCells: dá para comparar as demais do mesmo modo
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
