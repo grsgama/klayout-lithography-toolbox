@@ -454,7 +454,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `develop` (app 0.15.0: acentos, S Pen e botão lateral) levada para a `main` pelo PR #25 (`3b1502e`), a pedido do usuário
 - [x] "°" e "Ω" nos rótulos (branch `fix/grau-e-ohm`, app 0.15.1), a pedido do usuário: saíam como "?" no desenho; agora `plain_text`
       escreve "deg" e "ohm" ("45deg", "50 ohm", "25 degC")
-- [ ] Juntar a `fix/grau-e-ohm` na `develop`: só quando o usuário pedir
+- [x] 0.15.1 testada: biblioteca 204 de 204 no Linux, no KLayout 0.28.16, no Android x86_64 e no ARM simulado; editor e menu sem falhas;
+      166 PCells iguais nos valores padrão. Junta na `develop` por pull request, a pedido do usuário. A `main` fica na 0.15.0
+- [ ] "45º", com o ordinal do teclado brasileiro, sai como "45o": não foi mudado, porque "1º" usa o mesmo sinal
 - [ ] Tag `v0.15.0` na `main`, commit `3b1502e`: o usuário cria, porque a sessão não pode enviar tags
 - [x] S Pen, parte 3, botão lateral, a pedido do usuário (branch `feature/s-pen-botao`, app 0.15.0). Com ele apertado: um toque
       seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
