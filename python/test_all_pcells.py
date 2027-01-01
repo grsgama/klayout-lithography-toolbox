@@ -351,7 +351,7 @@ for text, bar_w in (("123456", 200.0), ("0789ABCXYZ", 100.0), ("a-b.c $/+%", 200
     for b in bars:
         both += b
     expect("barcode place", [both.center().x, both.center().y, both.width()], [69000000, 29150000, 5000000])
-for text, message in (("A*B", "cannot write *"), ("A_B", "cannot write _"), ("1234567890123", "more than 12"), ("", "the text is empty")):
+for text, message in (("A*B", "cannot write *"), ("A_B", "cannot write _"), ("1234567890123", "more than 12"), ("", "the text is empty"), ("AB ", "with a space"), (" AB", "with a space")):
     cell = layout.create_cell("Reticle_Barcode_Frame", "NIST_LithoToolbox", {"barcode_text": text})
     found = [s.text_string for s in cell.shapes(layout.error_layer()).each() if s.is_text()]
     if len(found) != 1 or message not in found[0] or any(p.bbox().bottom > 5000000 and p.bbox().top < 55000000 for p in pya.Region(cell.begin_shapes_rec(layout.layer(1, 0))).each()):

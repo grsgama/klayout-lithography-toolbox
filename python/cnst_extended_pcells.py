@@ -734,7 +734,7 @@ class ReticleBarcodeFramePCell(ex.MergedPCell):
                 region += lower.moved(snap(side * 69500.0/dbu), 0)
 
             # Bars read from top to bottom, with the center at (69000, 29150)
-            text = self.barcode_text.strip()
+            text = self.barcode_text
             try:
                 if len(text) > 12:
                     raise ValueError("more than 12 characters")

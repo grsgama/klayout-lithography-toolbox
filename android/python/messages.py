@@ -93,6 +93,7 @@ PORTUGUESE = {
     "Cell '{}' not found in library '{}'": "A célula '{}' não existe na biblioteca '{}'",
     "Barcode '{}' not drawn: {}": "Código de barras '{}' não desenhado: {}",
     "the text is empty": "o texto está vazio",
+    "the text starts or ends with a space": "o texto começa ou termina com um espaço",
     "more than 12 characters": "mais de 12 caracteres",
     "a Code 39 barcode cannot write {}": "um código de barras Code 39 não aceita {}",
     "the grating would have more than {} lines: p1 is in micrometers": "a rede teria mais de {} linhas: p1 é em micrômetros",

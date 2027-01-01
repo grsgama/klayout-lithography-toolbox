@@ -416,7 +416,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `alignVernLb1` e `alignVernLb2`: mesma cruz pela metade, corrigida a pedido do usuário ("Corrigir as duas"), app 0.15.4. Mudam também em
       layouts salvos. Com as sete acima, são nove PCells que mudam em relação à 0.15.2
 - [x] 0.15.4: biblioteca 207 de 207 no Linux, no KLayout 0.28.16 e no Android x86_64 e ARM simulado; editor sem falhas; APK enviado. Não testada em tablet real
-- [x] `fix/correcoes-nist` (0.15.4, inclui a `docs/comparacao-nist-geral`) para a `develop` por pull request, junção pedida pelo usuário.
+- [x] 0.15.5: o Codex apontou no PR #28 que um espaço no começo ou no fim do código de barras era cortado sem aviso; agora o texto é
+      recusado com o motivo, como os outros inválidos. Mesmos testes da 0.15.4, sem falhas; APK enviado
+- [x] `fix/correcoes-nist` (PR #28, 0.15.5, inclui a `docs/comparacao-nist-geral`) para a `develop` por pull request, junção pedida pelo usuário.
       Ele não relatou o teste no tablet. A `main` continua na 0.15.0
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora

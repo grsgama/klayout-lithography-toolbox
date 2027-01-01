@@ -264,7 +264,9 @@ def draw_barcode_39(layout, text, x_start, y_start, height, bar_width):
     a text that the code cannot write, instead of drawing bars that read as another text."""
     dbu = layout.dbu
     region = pya.Region()
-    text = text.strip().upper()
+    text = text.upper()
+    if text != text.strip():  # the code would keep a space that nobody sees in the form
+        raise ValueError("the text starts or ends with a space")
     wrong = sorted({char for char in text if char == "*" or char not in CODE_39})
     if not text or wrong:
         raise ValueError(f"a Code 39 barcode cannot write {' '.join(wrong)}" if text else "the text is empty")
