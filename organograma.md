@@ -432,6 +432,23 @@ Editor do app Android: `python android/python/test_editor.py`
       app. Um rótulo vazio dava erro no desenho desde a 0.13.4; agora só não é desenhado. As 166 não mudam no padrão
 - [x] 0.13.6 mostrada ao usuário, com o APK: 204 de 204 e editor sem falhas no Linux, no Android x86_64 e no ARM simulado; menu e
       biblioteca no KLayout 0.28.16. Junta na `develop` por pull request, a pedido dele. A `main` continua na 0.13.5
+- [x] PR #22 (acentos) junto na `develop` (`fdbd085`)
+- [x] S Pen, partes 1 e 2, a pedido do usuário, que usa um Galaxy Tab S9 (branch `feature/s-pen`, app 0.14.0):
+      - `Gestures.kt`: a caneta usa a ferramenta, um dedo move o desenho e a palma é ignorada; sem nada do Android, com testes em
+        `GesturesTest.kt`. Liga sozinho na primeira caneta encontrada; botão Caneta para mudar
+      - `editor.py`: `pointer` (busca de 6 em vez de 16 pontos, e encaixe em cantos e bordas), `hover` e `hover_end` (cursor, linha,
+        coordenadas). Com PCell é desenhada só uma moldura: o cursor do KLayout já criaria a célula no layout
+- [x] Tag `v0.13.5` no GitHub, no commit `5b3f00e` da `main`, conferida. Esta sessão não pode enviar tags (erro 403): as próximas
+      também são criadas pelo usuário
+- [x] S Pen no emulador, com caneta simulada (toque e aproximação): cursor, caixa, encaixe, seleção, moldura da PCell, dedo que move e
+      botão Caneta. Defeito achado e corrigido: a palma movia o desenho com a caneta parada perto da tela. Biblioteca 204 de 204 e
+      editor sem falhas também no ARM simulado (antes dessa correção, que é só do app em Kotlin). APK 0.14.0 enviado ao usuário
+- [x] S Pen no Tab S9: o usuário instalou a 0.14.0 e relatou que "aparentemente está tudo funcionando bem com a caneta"
+- [x] Botão Caneta renomeado para "Dedo move", com ícone de dedo, a pedido do usuário (app 0.14.1): ele não sentia diferença porque o
+      botão só muda o que um dedo faz (ligado: move; desligado: usa a ferramenta). O funcionamento não mudou. No emulador, o mesmo arrasto de um
+      dedo moveu o desenho com o botão ligado e fez uma caixa com ele desligado. APK 0.14.1 enviado ao usuário
+- [ ] Juntar a `feature/s-pen` na `develop`: só quando o usuário pedir
+- [ ] S Pen, parte 3 (botão lateral): só depois de o usuário usar as partes 1 e 2
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`

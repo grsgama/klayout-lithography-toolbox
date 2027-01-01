@@ -295,6 +295,90 @@ def test_pcell_fields_without_effect():
     check("rules of an instance", rules["p.a"], {"p.style": ["Archimedean"]})
 
 
+def test_pen():
+    def corner(e, dx, dy):
+        p = e.view.viewport_trans() * pya.DPoint(10, 10)
+        return p.x + dx, e.size[1] - 1 - p.y - dy
+
+    def draw(pen, snap, d=5):
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        e.set_mode("box")
+        e.pointer(pen, snap)
+        e.tap(*corner(e, d, d))
+        e.tap(*corner(e, 150, 150))
+        return shapes(e)[-1]
+
+    check("finger: on the grid", draw(False, False), "box (10500,10500;25000,25000)")
+    check("pen: on the corner", draw(True, True), "box (10000,10000;25000,25000)")
+    check("pen: too far", draw(True, True, 8), "box (10800,10800;25000,25000)")
+    check("pen without snap", draw(True, False), "box (10500,10500;25000,25000)")
+    for pen, found in ((False, 1), (True, 0)):
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        e.set_mode("select")
+        e.pointer(pen)
+        e.tap(*corner(e, -50, 10))
+        check(f"selection next to an edge, pen {pen}", state(e)["selected"], found)
+
+    # Over the screen, it only shows
+    for mode in ("select", "partial", "move", "box", "polygon", "path", "text", "ruler", "instance"):
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        e.set_mode("select")
+        if mode == "instance":
+            e.choose_pcell("NIST_LithoToolbox", "Spirals")
+        else:
+            e.set_mode(mode)
+        before = (shapes(e), e.cell.child_instances(), e.changes, state(e)["undo"])
+        e.pointer(True, True)
+        image, place = e.frame(), state(e)["position"]
+        e.hover(600, 200)
+        check(mode + " position", state(e)["position"] != place, True)
+        check(mode + " cursor", e.frame() != image, mode not in ("select", "partial", "move"))
+        e.hover_end()
+        e.hover_end()
+        check(mode + " cursor gone", e.frame() == image)
+        check(mode + " position back", state(e)["position"], place)
+        check(mode + " nothing done", (shapes(e), e.cell.child_instances(), e.changes, state(e)["undo"]), before)
+
+    # While drawing: the shape follows the pen, and does not get a point from it
+    results = []
+    for over in (False, True):
+        for mode in ("polygon", "path", "box"):
+            e = fresh()
+            e.pointer(True, True)
+            e.set_mode(mode)
+            for x, y in ((300, 300), (500, 300), (500, 450))[:3 if mode != "box" else 1]:
+                e.tap(x, y)
+            if over:
+                image = e.frame()
+                e.hover(700, 100)
+                check(mode + " follows the pen", e.frame() != image)
+                e.hover_end()
+                check(mode + " goes back", e.frame() == image)
+                e.hover(650, 120)
+            if mode == "box":
+                e.tap(500, 450)
+            else:
+                e.finish()
+            results.append(shapes(e))
+    check("same shapes", results[3:], results[:3])
+    # The frame is where the PCell will be
+    e = fresh()
+    e.choose_pcell("NIST_LithoToolbox", "Spirals")
+    e.pointer(True, True)
+    e.hover(333, 217)
+    image = e.frame()
+    e.tap(333, 217)
+    instance = next(e.cell.each_inst())
+    expected = e.placed_box.moved(instance.dtrans.disp)
+    e.hover(333, 217)
+    moved = e.placed_box.moved(*(round(v, 1) for v in (instance.dtrans.disp.x, instance.dtrans.disp.y)))
+    check("frame of the PCell", (instance.dbbox() == expected, moved == expected, e.ghost is not None, image != e.frame()), (True,) * 4)
+    e.close()
+
+
 def test_unused_pcell_variants():
     def listed(e):
         return sorted(c["name"].split(".")[-1].split("(")[0] for c in e._cells()["all"])

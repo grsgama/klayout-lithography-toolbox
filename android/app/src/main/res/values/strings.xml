@@ -127,6 +127,10 @@
     <string name="discard">Discard</string>
     <string name="discard_text">The layout has changes that have not been saved. Discard them?</string>
     <string name="tool_hand">Pan</string>
+    <string name="tool_finger">Finger pans</string>
+    <string name="pen_found">Pen found: it uses the tool, and one finger moves the drawing. The Finger pans button changes this</string>
+    <string name="pen_snap_off">Pen: do not snap to shapes</string>
+    <string name="pen_snap_on">Pen: snap to shapes</string>
     <string name="tool_select">Select</string>
     <string name="tool_move">Move</string>
     <string name="tool_partial">Partial</string>
