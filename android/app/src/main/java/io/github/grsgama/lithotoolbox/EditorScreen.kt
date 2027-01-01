@@ -349,7 +349,7 @@ private fun ToolBar(model: EditorModel, dialog: (Dialog) -> Unit) {
             Divider()
         }
         ToolButton("hand", R.string.tool_hand, model.hand) { model.hand = !model.hand }
-        if (model.penKnown) ToolButton("pen", R.string.tool_pen, model.penOnly) { model.changePenOnly(!model.penOnly) }
+        if (model.penKnown) ToolButton("finger", R.string.tool_finger, model.penOnly) { model.changePenOnly(!model.penOnly) }
         TOOLS.forEach { (mode, label) ->
             ToolButton(mode, label, !model.hand && state.mode == mode) {
                 when {
