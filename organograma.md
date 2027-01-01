@@ -447,7 +447,9 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] Botão Caneta renomeado para "Dedo move", com ícone de dedo, a pedido do usuário (app 0.14.1): ele não sentia diferença porque o
       botão só muda o que um dedo faz (ligado: move; desligado: usa a ferramenta). O funcionamento não mudou. No emulador, o mesmo arrasto de um
       dedo moveu o desenho com o botão ligado e fez uma caixa com ele desligado. APK 0.14.1 enviado ao usuário
-- [ ] Juntar a `feature/s-pen` na `develop`: só quando o usuário pedir
+- [x] PR #23 (S Pen e "Dedo move", app 0.14.1) junto na `develop` (`2a4816b`), a pedido do usuário
+- [ ] Ler a revisão do Codex nos PRs #22 e #23 antes de levar a `develop` para a `main`, que continua na 0.13.5
+- [ ] Levar a `develop` para a `main`: só quando o usuário pedir. Depois, ele cria a tag `v0.14.1`
 - [ ] S Pen, parte 3 (botão lateral): só depois de o usuário usar as partes 1 e 2
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
