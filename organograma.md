@@ -382,15 +382,20 @@ Editor do app Android: `python android/python/test_editor.py`
       gravado antes da opção). App 0.13.1, na branch `feature/rede-hexagonal`
 - [x] 0.13.1: APK montado; editor sem falhas e biblioteca com 201 de 201 no Linux e no motor Android (x86_64 e ARM simulado).
       Não aberta no emulador nem em tablet real
-- [ ] `Hexagonal_Array` (não é da MATA nem da MATALW): conferir com o Java se o dobro da distância entre linhas é do original do NIST ou erro da conversão
+- [x] `Hexagonal_Array` comparada com o GDS do NIST (`scriptingArraysAndInstancing`): **o dobro da distância é erro da conversão**. No
+      NIST as linhas ficam a `dx*cos(30°)`; com **Regular lattice** ligada, as 40 cópias do exemplo coincidem (0 nm). No NIST, o
+      `numberOfRows` conta pares de linhas (5 dá 10 linhas); aqui `ny` conta linhas
+- [ ] `Hexagonal_Array`: proposta, sem aprovação ainda: ligar Regular lattice por padrão só nas novas, sem mudar os layouts salvos
 - [x] MATA x MATALW comparadas (31/12/2026, sem mudar desenhos): na MATA, as alavancas de cima usam `L2`, `W2a` e `W2b`; na
       MATALW, as de cima repetem as de baixo, e esses três campos não têm efeito. Iguais no padrão porque lá os valores coincidem
-- [ ] Nomes talvez trocados: o estilo interno `TrapVLW` ("variable L/W"?) está na MATA e o `TrapCONST` na MATALW. Só o Java confirma
-- [ ] MATA x MATALW com o original do NIST, pedido pelo usuário em 01/01/2027: **parado, falta a fonte**. Os sites `nist.gov` e
-      `nvlpubs.nist.gov` (manual, Handbook 160) estão fora da rede da sessão. Há uma cópia pública em
-      `nmz787/CNST_Nanolithography_Toolbox` (`Docs/code_ref.txt` e `Examples/CNSTscripting/scriptingMEMSarraysFLAT.cnst`), mas a
-      leitura foi bloqueada pelo modo automático: só com autorização do usuário. Medido só no nosso código: as duas saem iguais enquanto
-      `L2`, `W2a` e `W2b` são iguais a `L1`, `W1a` e `W1b`; fora disso a MATALW ignora os três. Não mudar PCells antes de mostrar
+- [x] Nomes da MATA e da MATALW: **não estão trocados**. No NIST a MATALW recebe só `L Wa Wb`; a MATA recebe `L1 W1a W1b L2 W2a W2b`
+- [x] As sete do grupo e a MARA comparadas com o GDS do NIST (`scriptingMEMSarraysFLAT`, 11 exemplos), em 01/01/2027, pela cópia pública
+      `nmz787/CNST_Nanolithography_Toolbox` (versão 2016.10.01), com leitura autorizada pelo usuário. Pontos de metal e alavancas iguais.
+      Comparados só os parâmetros dos exemplos; o programa Java não foi executado
+- [ ] MATA e MATALW: no NIST, a ponta das barras laterais longe das alavancas é reta; aqui é inclinada. O lado das alavancas é igual
+- [ ] MAR2 e MAT2 (falta confirmar com o usuário): a camada Back acaba cedo demais à direita, por faltar o `botOffset` no comprimento. No
+      exemplo, 24,4 µm (MAR2) e 23,6 µm (MAT2) a menos que no NIST, sem cobrir o fim da camada Front
+- [ ] Os exemplos do NIST têm GDS de muitas outras PCells: dá para comparar as demais do mesmo modo
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da
@@ -486,7 +491,7 @@ Editor do app Android: `python android/python/test_editor.py`
       Geometria igual em GDS e OASIS gravados antes. **Não mudar a geometria da ArchV2: o usuário tem dois layouts com ela**
 - [ ] `flexure4A` existe no código, mas não está registrada na biblioteca (a `Anchored_Flexures` faz o mesmo desenho com V4A)
 - [ ] Espirais em guia de onda: o raio no centro é de 0,48 µm no padrão. Decidir se vale uma opção de pular voltas, como na V2
-- [ ] Comparar essas sete com o Java: a referência usada foi a MARA, não o original
+- [x] Comparar essas sete com o original: feito em 01/01/2027 com o GDS do NIST (ver MATA e MATALW acima)
 - [x] `register_library.lym` recarrega também `cnst_extended` e `cnst_extended_pcells`, na ordem de uso (antes, só o
       `register_library`). Conferido no KLayout 0.28.16, antes e depois da correção
 - [ ] Comparar a geometria com o original em Java
