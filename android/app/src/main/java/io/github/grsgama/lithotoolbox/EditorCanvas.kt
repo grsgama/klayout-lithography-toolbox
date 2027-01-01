@@ -12,11 +12,9 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.isPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -29,8 +27,6 @@ private const val LONG_TAP = 450L
 
 /** As in editor.py: where the pen looks for shapes, in pixels of KLayout. */
 private const val PEN_RANGE = 6f
-/** Bits of MotionEvent: BUTTON_SECONDARY, BUTTON_STYLUS_PRIMARY and BUTTON_STYLUS_SECONDARY. */
-private val PEN_BUTTONS = listOf(1, 5, 6)
 private val SELECTING = setOf("select", "partial", "move")
 
 /** The layout, drawn by KLayout. What the fingers and the pen do is in [Gestures]. */
@@ -51,7 +47,7 @@ fun EditorCanvas(model: EditorModel, modifier: Modifier, onProperties: () -> Uni
                     while (true) {
                         val event = awaitPointerEvent()
                         if (event.type == PointerEventType.Scroll) continue
-                        gestures.handle(event.changes.map { touch(it, event) })
+                        gestures.handle(event.changes.map { touch(it, event.type, model.penButton) })
                         event.changes.forEach { it.consume() }
                     }
                 }
@@ -77,7 +73,7 @@ fun EditorCanvas(model: EditorModel, modifier: Modifier, onProperties: () -> Uni
     }
 }
 
-private fun touch(change: PointerInputChange, event: PointerEvent): Touch {
+private fun touch(change: PointerInputChange, event: PointerEventType, button: Boolean): Touch {
     val kind = when (change.type) {
         PointerType.Stylus, PointerType.Eraser -> Pointer.PEN
         PointerType.Mouse -> Pointer.MOUSE
@@ -86,10 +82,10 @@ private fun touch(change: PointerInputChange, event: PointerEvent): Touch {
     return Touch(
         change.id.value, kind, change.uptimeMillis, change.position.x, change.position.y,
         change.previousPosition.x, change.previousPosition.y, change.pressed, change.previousPressed,
-        near = !change.pressed && !change.previousPressed && event.type != PointerEventType.Exit,
+        near = !change.pressed && !change.previousPressed && event != PointerEventType.Exit,
         // Compose ends what Android has cancelled with a change that is already consumed
         cancelled = !change.pressed && change.isConsumed,
-        button = kind == Pointer.PEN && PEN_BUTTONS.any(event.buttons::isPressed),
+        button = kind == Pointer.PEN && button,
     )
 }
 

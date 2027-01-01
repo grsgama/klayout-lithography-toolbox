@@ -93,6 +93,9 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     var penSnap by mutableStateOf(settings.getBoolean("pen_snap", true))
         private set
 
+    /** The button on the side of the pen, in the event that is being handled. */
+    var penButton = false
+
     /** Where the pen is over the screen, without touching it. */
     var pen by mutableStateOf<Pair<Float, Float>?>(null)
         private set

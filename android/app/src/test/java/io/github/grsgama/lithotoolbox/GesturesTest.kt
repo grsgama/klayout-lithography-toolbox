@@ -163,6 +163,13 @@ class GesturesTest {
     }
 
     @Test
+    fun actionsOfSamsung() {
+        // Down, up, move and cancel of MotionEvent, and what is already usual
+        assertEquals(listOf(0, 1, 2, 3), (211..214).map(::usualAction))
+        assertEquals((0..12).toList(), (0..12).map(::usualAction))
+    }
+
+    @Test
     fun penWithTheHandTool() {
         hand = true
         pen(100f); pen(130f); pen(null)
