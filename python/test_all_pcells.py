@@ -370,6 +370,13 @@ expect("cantileverUCP up", middle("cantileverUCP", length2=30.0, length2_up=10.0
 for name, sizes in (("alignFFFB1", ((120, 1), (160, 3))), ("alignFFFB2", ((120, 1), (160, 6))), ("align3Level", ((300, 4), (2000, 1), (600, 5))), ("alignVern", ((1600, 68), (1800, 71)))):
     mark = layers(name, vern_reso=0.2)
     expect(name, [v for n in range(len(sizes)) for v in (mark[n + 1].bbox().width(), mark[n + 1].count())], [v for w, c in sizes for v in (w * 1000, c)])
+# The cross along the x axis: cut out of a filled box, or drawn
+for name, sizes in (("alignVernLb1", (204, 200)), ("alignVernLb2", (200, 204))):
+    mark = layers(name)
+    for n, size in enumerate(sizes):
+        box = pya.Region(pya.Box(-110000, -110000, 110000, 110000))
+        cross = (box & mark[1]) if (name, n) == ("alignVernLb2", 0) else box - mark[n + 1]
+        expect(name, [cross.bbox().width(), cross.bbox().height()], [size * 1000, size * 1000])
 for kind in ("L-shape", "U-shape"):
     frame = layers("Bolometer", type=kind, ri=4.0)[4].merged()
     corner = frame.bbox().p2

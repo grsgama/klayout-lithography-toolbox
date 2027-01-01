@@ -413,8 +413,9 @@ Editor do app Android: `python android/python/test_editor.py`
       Não testado no leitor de uma ASML
 - [x] 0.15.3: biblioteca 207 de 207 no Linux, no KLayout 0.28.16 e no Android x86_64 e ARM simulado; editor e menu sem falhas. Com arquivos GDS e OASIS gravados na
       0.15.2, só as sete acima mudam. APK enviado. Não testada em tablet real
-- [ ] `alignVernLb1` e `alignVernLb2`: mesma cruz curta, fora da lista aprovada. Corrigir é trocar `create_cross` por `nist_cross` nos
-      dois estilos (`register_library.py`); perguntado ao usuário
+- [x] `alignVernLb1` e `alignVernLb2`: mesma cruz pela metade, corrigida a pedido do usuário ("Corrigir as duas"), app 0.15.4. Mudam também em
+      layouts salvos. Com as sete acima, são nove PCells que mudam em relação à 0.15.2
+- [x] 0.15.4: biblioteca 207 de 207 no Linux, no KLayout 0.28.16 e no Android x86_64 e ARM simulado; editor sem falhas; APK enviado. Não testada em tablet real
 - [ ] `fix/correcoes-nist` (inclui a `docs/comparacao-nist-geral`): abrir pull request para a `develop` quando o usuário pedir
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora

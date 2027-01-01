@@ -362,7 +362,7 @@ class AlignmentMarkPCell(ex.MergedPCell):
             L2 = 102.0
             W2 = 14.0
             
-            crossL1 = create_cross(L2, W2)
+            crossL1 = nist_cross(L2, W2)
             boxL1 = pya.Region(pya.Box(snap((-L1-15.0)/dbu), snap((-L1-15.0)/dbu), snap((L1+15.0)/dbu), snap((L1+15.0)/dbu)))
             boxL1 -= crossL1
             
@@ -371,7 +371,7 @@ class AlignmentMarkPCell(ex.MergedPCell):
             boxL1.insert(vern1L).insert(vern1R)
             ex.draw_text(self.layout, self.cell, self.layer, f"{self.layer.layer}", L2/2.0, 140.0, 40.0)
             
-            crossL2 = create_cross(L1, W1)
+            crossL2 = nist_cross(L1, W1)
             boxL2 = pya.Region(pya.Box(snap(-1000.0/dbu), snap(-1000.0/dbu), snap(1000.0/dbu), snap(1000.0/dbu)))
             boxL2 -= crossL2
             
@@ -390,7 +390,7 @@ class AlignmentMarkPCell(ex.MergedPCell):
             L2 = 102.0
             W2 = 14.0
             
-            crossL1 = create_cross(L1, W1)
+            crossL1 = nist_cross(L1, W1)
             vern1L = create_verniers(4.0, 4.0, -90.0, -L1-85.0, 0.0)
             vern1R = create_verniers(4.0, 4.0, 0.0, 0.0, -L1-90.0 + 5.0)
             
@@ -399,7 +399,7 @@ class AlignmentMarkPCell(ex.MergedPCell):
             ex.draw_text(self.layout, self.cell, self.layer, f"{self.layer.layer}", L2/2.0, 140.0, 40.0)
             
             boxL2 = pya.Region(pya.Box(snap((-L2-15.0)/dbu), snap((-L2-15.0)/dbu), snap((L2+15.0)/dbu), snap((L2+15.0)/dbu)))
-            crossL2 = create_cross(L2, W2)
+            crossL2 = nist_cross(L2, W2)
             boxL2 -= crossL2
             
             vern2L = create_verniers(4.0, 4.0 + self.vern_reso, 90.0, -L1-85.0-5.0, 0.0)

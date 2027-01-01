@@ -12,8 +12,9 @@ Limites: um ou poucos exemplos por PCell, com os parâmetros dele; rótulos de t
 `cantileverUCC`, `alignFFFB1`, `alignFFFB2`, `align3Level`, `alignVern` (e estes estilos na `Alignment_Mark`) e `Bolometer`. Todas elas
 passaram a coincidir com os exemplos (até 10 nm), menos o rótulo e o logotipo da moldura. As tabelas abaixo descrevem a versão 0.15.2.
 
-**Ainda por corrigir:** `alignVernLb1` e `alignVernLb2` têm o mesmo erro da cruz curta (100 e 102 µm é o meio comprimento no NIST). A
-primeira versão deste documento dizia, por engano, que só os rótulos eram diferentes.
+**Corrigidas depois, na 0.15.4, também com aprovação do usuário:** `alignVernLb1` e `alignVernLb2`, com o mesmo erro da cruz pela metade. A
+cruz e os verniers ficaram idênticos ao NIST; o número da camada continua um pouco acima (no NIST ele é centrado em y = 140 µm). A
+primeira versão deste documento dizia, por engano, que nelas só os rótulos eram diferentes.
 
 ## Diferenças
 
