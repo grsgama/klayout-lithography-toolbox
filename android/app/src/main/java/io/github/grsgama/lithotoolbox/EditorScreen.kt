@@ -88,6 +88,12 @@ fun EditorScreen(model: EditorModel) {
             View3dScreen(model) { dialog = Dialog.None }
             return@BoxWithConstraints
         }
+        LaunchedEffect(model.showProperties) {
+            if (model.showProperties) {
+                dialog = Dialog.Properties
+                model.showProperties = false
+            }
+        }
         LaunchedEffect(model.state.section) { if (model.state.section == "ready") model.loadSection() }
         model.section?.let { section ->
             SectionScreen(model, section, model::startSection) { model.section = null }
@@ -242,6 +248,9 @@ private fun MenuBar(
                 item(R.string.fit_selection, some) { model.act { it.run("fit_selection") } }
                 item(R.string.view_3d_open, true) { dialog(Dialog.View3d) }
                 item(R.string.section_open, true) { model.startSection() }
+                if (model.penKnown) {
+                    item(if (model.penSnap) R.string.pen_snap_off else R.string.pen_snap_on, true) { model.changePenSnap(!model.penSnap) }
+                }
                 item(R.string.clear_rulers, true) { model.action("clear_rulers") }
                 item(R.string.background, true) {
                     val next = if (state.background == "#000000") "#ffffff" else "#000000"
@@ -346,6 +355,7 @@ private fun ToolBar(model: EditorModel, dialog: (Dialog) -> Unit) {
             Divider()
         }
         ToolButton("hand", R.string.tool_hand, model.hand) { model.hand = !model.hand }
+        if (model.penKnown) ToolButton("finger", R.string.tool_finger, model.penOnly) { model.changePenOnly(!model.penOnly) }
         TOOLS.forEach { (mode, label) ->
             ToolButton(mode, label, !model.hand && state.mode == mode) {
                 when {

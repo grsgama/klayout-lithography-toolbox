@@ -427,8 +427,38 @@ Editor do app Android: `python android/python/test_editor.py`
       166 PCells e os dois layouts com a `ArchV2` iguais
 - [x] Levar a `develop` (0.13.5) para a `main` por pull request, a pedido do usuário e sem o teste em um tablet real
 - [ ] Testar a 0.13.5 em um tablet real
-- [ ] Rótulos desenhados: letras com acento, "ç" e "µ" somem sem aviso, porque a fonte do KLayout não os tem. Proposta: trocar por
-      letras sem acento ("ç" por "c", "ã" por "a", "µ" por "u"). O usuário ainda não pediu
+- [x] Rótulos com acento (branch `fix/acentos-rotulos`, app 0.13.6), a pedido do usuário: `plain_text` (`cnst_extended.py`) tira o acento
+      ("Ação" vira "Acao", "µ" vira "u"), e o que não tem equivalente vira "?". Vale também para a ferramenta "Texto em polígonos" do
+      app. Um rótulo vazio dava erro no desenho desde a 0.13.4; agora só não é desenhado. As 166 não mudam no padrão
+- [x] 0.13.6 mostrada ao usuário, com o APK: 204 de 204 e editor sem falhas no Linux, no Android x86_64 e no ARM simulado; menu e
+      biblioteca no KLayout 0.28.16. Junta na `develop` por pull request, a pedido dele. A `main` continua na 0.13.5
+- [x] PR #22 (acentos) junto na `develop` (`fdbd085`)
+- [x] S Pen, partes 1 e 2, a pedido do usuário, que usa um Galaxy Tab S9 (branch `feature/s-pen`, app 0.14.0):
+      - `Gestures.kt`: a caneta usa a ferramenta, um dedo move o desenho e a palma é ignorada; sem nada do Android, com testes em
+        `GesturesTest.kt`. Liga sozinho na primeira caneta encontrada; botão Caneta para mudar
+      - `editor.py`: `pointer` (busca de 6 em vez de 16 pontos, e encaixe em cantos e bordas), `hover` e `hover_end` (cursor, linha,
+        coordenadas). Com PCell é desenhada só uma moldura: o cursor do KLayout já criaria a célula no layout
+- [x] Tag `v0.13.5` no GitHub, no commit `5b3f00e` da `main`, conferida. Esta sessão não pode enviar tags (erro 403): as próximas
+      também são criadas pelo usuário
+- [x] S Pen no emulador, com caneta simulada (toque e aproximação): cursor, caixa, encaixe, seleção, moldura da PCell, dedo que move e
+      botão Caneta. Defeito achado e corrigido: a palma movia o desenho com a caneta parada perto da tela. Biblioteca 204 de 204 e
+      editor sem falhas também no ARM simulado (antes dessa correção, que é só do app em Kotlin). APK 0.14.0 enviado ao usuário
+- [x] S Pen no Tab S9: o usuário instalou a 0.14.0 e relatou que "aparentemente está tudo funcionando bem com a caneta"
+- [x] Botão Caneta renomeado para "Dedo move", com ícone de dedo, a pedido do usuário (app 0.14.1): ele não sentia diferença porque o
+      botão só muda o que um dedo faz (ligado: move; desligado: usa a ferramenta). O funcionamento não mudou. No emulador, o mesmo arrasto de um
+      dedo moveu o desenho com o botão ligado e fez uma caixa com ele desligado. APK 0.14.1 enviado ao usuário
+- [x] PR #23 (S Pen e "Dedo move", app 0.14.1) junto na `develop` (`2a4816b`), a pedido do usuário
+- [x] Revisão do Codex nos PRs #22 e #23 lida: não apontou nada
+- [ ] Levar a `develop` para a `main`: só quando o usuário pedir. Depois, ele cria a tag `v0.15.0`
+- [x] S Pen, parte 3, botão lateral, a pedido do usuário (branch `feature/s-pen-botao`, app 0.15.0). Com ele apertado: um toque
+      seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
+      ferramenta (`area_start`). Os dois passam para Selecionar. A Samsung usa ações próprias com o botão (211 a 214, como no
+      `SPenSupport.java` do Chromium): `MainActivity.kt` as converte
+- [x] Parte 3 testada: biblioteca 204 de 204 e editor sem falhas no Linux, no Android x86_64 e no ARM simulado; no emulador, com caneta
+      simulada, propriedades, área e fim do polígono. Os códigos 211 a 214 só têm teste da conversão: o emulador não os aceita.
+      Não usar `PointerButtons` do Compose para este botão: a numeração é outra e ele se confunde com a ponta. APK 0.15.0 enviado
+- [x] S Pen, parte 3, no Tab S9: o usuário testou a 0.15.0 e disse que "aparentemente está tudo ok". A `feature/s-pen-botao` entra na
+      `develop` por pull request, a pedido dele. A `main` continua na 0.13.5
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
       app. Era só visual: não ia para o GDS nem para o OASIS. Agora `_without_leftovers` (`editor.py`) a tira na mesma transação, com o
       `cleanup` do KLayout, e o Desfazer a traz de volta. Teste: `test_unused_pcell_variants`

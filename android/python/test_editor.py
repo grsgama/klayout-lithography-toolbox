@@ -295,6 +295,140 @@ def test_pcell_fields_without_effect():
     check("rules of an instance", rules["p.a"], {"p.style": ["Archimedean"]})
 
 
+def test_pen():
+    def corner(e, dx, dy):
+        p = e.view.viewport_trans() * pya.DPoint(10, 10)
+        return p.x + dx, e.size[1] - 1 - p.y - dy
+
+    def draw(pen, snap, d=5):
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        e.set_mode("box")
+        e.pointer(pen, snap)
+        e.tap(*corner(e, d, d))
+        e.tap(*corner(e, 150, 150))
+        return shapes(e)[-1]
+
+    check("finger: on the grid", draw(False, False), "box (10500,10500;25000,25000)")
+    check("pen: on the corner", draw(True, True), "box (10000,10000;25000,25000)")
+    check("pen: too far", draw(True, True, 8), "box (10800,10800;25000,25000)")
+    check("pen without snap", draw(True, False), "box (10500,10500;25000,25000)")
+    for pen, found in ((False, 1), (True, 0)):
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        e.set_mode("select")
+        e.pointer(pen)
+        e.tap(*corner(e, -50, 10))
+        check(f"selection next to an edge, pen {pen}", state(e)["selected"], found)
+
+    # Over the screen, it only shows
+    for mode in ("select", "partial", "move", "box", "polygon", "path", "text", "ruler", "instance"):
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        e.set_mode("select")
+        if mode == "instance":
+            e.choose_pcell("NIST_LithoToolbox", "Spirals")
+        else:
+            e.set_mode(mode)
+        before = (shapes(e), e.cell.child_instances(), e.changes, state(e)["undo"])
+        e.pointer(True, True)
+        image, place = e.frame(), state(e)["position"]
+        e.hover(600, 200)
+        check(mode + " position", state(e)["position"] != place, True)
+        check(mode + " cursor", e.frame() != image, mode not in ("select", "partial", "move"))
+        e.hover_end()
+        e.hover_end()
+        check(mode + " cursor gone", e.frame() == image)
+        check(mode + " position back", state(e)["position"], place)
+        check(mode + " nothing done", (shapes(e), e.cell.child_instances(), e.changes, state(e)["undo"]), before)
+
+    # While drawing: the shape follows the pen, and does not get a point from it
+    results = []
+    for over in (False, True):
+        for mode in ("polygon", "path", "box"):
+            e = fresh()
+            e.pointer(True, True)
+            e.set_mode(mode)
+            for x, y in ((300, 300), (500, 300), (500, 450))[:3 if mode != "box" else 1]:
+                e.tap(x, y)
+            if over:
+                image = e.frame()
+                e.hover(700, 100)
+                check(mode + " follows the pen", e.frame() != image)
+                e.hover_end()
+                check(mode + " goes back", e.frame() == image)
+                e.hover(650, 120)
+            if mode == "box":
+                e.tap(500, 450)
+            else:
+                e.finish()
+            results.append(shapes(e))
+    check("same shapes", results[3:], results[:3])
+    # The button of the pen
+    def two():
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        box(e, 20, 0, 30, 10)
+        e.pointer(True, True)
+        return e
+    for mode in ("select", "partial", "move", "box", "polygon", "path", "text", "ruler"):
+        e = two()
+        e.set_mode(mode)
+        before = (shapes(e), e.changes)
+        check(mode + " button on a shape", (e.button_tap(*corner(e, -20, -20)), e.mode, state(e)["selected"]), (True, "select", 1))
+        check(mode + " button again", (e.button_tap(*corner(e, -20, -20)), state(e)["selected"]), (True, 1))
+        e.set_mode(mode)
+        check(mode + " button on nothing", (e.button_tap(*corner(e, -20, 30)), state(e)["selected"]), (False, 0))
+        e.set_mode("select")
+        e.action("select_all")
+        check("with two selected", (state(e)["selected"], e.button_tap(*corner(e, -20, -20)), state(e)["selected"]), (2, True, 1))
+        # Also from inside a selected shape: it does not move
+        e.button_tap(*corner(e, -20, -20))
+        if mode != "select":
+            e.set_mode(mode)
+        for start in ((-200, -200), (-20, -20)) if mode == "select" else ((-200, -200),):
+            e.view.clear_object_selection()
+            if start == (-20, -20):
+                e.tap(*corner(e, -20, -20))
+            e.area_start(*corner(e, *start))
+            e.drag_move(*corner(e, 100, 30))
+            e.drag_end(*corner(e, 400, 60))
+            check(f"{mode} area from {start}", (e.mode, state(e)["selected"]), ("select", 2 if start == (-200, -200) else 0))
+        check(mode + " button changes nothing", (shapes(e), e.changes), before)
+    for mode in ("polygon", "path"):
+        results = []
+        for end in ("finish", "button"):
+            e = fresh()
+            e.set_mode(mode)
+            for x, y in ((300, 300), (500, 300), (500, 450)):
+                e.tap(x, y)
+            check(mode + " ended", e.finish() if end == "finish" else e.button_tap(700, 200), None if end == "finish" else False)
+            results.append((shapes(e), e.mode, state(e)["drawing"]))
+        check(mode + " ended with the button", results[1], results[0])
+    e = fresh()
+    e.set_mode("box")
+    e.tap(300, 300)
+    e.area_start(400, 400)
+    e.drag_end(500, 450)
+    e.set_mode("box")
+    e.tap(300, 300)
+    e.button_tap(500, 450)
+    check("the button does not stop a box", len(shapes(e)), 2)
+    # The frame is where the PCell will be
+    e = fresh()
+    e.choose_pcell("NIST_LithoToolbox", "Spirals")
+    e.pointer(True, True)
+    e.hover(333, 217)
+    image = e.frame()
+    e.tap(333, 217)
+    instance = next(e.cell.each_inst())
+    expected = e.placed_box.moved(instance.dtrans.disp)
+    e.hover(333, 217)
+    moved = e.placed_box.moved(*(round(v, 1) for v in (instance.dtrans.disp.x, instance.dtrans.disp.y)))
+    check("frame of the PCell", (instance.dbbox() == expected, moved == expected, e.ghost is not None, image != e.frame()), (True,) * 4)
+    e.close()
+
+
 def test_unused_pcell_variants():
     def listed(e):
         return sorted(c["name"].split(".")[-1].split("(")[0] for c in e._cells()["all"])
@@ -1082,6 +1216,12 @@ def test_tools_shapes():
     run(e, "text_polygons", text="AB", h=20, x=5, y=5)
     box = e.cell.dbbox()
     check("text size", (round(box.height(), 1), (box.center() - pya.DPoint(5, 5)).abs() < 0.001), (20.0, True))
+    drawn = []
+    for text in ("A\u00e7\u00e3o \u03a9", "Acao ?"):
+        e = fresh()
+        run(e, "text_polygons", text=text, h=20)
+        drawn.append(drawing(e))
+    check("text with accents", drawn[0], drawn[1])
     run(fresh(), "circle", r="2,5")
     raises("bad number", "invalid value 'x'", run, fresh(), "circle", r="x")
     raises("negative", "positive", run, fresh(), "circle", r=-1)

@@ -19,6 +19,7 @@ from klayout.lay import Annotation, CellView, Image, LayoutView
 import dxf
 import litho_barcodes as barcodes
 import litho_gerber as gerber
+from cnst_extended import plain_text
 
 CATEGORIES = [
     ("shapes", "Draw shapes", "Desenhar formas"),
@@ -300,7 +301,7 @@ def _text_polygons(e, v):
     _positive(_("Height", "Altura"), v["h"])
     generator = pya.TextGenerator.default_generator()
     capital = generator.text("H", 0.001).bbox().height() * 0.001
-    region = generator.text(v["text"], e.layout.dbu, v["h"] / capital)
+    region = generator.text(plain_text(v["text"]), e.layout.dbu, v["h"] / capital)
     _need(not region.is_empty(), "There is nothing to draw", "Não há nada a desenhar")
     box = region.bbox()
     region.move(_units(e, v["x"]) - box.center().x, _units(e, v["y"]) - box.center().y)
