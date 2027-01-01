@@ -401,7 +401,14 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.15.2: 206 de 206 no Linux, no KLayout 0.28.16 e no motor Android (x86_64 e ARM simulado); editor e menu sem falhas; APK montado. Nos valores padrão mudam só
       `Hexagonal_Array`, `MAR2`, `MAR2s`, `MAT2` e `MAT2s`. Não testada em tablet real
 - [x] PR #27 (`fix/comparacao-nist`, 0.15.2) para a `develop`, junção pedida pelo usuário. Codex sem achados no #25 e no #26
-- [ ] Levar a 0.15.4 da `develop` para a `main` (hoje na 0.15.0) e criar a tag, quando o usuário pedir
+- [x] `develop` (app 0.15.5) levada para a `main` pelo PR #29, a pedido do usuário. Commit do merge:
+      `929419cfd5440ba4d89785370d76e84ec5b60ba0`. Sem relato de teste da 0.15.5 em tablet real
+- [ ] Tag `v0.15.5` nesse commit: sai do computador do usuário (esta sessão recebe erro 403 ao enviar tags)
+- [ ] Release `v0.15.5` no GitHub com o APK arm64, pedida pelo usuário junto com a tag. Só depois que a tag existir: criar a release antes
+      criaria a tag por outro caminho. Não se sabe ainda se a sessão pode criar releases
+- [ ] Próxima versão (branch `fix/codigo-barras-letras`, ainda só com este registro): o código de barras Code 39 troca sem aviso `ß`, `ı`,
+      `ſ` e as ligaduras (`ﬁ` etc., 10 caracteres ao todo) por letras comuns, por causa do `upper()` em `draw_barcode_39`. Recusar antes de
+      converter. Apontado pelo Codex no PR #29; o usuário decidiu deixar para depois da 0.15.5
 - [x] As demais PCells comparadas com os exemplos do NIST (01/01/2027, branch `docs/comparacao-nist-geral`), só levantando as diferenças:
       `docs/comparacao-nist.md`, com a importância, a correção proposta e as que não foram comparadas. **Nenhuma PCell mudou**
 - [x] Correções aprovadas pelo usuário ("Aplicar as correções"), branch `fix/correcoes-nist`, app 0.15.3. **Mudam o desenho, também em
@@ -419,7 +426,7 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.15.5: o Codex apontou no PR #28 que um espaço no começo ou no fim do código de barras era cortado sem aviso; agora o texto é
       recusado com o motivo, como os outros inválidos. Mesmos testes da 0.15.4, sem falhas; APK enviado
 - [x] `fix/correcoes-nist` (PR #28, 0.15.5, inclui a `docs/comparacao-nist-geral`) para a `develop` por pull request, junção pedida pelo usuário.
-      Ele não relatou o teste no tablet. A `main` continua na 0.15.0
+      Ele não relatou o teste no tablet
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da
@@ -537,4 +544,4 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] `main` (`4aff870`) testada no computador do usuário por outra sessão do Claude, em clone novo, com o relato colado pelo
       usuário: `install.sh` sem erros, `test_menu.py` com 0 falhas e 200 de 200 PCells. Mensagens "no PDK info found for tech"
       no log vêm do plugin SiEPIC-Tools
-- [ ] Tag/release: nenhuma existe (a sessão do Claude não consegue enviar tags)
+- [x] Tags existentes: ver `git ls-remote --tags origin`. Nenhuma release no GitHub até 01/01/2027
