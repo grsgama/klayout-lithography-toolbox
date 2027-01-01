@@ -402,7 +402,10 @@ Editor do app Android: `python android/python/test_editor.py`
       `Hexagonal_Array`, `MAR2`, `MAR2s`, `MAT2` e `MAT2s`. Não testada em tablet real
 - [x] PR #27 (`fix/comparacao-nist`, 0.15.2) para a `develop`, junção pedida pelo usuário. Codex sem achados no #25 e no #26
 - [ ] Levar a 0.15.2 da `develop` para a `main` (hoje na 0.15.0) e criar a tag, quando o usuário pedir
-- [ ] Os exemplos do NIST têm GDS de muitas outras PCells: dá para comparar as demais do mesmo modo
+- [x] As demais PCells comparadas com os exemplos do NIST (01/01/2027, branch `docs/comparacao-nist-geral`), só levantando as diferenças:
+      `docs/comparacao-nist.md`, com a importância, a correção proposta e as que não foram comparadas. **Nenhuma PCell mudou**
+- [ ] Usuário escolher quais corrigir. Altas: `Reticle_Barcode_Frame` (código de barras ilegível e moldura incompleta) e `cantileverUCC`
+      (viga do centro no lugar errado). Mudam layouts salvos. **Até lá, não fabricar retícula com o código de barras da ASML**
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da
