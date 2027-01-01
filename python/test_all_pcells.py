@@ -2,6 +2,7 @@ import pya
 import sys
 import os
 import random
+import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import traceback
 
@@ -132,15 +133,54 @@ for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
 print("Hexagonal_Array has the chosen distance between rows ... ", end="")
 wrong = []
 for target in ({"cell_name": "Ring_Disk"}, {"fallback_shape": "Circle"}):
-    for given, row in (({}, 17.321), ({"regular": True}, 8.660)):
+    for given, row in (({"regular": False}, 17.321), ({}, 8.660), ({"regular": True}, 8.660)):
         cell = layout.create_cell("Hexagonal_Array", "NIST_LithoToolbox", {"nx": 3, "ny": 3, **target, **given})
         boxes = [i.dbbox() for i in cell.each_inst()] or [s.dbbox() for s in cell.each_shape(layout.layer(1, 0))]
         centers = [(b.center().x, b.center().y) for b in boxes]
         middle = min(centers, key=lambda c: abs(c[0] - 15) + abs(c[1] - row))  # of the second row
         near = sorted(((c[0] - middle[0]) ** 2 + (c[1] - middle[1]) ** 2) ** 0.5 for c in centers)[1:7]
         rows = sorted({round(c[1], 2) for c in centers})
-        if len(centers) != 9 or abs(rows[1] - rows[0] - row) > 0.011 or (max(near) - 10 < 0.002) != bool(given):
+        if len(centers) != 9 or abs(rows[1] - rows[0] - row) > 0.011 or (max(near) - 10 < 0.002) != given.get("regular", True):
             wrong.append((target, given, rows, near))
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
+print("Hexagonal_Array saved with the distant rows keeps them ... ", end="")
+wrong = []
+with tempfile.TemporaryDirectory() as folder:
+    for suffix in ("gds", "oas"):
+        old = pya.Layout()
+        top = old.create_cell("TOP")
+        top.insert(pya.CellInstArray(old.create_cell("Hexagonal_Array", "NIST_LithoToolbox", {"ny": 3, "regular": False}).cell_index(), pya.Trans()))
+        # Without the option in the parameters of the target
+        top.insert(pya.CellInstArray(old.create_cell("Rectangular_Array", "NIST_LithoToolbox", {
+            "cell_name": "Hexagonal_Array", "cell_params": "ny=3", "nx": 1, "ny": 1}).cell_index(), pya.Trans(100000, 0)))
+        old.write(os.path.join(folder, "old." + suffix))
+        read = pya.Layout()
+        read.read(os.path.join(folder, "old." + suffix))
+        for i in read.cell("TOP").each_inst():
+            if abs(i.dbbox().height() - 2 * 17.3205 - 1) > 0.01:
+                wrong.append((suffix, i.cell.name, i.dbbox().to_s()))
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
+print("MAR2 and MAT2 have the Back layer around all of the Front layer ... ", end="")
+wrong = []
+for name in ("MAR2", "MAT2"):
+    for given in ({}, {"numElements": 1, "LB": 7.0, "W1a": 12.0, "W2a": 20.0, "W2b": 9.0, "space": 4.4, "lengthSide": 50.0}):
+        cell = layout.create_cell(name, "NIST_MEMS_NEMS", given)
+        front, back = [pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).bbox() for n in (1, 2)]
+        LB = round(given.get("LB", 50.0) * 1000)
+        if abs(front.left - back.left - LB) > 2 or abs(back.right - front.right - LB) > 2:
+            wrong.append((name, given, front.to_s(), back.to_s()))
 if wrong:
     print(f"FAILED ({wrong})")
     failed += 1
@@ -193,7 +233,7 @@ wrong = []
 def layers(name, **given):
     library = "NIST_MEMS_NEMS" if name in pya.Library.library_by_name("NIST_MEMS_NEMS").layout().pcell_names() else "NIST_LithoToolbox"
     cell = layout.create_cell(name, library, given)
-    return {n: pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in (1, 2)}
+    return {n: pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).merged() for n in range(1, 7)}
 
 
 def cut(region, at, vertical=False):
@@ -290,6 +330,67 @@ else:
     print("PASSED")
     passed += 1
 
+print("As in the NIST examples: barcode, middle beam, alignment marks and bolometer frame ... ", end="")
+wrong = []
+# ASML barcode: read back from the widths of the bars, from top to bottom
+import cnst_extended as ex
+if len(ex.CODE_39) != 44 or len(set(ex.CODE_39.values())) != 44 or any(len(v) != 9 or v.count("1") != 3 for v in ex.CODE_39.values()):
+    wrong.append("table of Code 39")
+for text, bar_w in (("123456", 200.0), ("0789ABCXYZ", 100.0), ("a-b.c $/+%", 200.0)):
+    frame = layers("Reticle_Barcode_Frame", barcode_text=text, bar_w=bar_w)[1]
+    bars = [p.bbox() for p in frame.merged().each() if p.bbox().left > 66000000 and 5000000 < p.bbox().bottom and p.bbox().top < 55000000]
+    bars.sort(key=lambda b: -b.top)
+    widths = []
+    for n, b in enumerate(bars):
+        widths += [b.height()] + ([b.bottom - bars[n + 1].top] if n + 1 < len(bars) else [])
+    bits = "".join("1" if w > 1.5 * bar_w * 1000 else "0" for w in widths)
+    read = "".join({v: k for k, v in ex.CODE_39.items()}.get(bits[n:n + 9], "?") for n in range(0, len(bits), 10))
+    if read != "*" + text.upper() + "*":
+        wrong.append(("barcode", text, read))
+    both = pya.Box()
+    for b in bars:
+        both += b
+    expect("barcode place", [both.center().x, both.center().y, both.width()], [69000000, 29150000, 5000000])
+for text, message in (("A*B", "cannot write *"), ("A_B", "cannot write _"), ("1234567890123", "more than 12"), ("", "the text is empty"), ("AB ", "with a space"), (" AB", "with a space")):
+    cell = layout.create_cell("Reticle_Barcode_Frame", "NIST_LithoToolbox", {"barcode_text": text})
+    found = [s.text_string for s in cell.shapes(layout.error_layer()).each() if s.is_text()]
+    if len(found) != 1 or message not in found[0] or any(p.bbox().bottom > 5000000 and p.bbox().top < 55000000 for p in pya.Region(cell.begin_shapes_rec(layout.layer(1, 0))).each()):
+        wrong.append(("barcode refused", text, found))
+plain, label = (layers("Reticle_Barcode_Frame", draw_label=draw)[1] for draw in (False, True))
+extra = (label - plain).bbox()
+expect("ASML label", [(plain - label).area(), extra.left > -69000000, extra.right < -66000000, extra.top > 36000000], [0, True, True, True])
+# Middle beam: its ends, above the base. Base of 20 um and extent of 15 um; top beam of 60 um, so the middle is at x = 45
+def middle(name, **given):
+    line = layers(name, **given)[1] & pya.Region(pya.Box(44999, 20001, 45001, 1000000))
+    return [line.bbox().bottom - 20000, line.bbox().top - 20000]
+expect("cantileverUCC down", middle("cantileverUCC", length2=30.0), [70000, 100000])
+expect("cantileverUCC up", middle("cantileverUCC", length2=-30.0), [95000, 130000])  # from the lower side of the top beam
+expect("cantileverUCP", middle("cantileverUCP", length2=30.0), [67500, 127500])
+expect("cantileverUCP up", middle("cantileverUCP", length2=30.0, length2_up=10.0), [67500, 107500])
+for name, sizes in (("alignFFFB1", ((120, 1), (160, 3))), ("alignFFFB2", ((120, 1), (160, 6))), ("align3Level", ((300, 4), (2000, 1), (600, 5))), ("alignVern", ((1600, 68), (1800, 71)))):
+    mark = layers(name, vern_reso=0.2)
+    expect(name, [v for n in range(len(sizes)) for v in (mark[n + 1].bbox().width(), mark[n + 1].count())], [v for w, c in sizes for v in (w * 1000, c)])
+# The cross along the x axis: cut out of a filled box, or drawn
+for name, sizes in (("alignVernLb1", (204, 200)), ("alignVernLb2", (200, 204))):
+    mark = layers(name)
+    for n, size in enumerate(sizes):
+        box = pya.Region(pya.Box(-110000, -110000, 110000, 110000))
+        cross = (box & mark[1]) if (name, n) == ("alignVernLb2", 0) else box - mark[n + 1]
+        expect(name, [cross.bbox().width(), cross.bbox().height()], [size * 1000, size * 1000])
+for kind in ("L-shape", "U-shape"):
+    frame = layers("Bolometer", type=kind, ri=4.0)[4].merged()
+    corner = frame.bbox().p2
+    wrong += [("Bolometer corner", kind)] * (not (frame & pya.Region(pya.Box(corner.x - 500, corner.y - 500, corner.x, corner.y))).is_empty())
+cell = layout.create_cell("Apodized_Grating", "NIST_LithoToolbox", {"p1": 4.3e-7})
+if not any("more than" in s.text_string for s in cell.shapes(layout.error_layer()).each() if s.is_text()):
+    wrong.append("Apodized_Grating limit")
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
 print("Fields without effect are out of the form, and never change the drawing ... ", end="")
 wrong = []
 random.seed(1)
@@ -371,7 +472,8 @@ for name, option, field, layers_, area in (("Vernier_With_Labels", "draw_labels"
     if label.count() < 2 or not (label - pya.Region(area)).is_empty() or abs(label.bbox().center().x) > 1:
         wrong.append((name, "label position", str(label.bbox())))
     # The font has no accents: no letter may disappear
-    for text, plain in (("A\u00e7\u00e3o 5 \u00b5m", "Acao 5 um"), ("\u00c9 \u03a9", "E ?"), ("a\u0303", "a")):
+    for text, plain in (("A\u00e7\u00e3o 5 \u00b5m", "Acao 5 um"), ("45\u00b0", "45deg"), ("50 \u03a9", "50 ohm"), ("50 \u2126", "50 ohm"), ("25 \u2103", "25 degC"),
+                        ("\u00c9 \u65e5", "E ?"), ("a\u0303", "a")):
         if drawing(name, "NIST_LithoToolbox", {**chosen, option: True, field: text}) != drawing(name, "NIST_LithoToolbox", {**chosen, option: True, field: plain}):
             wrong.append((name, "accents", text))
     empty = layout.create_cell(name, "NIST_LithoToolbox", {**chosen, option: True, field: ""})

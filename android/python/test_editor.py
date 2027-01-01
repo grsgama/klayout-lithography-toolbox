@@ -1217,7 +1217,7 @@ def test_tools_shapes():
     box = e.cell.dbbox()
     check("text size", (round(box.height(), 1), (box.center() - pya.DPoint(5, 5)).abs() < 0.001), (20.0, True))
     drawn = []
-    for text in ("A\u00e7\u00e3o \u03a9", "Acao ?"):
+    for text in ("A\u00e7\u00e3o 45\u00b0 50 \u03a9 \u65e5", "Acao 45deg 50 ohm ?"):
         e = fresh()
         run(e, "text_polygons", text=text, h=20)
         drawn.append(drawing(e))

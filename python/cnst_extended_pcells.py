@@ -100,7 +100,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
         self.param("nx", self.TypeInt, "Columns (X)", default = 5)
         self.param("ny", self.TypeInt, "Rows (Y)", default = 5)
         self.param("dx", self.TypeDouble, "Pitch X (um)", default = 10.0)
-        self.param("regular", self.TypeBoolean, "Regular lattice (all neighbors at Pitch X; off = rows twice as far apart)", default = False)
+        self.param("regular", self.TypeBoolean, "Regular lattice (all neighbors at Pitch X; off = rows twice as far apart)", default = True)
         self.param("x_offset", self.TypeDouble, "Offset X (um)", default = 0.0)
         self.param("y_offset", self.TypeDouble, "Offset Y (um)", default = 0.0)
         self.param("fallback_shape", self.TypeString, "Fallback Shape", default = "Square", choices = [["Square", "Square"], ["Circle", "Circle"], ["Cross", "Cross"], ["None", "None"]])
@@ -121,7 +121,7 @@ class HexagonalArrayPCell(pya.PCellDeclarationHelper):
         layer_idx = self.layout.layer(self.layer)
         dbu = self.layout.dbu
         target = ex.find_array_target(self.layout, self.lib_name, self.cell_name, self.layer, self.cell_params)
-        # Off by default: layouts made before this option keep their rows
+        # Off in the arrays saved before it became the default: they keep their rows
         dy = self.dx * math.cos(math.radians(30.0))
         if not self.regular:
             dy *= 2.0
@@ -680,7 +680,6 @@ class AlignmentMarksCustomPCell(ex.MergedPCell):
 class ReticleBarcodeFramePCell(ex.MergedPCell):
     other_choice = {"tool": "None"}
     hidden_for = ex.hidden_by("tool", {
-        "ASML": "label_text draw_label",
         "Contact 5-Inch": "barcode_text bar_w bar_h",
         "Contact 7-Inch": "barcode_text bar_w bar_h"})
 
@@ -689,14 +688,14 @@ class ReticleBarcodeFramePCell(ex.MergedPCell):
         self.param("layer", self.TypeLayer, "Layer", default = pya.LayerInfo(1, 0))
         self.param("tool", self.TypeString, "Tool", default = "ASML",
                    choices = [["ASML", "ASML"], ["Contact 5-Inch", "Contact 5-Inch"], ["Contact 7-Inch", "Contact 7-Inch"], ["None (draws nothing)", "None"]])
-        self.param("barcode_text", self.TypeString, "Barcode Text", default = "123456")
+        self.param("barcode_text", self.TypeString, "Barcode Text (A-Z 0-9 - . $ / + % and space, up to 12)", default = "123456")
         self.param("label_text", self.TypeString, "Label Text", default = "SAMPLE-01")
-        self.param("bar_w", self.TypeDouble, "Thin Bar Width (um)", default = 100.0)
-        self.param("bar_h", self.TypeDouble, "Bar Height (um)", default = 3000.0)
-        self.param("draw_label", self.TypeBoolean, "Draw the label (otherwise a box in its place)", default = False)
+        self.param("bar_w", self.TypeDouble, "Thin Bar Width (um)", default = 200.0)
+        self.param("bar_h", self.TypeDouble, "Bar Height (um)", default = 5000.0)
+        self.param("draw_label", self.TypeBoolean, "Draw the label (if not, Contact draws a box)", default = False)
 
     def display_text_impl(self):
-        if self.tool == "ASML":  # it does not use the label
+        if self.tool == "ASML" and not self.draw_label:
             return f"ReticleFrame({self.tool})"
         return f"ReticleFrame({self.tool}, {self.label_text})"
 
@@ -710,28 +709,49 @@ class ReticleBarcodeFramePCell(ex.MergedPCell):
         region = pya.Region()
         
         if self.tool == "ASML":
-            # Outer frame corner marks
-            # ASML PAS5500 frame has marks at: (-67750, 69500) and (67750, 69500)
-            # Center mark cross:
-            cross_l = 1750.0
-            cross_w = 300.0
-            c_cross = pya.Region(pya.Box(snap(-cross_l/dbu), snap(-cross_w/dbu), snap(cross_l/dbu), snap(cross_w/dbu)))
-            c_cross.insert(pya.Box(snap(-cross_w/dbu), snap(-cross_l/dbu), snap(cross_w/dbu), snap(cross_l/dbu)))
-            
-            # Place left mark
-            m_left = c_cross.dup()
-            m_left.transform(pya.Trans(snap(-67750.0/dbu), snap(69500.0/dbu)))
-            region.insert(m_left)
-            # Place right mark
-            m_right = c_cross.dup()
-            m_right.transform(pya.Trans(snap(67750.0/dbu), snap(69500.0/dbu)))
-            region.insert(m_right)
-            
-            # Draw barcode at (69000, 29150) rotated 90
-            bc_reg = ex.draw_barcode_39(self.layout, self.barcode_text, 0, 0, self.bar_h, self.bar_w)
-            bc_reg.transform(pya.Trans(pya.Trans.R90, snap(69000.0/dbu), snap(29150.0/dbu)))
-            region.insert(bc_reg)
-            
+            # Marks, bars and label in the places of the NIST frame for the ASML PAS5500
+            def box(x1, y1, x2, y2):
+                return pya.Region(pya.Box(snap(x1/dbu), snap(y1/dbu), snap(x2/dbu), snap(y2/dbu)))
+
+            hole = box(-12.5, -2.5, 12.5, 2.5) + box(-2.5, -12.5, 2.5, 12.5)
+
+            # Upper marks: a cross and its diagonals, in a square
+            upper = box(-2500, -150, 2500, 150).transformed(pya.ICplxTrans(1.0, 45.0, False, 0, 0))
+            upper += upper.transformed(pya.Trans(pya.Trans.R90))
+            upper += box(-1750, -300, 1750, 300) + box(-300, -1750, 300, 1750)
+            upper = (upper & box(-1750, -1750, 1750, 1750)) - hole
+
+            # Lower marks: lines of 20 um at each 40 um and of 22 um at each 44 um, around a square
+            lower = box(-80, -80, 80, 80) - hole
+            for i in range(21):
+                lower += box(100, 100 + 40*i, 920, 120 + 40*i) + box(100 + 40*i, -914, 120 + 40*i, -100)
+            for i in range(19):
+                lower += box(-122 - 44*i, 100, -100 - 44*i, 920) + box(-914, -914 + 44*i, -100, -892 + 44*i)
+            lower &= box(-914, -914, 920, 920)
+
+            for side in (-1, 1):
+                region += upper.moved(snap(side * 67750.0/dbu), snap(69500.0/dbu))
+                region += lower.moved(snap(side * 69500.0/dbu), 0)
+
+            # Bars read from top to bottom, with the center at (69000, 29150)
+            text = self.barcode_text
+            try:
+                if len(text) > 12:
+                    raise ValueError("more than 12 characters")
+                bars = ex.draw_barcode_39(self.layout, text, 0, 0, self.bar_h, self.bar_w)
+                bars.move(-bars.bbox().center().x, -bars.bbox().center().y)
+                region += bars.transformed(pya.Trans(pya.Trans.R270, snap(69000.0/dbu), snap(29150.0/dbu)))
+            except ValueError as e:
+                msg = f"Barcode '{text}' not drawn: {e}"
+                pya.Logger.error(msg)
+                self.cell.shapes(self.layout.error_layer()).insert(pya.Text(msg, pya.Trans(snap(69000.0/dbu), snap(29150.0/dbu))))
+
+            if self.draw_label:
+                label = ex.text_region(self.layout, self.layer, self.label_text[:14], 3500.0)
+                if not label.is_empty():
+                    label.move(-label.bbox().left, -label.bbox().center().y)
+                    region += label.transformed(pya.Trans(pya.Trans.R270, snap(-67300.0/dbu), snap(37000.0/dbu)))
+
         elif self.tool in ["Contact 5-Inch", "Contact 7-Inch"]:
             # Simple frame for contact printing masks
             y_pad = -58000.0 if self.tool == "Contact 5-Inch" else -83900.0
@@ -1126,6 +1146,8 @@ class InverseSpiralDelayLinePCell(ex.MergedPCell):
 
 # 21. Apodized Grating
 class ApodizedGratingPCell(ex.MergedPCell):
+    MAX_LINES = 100000
+
     never_used = ("increment",)
 
     def __init__(self):
@@ -1168,6 +1190,8 @@ class ApodizedGratingPCell(ex.MergedPCell):
         
         # Determine num periods by average pitch
         mid_pitch, _ = self.get_pitch_width(0.0)
+        if mid_pitch <= 0 or self.grating_l / mid_pitch > self.MAX_LINES:
+            raise ValueError(f"the grating would have more than {self.MAX_LINES} lines: p1 is in micrometers")
         num_periods = int(round(self.grating_l / mid_pitch))
         
         x_ll = -self.grating_l / 2.0
@@ -1374,7 +1398,7 @@ class BolometerPCell(ex.MergedPCell):
         self.param("L1", self.TypeDouble, "Frame height L1 (um)", default = 15.0)
         self.param("L2", self.TypeDouble, "Frame width L2 (um)", default = 20.0)
         self.param("r", self.TypeDouble, "Meander/Arc Radius r (um)", default = 1.0)
-        self.param("ri", self.TypeDouble, "Frame Corner Radius ri (um)", default = 2.0)
+        self.param("ri", self.TypeDouble, "Frame corner diameter and connector radius ri (um)", default = 2.0)
         self.param("num_sides", self.TypeInt, "Circle resolution Nsides", default = 32)
         self.param("a", self.TypeDouble, "Pad lead extension a (um)", default = 2.0)
         self.param("b", self.TypeDouble, "Pad alignment offset b (um)", default = 1.0)
@@ -1406,7 +1430,8 @@ class BolometerPCell(ex.MergedPCell):
             
             box_inner = pya.Box(snap(-innerWidth/(2.0*dbu)), snap(-innerHeight/(2.0*dbu)), snap(innerWidth/(2.0*dbu)), snap(innerHeight/(2.0*dbu)))
             poly_inner = pya.Polygon(box_inner)
-            poly_inner.round_corners(snap(self.ri/dbu), snap(self.ri/dbu), self.num_sides)
+            # As in the NIST code, ri is the diameter of the corner
+            poly_inner = poly_inner.round_corners(snap(self.ri/2.0/dbu), snap(self.ri/2.0/dbu), self.num_sides)
             gaRoundRectInner = pya.Region(poly_inner)
             
             gaRoundRectTemp = gaRoundRectInner.sized(snap(self.g3/dbu))
@@ -1533,7 +1558,8 @@ class BolometerPCell(ex.MergedPCell):
             
             box_inner = pya.Box(snap(-innerWidth/(2.0*dbu)), snap(-innerHeight/(2.0*dbu)), snap(innerWidth/(2.0*dbu)), snap(innerHeight/(2.0*dbu)))
             poly_inner = pya.Polygon(box_inner)
-            poly_inner.round_corners(snap(self.ri/dbu), snap(self.ri/dbu), self.num_sides)
+            # As in the NIST code, ri is the diameter of the corner
+            poly_inner = poly_inner.round_corners(snap(self.ri/2.0/dbu), snap(self.ri/2.0/dbu), self.num_sides)
             gaRoundRectInner = pya.Region(poly_inner)
             
             gaRoundRectTemp = gaRoundRectInner.sized(snap(self.g3/dbu))
@@ -3198,7 +3224,7 @@ class FoldedSpringBasePCell(ex.MergedPCell):
         self.param("baseWidth", self.TypeDouble, "Base Width (um)", default = 30.0)
         self.param("anchorDistance", self.TypeDouble, "Anchor Offset (um)", default = 2.0)
         self.param("num_sides", self.TypeInt, "Number of Sides (circular styles)", default = 32)
-        self.param("diameter", self.TypeDouble, "Diameter (um)", default = 10.0)
+        self.param("diameter", self.TypeDouble, "Electrode Radius (um)", default = 10.0)
 
     def display_text_impl(self):
         return f"FoldedSpring{self.style_str}(W={self.width:.1f})"
@@ -3394,7 +3420,7 @@ class CantileverSingleBasePCell(ex.MergedPCell):
             self.layout, self.style_str, self.width, self.length, self.widthTop, self.lengthTop,
             self.length2, self.length3, self.hollowW, self.triangleHeight, self.radius, self.gap,
             self.rX1, self.rY1, self.rX2, self.rY2, self.paddleW, self.paddleL, self.baseHeight,
-            self.baseExtent, self.anchorDistance
+            self.baseExtent, self.anchorDistance, getattr(self, "length2_up", 0.0)
         )
         self.cell.shapes(layer_idx).insert(r_struct)
         self.cell.shapes(anchor_idx).insert(r_anchor)
@@ -3436,7 +3462,10 @@ class CantileverUCPCell(CantileverSingleBasePCell):
 class CantileverUCCPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverUCCPCell, self).__init__("UCC", length_top=60.0)
 class CantileverUCPPCell(CantileverSingleBasePCell):
-    def __init__(self): super(CantileverUCPPCell, self).__init__("UCP", length_top=60.0)
+    def __init__(self):
+        super(CantileverUCPPCell, self).__init__("UCP", length_top=60.0)
+        self.param("length2_up", self.TypeDouble, "Length 2 above the top beam (um, 0 = same as Length 2)", default = 0.0)
+
 class CantileverCEPCell(CantileverSingleBasePCell):
     def __init__(self): super(CantileverCEPCell, self).__init__("CE")
 class CantileverCEPaddlePCell(CantileverSingleBasePCell):
