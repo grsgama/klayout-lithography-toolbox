@@ -438,8 +438,8 @@ Editor do app Android: `python android/python/test_editor.py`
         `GesturesTest.kt`. Liga sozinho na primeira caneta encontrada; botão Caneta para mudar
       - `editor.py`: `pointer` (busca de 6 em vez de 16 pontos, e encaixe em cantos e bordas), `hover` e `hover_end` (cursor, linha,
         coordenadas). Com PCell é desenhada só uma moldura: o cursor do KLayout já criaria a célula no layout
-- [ ] Tag `v0.13.5` na `main`, commit `5b3f00e`, a pedido do usuário: a sessão não tem permissão para enviar tags ao GitHub (erro 403),
-      então falta o usuário criar. A 0.13.6 e a 0.14.0 ainda não estão na `main` e ficam sem tag
+- [x] Tag `v0.13.5` no GitHub, no commit `5b3f00e` da `main`, conferida. Esta sessão não pode enviar tags (erro 403): as próximas
+      também são criadas pelo usuário
 - [x] S Pen no emulador, com caneta simulada (toque e aproximação): cursor, caixa, encaixe, seleção, moldura da PCell, dedo que move e
       botão Caneta. Defeito achado e corrigido: a palma movia o desenho com a caneta parada perto da tela. Biblioteca 204 de 204 e
       editor sem falhas também no ARM simulado (antes dessa correção, que é só do app em Kotlin). APK 0.14.0 enviado ao usuário
