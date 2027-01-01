@@ -11,6 +11,8 @@ class Touch(
     val down: Boolean = true, val wasDown: Boolean = down, val near: Boolean = false,
     /** Android took it back, for example because it was the palm. */
     val cancelled: Boolean = false,
+    /** The button on the side of the pen is pressed. */
+    val button: Boolean = false,
 )
 
 interface CanvasActions {
@@ -18,6 +20,8 @@ interface CanvasActions {
     fun hover(x: Float, y: Float)
     fun hoverEnd()
     fun tap(x: Float, y: Float, start: Long, end: Long, pen: Boolean)
+    fun buttonTap(x: Float, y: Float)
+    fun areaStart(x: Float, y: Float)
     fun dragStart(x: Float, y: Float, pen: Boolean)
     fun dragMove(x: Float, y: Float)
     fun dragEnd(x: Float, y: Float)
@@ -33,6 +37,7 @@ class Gestures(private val slop: Float, private val hand: () -> Boolean, private
     private var main: Touch? = null // as it was when it touched the screen
     private var dragging = false
     private var moving = false // the view, and not with the tool
+    private var button = false // of the pen: it came down, or started to move, with it
     private var several = false // two fingers have been used: until the end, it is not a tap or a drag
     private var penNear = false
     private var penTime = -PALM
@@ -96,6 +101,7 @@ class Gestures(private val slop: Float, private val hand: () -> Boolean, private
         main = touch
         dragging = false
         several = false
+        button = false
         moving = hand() || (touch.kind == Pointer.FINGER && fingerMoves())
     }
 
@@ -103,9 +109,14 @@ class Gestures(private val slop: Float, private val hand: () -> Boolean, private
         val start = main ?: return
         if (touch.cancelled) return stop()
         if (touch.down) {
+            if (touch.button && !dragging) {
+                button = true
+                moving = false
+            }
             if (!dragging && hypot(touch.x - start.x, touch.y - start.y) > slop) {
                 dragging = true
                 if (moving) out.move(1f, 0f, 0f, touch.oldX - start.x, touch.oldY - start.y)
+                else if (button) out.areaStart(start.x, start.y)
                 else out.dragStart(start.x, start.y, touch.kind == Pointer.PEN)
             }
             if (dragging && (touch.x != touch.oldX || touch.y != touch.oldY)) {
@@ -115,6 +126,7 @@ class Gestures(private val slop: Float, private val hand: () -> Boolean, private
         }
         if (!moving) {
             if (dragging) out.dragEnd(touch.x, touch.y)
+            else if (button) out.buttonTap(touch.x, touch.y)
             else out.tap(touch.x, touch.y, start.time, touch.time, touch.kind == Pointer.PEN)
         }
         clear()

@@ -364,6 +364,56 @@ def test_pen():
                 e.finish()
             results.append(shapes(e))
     check("same shapes", results[3:], results[:3])
+    # The button of the pen
+    def two():
+        e = fresh()
+        box(e, 0, 0, 10, 10)
+        box(e, 20, 0, 30, 10)
+        e.pointer(True, True)
+        return e
+    for mode in ("select", "partial", "move", "box", "polygon", "path", "text", "ruler"):
+        e = two()
+        e.set_mode(mode)
+        before = (shapes(e), e.changes)
+        check(mode + " button on a shape", (e.button_tap(*corner(e, -20, -20)), e.mode, state(e)["selected"]), (True, "select", 1))
+        check(mode + " button again", (e.button_tap(*corner(e, -20, -20)), state(e)["selected"]), (True, 1))
+        e.set_mode(mode)
+        check(mode + " button on nothing", (e.button_tap(*corner(e, -20, 30)), state(e)["selected"]), (False, 0))
+        e.set_mode("select")
+        e.action("select_all")
+        check("with two selected", (state(e)["selected"], e.button_tap(*corner(e, -20, -20)), state(e)["selected"]), (2, True, 1))
+        # Also from inside a selected shape: it does not move
+        e.button_tap(*corner(e, -20, -20))
+        if mode != "select":
+            e.set_mode(mode)
+        for start in ((-200, -200), (-20, -20)) if mode == "select" else ((-200, -200),):
+            e.view.clear_object_selection()
+            if start == (-20, -20):
+                e.tap(*corner(e, -20, -20))
+            e.area_start(*corner(e, *start))
+            e.drag_move(*corner(e, 100, 30))
+            e.drag_end(*corner(e, 400, 60))
+            check(f"{mode} area from {start}", (e.mode, state(e)["selected"]), ("select", 2 if start == (-200, -200) else 0))
+        check(mode + " button changes nothing", (shapes(e), e.changes), before)
+    for mode in ("polygon", "path"):
+        results = []
+        for end in ("finish", "button"):
+            e = fresh()
+            e.set_mode(mode)
+            for x, y in ((300, 300), (500, 300), (500, 450)):
+                e.tap(x, y)
+            check(mode + " ended", e.finish() if end == "finish" else e.button_tap(700, 200), None if end == "finish" else False)
+            results.append((shapes(e), e.mode, state(e)["drawing"]))
+        check(mode + " ended with the button", results[1], results[0])
+    e = fresh()
+    e.set_mode("box")
+    e.tap(300, 300)
+    e.area_start(400, 400)
+    e.drag_end(500, 450)
+    e.set_mode("box")
+    e.tap(300, 300)
+    e.button_tap(500, 450)
+    check("the button does not stop a box", len(shapes(e)), 2)
     # The frame is where the PCell will be
     e = fresh()
     e.choose_pcell("NIST_LithoToolbox", "Spirals")

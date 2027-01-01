@@ -47,7 +47,7 @@ fun EditorCanvas(model: EditorModel, modifier: Modifier, onProperties: () -> Uni
                     while (true) {
                         val event = awaitPointerEvent()
                         if (event.type == PointerEventType.Scroll) continue
-                        gestures.handle(event.changes.map { touch(it, event.type) })
+                        gestures.handle(event.changes.map { touch(it, event.type, model.penButton) })
                         event.changes.forEach { it.consume() }
                     }
                 }
@@ -73,7 +73,7 @@ fun EditorCanvas(model: EditorModel, modifier: Modifier, onProperties: () -> Uni
     }
 }
 
-private fun touch(change: PointerInputChange, event: PointerEventType): Touch {
+private fun touch(change: PointerInputChange, event: PointerEventType, button: Boolean): Touch {
     val kind = when (change.type) {
         PointerType.Stylus, PointerType.Eraser -> Pointer.PEN
         PointerType.Mouse -> Pointer.MOUSE
@@ -85,6 +85,7 @@ private fun touch(change: PointerInputChange, event: PointerEventType): Touch {
         near = !change.pressed && !change.previousPressed && event != PointerEventType.Exit,
         // Compose ends what Android has cancelled with a change that is already consumed
         cancelled = !change.pressed && change.isConsumed,
+        button = kind == Pointer.PEN && button,
     )
 }
 
@@ -106,6 +107,12 @@ private class Actions(private val model: EditorModel, slop: Float, private val p
         lastPlace = place
     }
 
+    override fun buttonTap(x: Float, y: Float) {
+        lastTap = 0
+        model.buttonTap(x, y)
+    }
+
+    override fun areaStart(x: Float, y: Float) = model.areaStart(x, y)
     override fun penFound() = model.penFound()
     override fun hover(x: Float, y: Float) = model.hover(x, y)
     override fun hoverEnd() = model.hoverEnd()

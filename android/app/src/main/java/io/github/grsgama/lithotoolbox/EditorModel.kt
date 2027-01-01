@@ -93,6 +93,9 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
     var penSnap by mutableStateOf(settings.getBoolean("pen_snap", true))
         private set
 
+    /** The button on the side of the pen, in the event that is being handled. */
+    var penButton = false
+
     /** Where the pen is over the screen, without touching it. */
     var pen by mutableStateOf<Pair<Float, Float>?>(null)
         private set
@@ -227,6 +230,29 @@ class EditorModel(application: Application) : AndroidViewModel(application) {
         act {
             it.pointer(pen)
             it.run("drag_start", x / pixelSize, y / pixelSize)
+        }
+    }
+
+    /** The pen has asked for the properties of what it touched. */
+    var showProperties by mutableStateOf(false)
+
+    /** With the button of the pen, here and in [areaStart]. */
+    fun buttonTap(x: Float, y: Float) {
+        pen = null
+        hand = false
+        var found = false
+        act(done = { showProperties = found }) {
+            it.pointer(true)
+            found = it.run("button_tap", x / pixelSize, y / pixelSize)?.toBoolean() == true
+        }
+    }
+
+    fun areaStart(x: Float, y: Float) {
+        pen = null
+        hand = false
+        act {
+            it.pointer(true)
+            it.run("area_start", x / pixelSize, y / pixelSize)
         }
     }
 

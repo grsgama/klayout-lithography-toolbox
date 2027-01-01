@@ -12,6 +12,8 @@ class GesturesTest {
         override fun hover(x: Float, y: Float) { done += "hover ${x.toInt()}" }
         override fun hoverEnd() { done += "hover end" }
         override fun tap(x: Float, y: Float, start: Long, end: Long, pen: Boolean) { done += "tap ${x.toInt()}${mark(pen)}" }
+        override fun buttonTap(x: Float, y: Float) { done += "button ${x.toInt()}" }
+        override fun areaStart(x: Float, y: Float) { done += "area ${x.toInt()}" }
         override fun dragStart(x: Float, y: Float, pen: Boolean) { done += "start ${x.toInt()}${mark(pen)}" }
         override fun dragMove(x: Float, y: Float) { done += "drag ${x.toInt()}" }
         override fun dragEnd(x: Float, y: Float) { done += "end ${x.toInt()}" }
@@ -24,18 +26,19 @@ class GesturesTest {
     private val last = mutableMapOf<Long, Float>()
 
     /** Each change is id, kind, x, or null when it leaves the screen. */
-    private fun send(id: Long, kind: Pointer, x: Float?, after: Long = 10, cancelled: Boolean = false) {
+    private fun send(id: Long, kind: Pointer, x: Float?, after: Long = 10, cancelled: Boolean = false, button: Boolean = false) {
         time += after
         val old = last[id]
         val others = last.filterKeys { it != id }.map { (i, at) -> Touch(i, kinds.getValue(i), time, at, 0f) }
         kinds[id] = kind
-        gestures.handle(others + Touch(id, kind, time, x ?: old!!, 0f, old ?: x!!, 0f, x != null, old != null, cancelled = cancelled))
+        gestures.handle(others + Touch(id, kind, time, x ?: old!!, 0f, old ?: x!!, 0f, x != null, old != null, cancelled = cancelled, button = button))
         if (x == null) last -= id else last[id] = x
     }
 
     private val kinds = mutableMapOf<Long, Pointer>()
     private fun finger(x: Float?, id: Long = 1, after: Long = 10, cancelled: Boolean = false) = send(id, Pointer.FINGER, x, after, cancelled)
-    private fun pen(x: Float?, after: Long = 10, cancelled: Boolean = false) = send(9, Pointer.PEN, x, after, cancelled)
+    private fun pen(x: Float?, after: Long = 10, cancelled: Boolean = false, button: Boolean = false) =
+        send(9, Pointer.PEN, x, after, cancelled, button)
     private fun near(x: Float?, after: Long = 10) {
         time += after
         gestures.handle(listOf(Touch(8, Pointer.PEN, time, x ?: 0f, 0f, down = false, near = x != null)))
@@ -137,6 +140,33 @@ class GesturesTest {
         check("hover 100", "hover end")
         finger(500f, after = 600); finger(560f); finger(null)
         check("move 0", "move 60")
+    }
+
+    @Test
+    fun buttonOfThePen() {
+        pen(100f, button = true); pen(null)
+        check("button 100")
+        pen(100f, button = true); pen(130f, button = true); finger(500f); pen(150f, button = true); pen(null)
+        check("area 100", "drag 130", "drag 150", "end 150")
+        finger(null)
+        // Pressed a little late; released before the end
+        pen(100f); pen(103f, button = true); pen(130f); pen(null)
+        check("area 100", "drag 130", "end 130")
+        // Pressed during a drag: nothing changes. And the next touch is without it
+        pen(100f); pen(130f); pen(140f, button = true); pen(null); pen(100f); pen(null)
+        check("start 100 pen", "drag 130", "drag 140", "end 140", "tap 100 pen")
+        hand = true
+        pen(100f, button = true); pen(130f, button = true); pen(null)
+        check("area 100", "drag 130", "end 130")
+        pen(100f, button = true); pen(130f, button = true); pen(null, cancelled = true)
+        check("area 100", "drag 130", "abort")
+    }
+
+    @Test
+    fun actionsOfSamsung() {
+        // Down, up, move and cancel of MotionEvent, and what is already usual
+        assertEquals(listOf(0, 1, 2, 3), (211..214).map(::usualAction))
+        assertEquals((0..12).toList(), (0..12).map(::usualAction))
     }
 
     @Test
