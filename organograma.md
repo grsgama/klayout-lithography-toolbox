@@ -445,7 +445,8 @@ Editor do app Android: `python android/python/test_editor.py`
       editor sem falhas também no ARM simulado (antes dessa correção, que é só do app em Kotlin). APK 0.14.0 enviado ao usuário
 - [x] S Pen no Tab S9: o usuário instalou a 0.14.0 e relatou que "aparentemente está tudo funcionando bem com a caneta"
 - [x] Botão Caneta renomeado para "Dedo move", com ícone de dedo, a pedido do usuário (app 0.14.1): ele não sentia diferença porque o
-      botão só muda o que um dedo faz (ligado: move; desligado: usa a ferramenta). O funcionamento não mudou
+      botão só muda o que um dedo faz (ligado: move; desligado: usa a ferramenta). O funcionamento não mudou. No emulador, o mesmo arrasto de um
+      dedo moveu o desenho com o botão ligado e fez uma caixa com ele desligado. APK 0.14.1 enviado ao usuário
 - [ ] Juntar a `feature/s-pen` na `develop`: só quando o usuário pedir
 - [ ] S Pen, parte 3 (botão lateral): só depois de o usuário usar as partes 1 e 2
 - [x] Célula solta (branch `fix/celula-solta`, app 0.13.5): ao editar ou apagar uma PCell, a versão antiga ficava na lista de células do
