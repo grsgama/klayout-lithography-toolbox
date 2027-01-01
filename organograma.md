@@ -382,10 +382,15 @@ Editor do app Android: `python android/python/test_editor.py`
       gravado antes da opção). App 0.13.1, na branch `feature/rede-hexagonal`
 - [x] 0.13.1: APK montado; editor sem falhas e biblioteca com 201 de 201 no Linux e no motor Android (x86_64 e ARM simulado).
       Não aberta no emulador nem em tablet real
-- [ ] Conferir com o Java se o dobro da distância é do original do NIST ou erro da conversão
+- [ ] `Hexagonal_Array` (não é da MATA nem da MATALW): conferir com o Java se o dobro da distância entre linhas é do original do NIST ou erro da conversão
 - [x] MATA x MATALW comparadas (31/12/2026, sem mudar desenhos): na MATA, as alavancas de cima usam `L2`, `W2a` e `W2b`; na
       MATALW, as de cima repetem as de baixo, e esses três campos não têm efeito. Iguais no padrão porque lá os valores coincidem
 - [ ] Nomes talvez trocados: o estilo interno `TrapVLW` ("variable L/W"?) está na MATA e o `TrapCONST` na MATALW. Só o Java confirma
+- [ ] MATA x MATALW com o original do NIST, pedido pelo usuário em 01/01/2027: **parado, falta a fonte**. Os sites `nist.gov` e
+      `nvlpubs.nist.gov` (manual, Handbook 160) estão fora da rede da sessão. Há uma cópia pública em
+      `nmz787/CNST_Nanolithography_Toolbox` (`Docs/code_ref.txt` e `Examples/CNSTscripting/scriptingMEMSarraysFLAT.cnst`), mas a
+      leitura foi bloqueada pelo modo automático: só com autorização do usuário. Medido só no nosso código: as duas saem iguais enquanto
+      `L2`, `W2a` e `W2b` são iguais a `L1`, `W1a` e `W1b`; fora disso a MATALW ignora os três. Não mudar PCells antes de mostrar
 - [x] **Corrigido** em `draw_coupled_array`, a pedido do usuário, com a MARA como referência (app 0.13.2, branch
       `feature/alavancas-trapezio`): em MATA, MATALW, MAR2, MAT2, MAR3, MAT3 e MARC, as alavancas saíam a W/2 da posição, fora
       dos pontos de metal; em MATA e MATALW, os eletrodos laterais ligavam as alavancas de cima às de baixo. **O desenho da
@@ -457,7 +462,8 @@ Editor do app Android: `python android/python/test_editor.py`
 - [x] 0.15.1 testada: biblioteca 204 de 204 no Linux, no KLayout 0.28.16, no Android x86_64 e no ARM simulado; editor e menu sem falhas;
       166 PCells iguais nos valores padrão. Junta na `develop` por pull request, a pedido do usuário. A `main` fica na 0.15.0
 - [ ] "45º", com o ordinal do teclado brasileiro, sai como "45o": não foi mudado, porque "1º" usa o mesmo sinal
-- [ ] Tag `v0.15.0` na `main`, commit `3b1502e`: o usuário cria, porque a sessão não pode enviar tags
+- [x] Tag `v0.15.0` no GitHub, no commit `3b1502e` da `main`, criada pelo usuário e conferida
+- [x] PR #26 (`fix/grau-e-ohm`, app 0.15.1) junto na `develop` (`3dfdcbe`)
 - [x] S Pen, parte 3, botão lateral, a pedido do usuário (branch `feature/s-pen-botao`, app 0.15.0). Com ele apertado: um toque
       seleciona e abre as propriedades, ou termina o polígono ou caminho (`button_tap`); arrastar seleciona uma área com qualquer
       ferramenta (`area_start`). Os dois passam para Selecionar. A Samsung usa ações próprias com o botão (211 a 214, como no
