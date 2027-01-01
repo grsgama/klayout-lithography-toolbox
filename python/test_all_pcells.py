@@ -2,6 +2,7 @@ import pya
 import sys
 import os
 import random
+import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import traceback
 
@@ -132,15 +133,54 @@ for name in ["Rectangular_Array", "Hexagonal_Array", "Polar_Array"]:
 print("Hexagonal_Array has the chosen distance between rows ... ", end="")
 wrong = []
 for target in ({"cell_name": "Ring_Disk"}, {"fallback_shape": "Circle"}):
-    for given, row in (({}, 17.321), ({"regular": True}, 8.660)):
+    for given, row in (({"regular": False}, 17.321), ({}, 8.660), ({"regular": True}, 8.660)):
         cell = layout.create_cell("Hexagonal_Array", "NIST_LithoToolbox", {"nx": 3, "ny": 3, **target, **given})
         boxes = [i.dbbox() for i in cell.each_inst()] or [s.dbbox() for s in cell.each_shape(layout.layer(1, 0))]
         centers = [(b.center().x, b.center().y) for b in boxes]
         middle = min(centers, key=lambda c: abs(c[0] - 15) + abs(c[1] - row))  # of the second row
         near = sorted(((c[0] - middle[0]) ** 2 + (c[1] - middle[1]) ** 2) ** 0.5 for c in centers)[1:7]
         rows = sorted({round(c[1], 2) for c in centers})
-        if len(centers) != 9 or abs(rows[1] - rows[0] - row) > 0.011 or (max(near) - 10 < 0.002) != bool(given):
+        if len(centers) != 9 or abs(rows[1] - rows[0] - row) > 0.011 or (max(near) - 10 < 0.002) != given.get("regular", True):
             wrong.append((target, given, rows, near))
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
+print("Hexagonal_Array saved with the distant rows keeps them ... ", end="")
+wrong = []
+with tempfile.TemporaryDirectory() as folder:
+    for suffix in ("gds", "oas"):
+        old = pya.Layout()
+        top = old.create_cell("TOP")
+        top.insert(pya.CellInstArray(old.create_cell("Hexagonal_Array", "NIST_LithoToolbox", {"ny": 3, "regular": False}).cell_index(), pya.Trans()))
+        # Without the option in the parameters of the target
+        top.insert(pya.CellInstArray(old.create_cell("Rectangular_Array", "NIST_LithoToolbox", {
+            "cell_name": "Hexagonal_Array", "cell_params": "ny=3", "nx": 1, "ny": 1}).cell_index(), pya.Trans(100000, 0)))
+        old.write(os.path.join(folder, "old." + suffix))
+        read = pya.Layout()
+        read.read(os.path.join(folder, "old." + suffix))
+        for i in read.cell("TOP").each_inst():
+            if abs(i.dbbox().height() - 2 * 17.3205 - 1) > 0.01:
+                wrong.append((suffix, i.cell.name, i.dbbox().to_s()))
+if wrong:
+    print(f"FAILED ({wrong})")
+    failed += 1
+else:
+    print("PASSED")
+    passed += 1
+
+print("MAR2 and MAT2 have the Back layer around all of the Front layer ... ", end="")
+wrong = []
+for name in ("MAR2", "MAT2"):
+    for given in ({}, {"numElements": 1, "LB": 7.0, "W1a": 12.0, "W2a": 20.0, "W2b": 9.0, "space": 4.4, "lengthSide": 50.0}):
+        cell = layout.create_cell(name, "NIST_MEMS_NEMS", given)
+        front, back = [pya.Region(cell.begin_shapes_rec(layout.layer(n, 0))).bbox() for n in (1, 2)]
+        LB = round(given.get("LB", 50.0) * 1000)
+        if abs(front.left - back.left - LB) > 2 or abs(back.right - front.right - LB) > 2:
+            wrong.append((name, given, front.to_s(), back.to_s()))
 if wrong:
     print(f"FAILED ({wrong})")
     failed += 1

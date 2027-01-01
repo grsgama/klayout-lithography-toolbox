@@ -35,7 +35,7 @@ You can easily install the package using the included installation script:
 *   **Library of the Cell to Array:** e.g. `NIST_LithoToolbox` (default), `NIST_MEMS_NEMS` or `Basic`.
 *   **Cell Parameters:** optional, e.g. `r_outer=3.5; r_inner=2`. Use a point as the decimal separator, `true`/`false` for options and `5/0` for layers. The names are those in the PCell code; an unknown name shows an error listing the valid ones.
 
-`Hexagonal_Array` has the option **Regular lattice**: turn it on for a true hexagonal lattice, where each copy is at Pitch X from its six neighbors. It is off by default, with the rows twice as far apart, so that existing layouts do not change.
+`Hexagonal_Array` has the option **Regular lattice**, on by default, as in the original of NIST: each copy is at Pitch X from its six neighbors. Turned off, the rows are twice as far apart, which was the default up to version 0.15.1. Layouts saved with the option off keep their drawing. Layouts saved before the option existed (versions up to 0.13.0) do not store it, and would change when opened: open and save them once with a version from 0.13.1 to 0.15.1 first. When `Hexagonal_Array` is itself repeated by another array, the rows stay twice as far apart unless the cell parameters have `regular=true`.
 
 Parameters that are not given keep their defaults, and the layer is that of the array. If the cell is not found or a parameter is not valid, an error is shown. To repeat a cell of your own layout, use KLayout's native instance arrays: a library PCell cannot see it.
 

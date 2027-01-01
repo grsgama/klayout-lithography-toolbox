@@ -581,7 +581,11 @@ def find_array_target(layout, lib_name, cell_name, layer_info, cell_params):
         params = {}
         if any(p.name == "layer" and p.type == p.TypeLayer for p in decl.get_parameters()):
             params["layer"] = layer_info
-        params.update(parse_pcell_params(decl, cell_params))
+        given = parse_pcell_params(decl, cell_params)
+        # An array saved with this target must keep its drawing, so the option still has to be given here
+        if cell_name == "Hexagonal_Array" and "regular" not in given:
+            params["regular"] = False
+        params.update(given)
         target = layout.create_cell(cell_name, params) if own else layout.create_cell(cell_name, lib_name, params)
     else:
         target = layout.cell(cell_name) if own else layout.create_cell(cell_name, lib_name)
@@ -1283,7 +1287,8 @@ def draw_coupled_array(style, dbu, numElements, L1, W1a, W1b, L2, W2a, W2b, spac
         metal = METAL_all
         
         shiftPitch = 0.0 if ISELECTRODE else lowerSpace
-        total_len = numElements * pitch - shiftPitch
+        # As in the original of NIST: botOffset is the shift of the lower electrodes, which end after the upper ones
+        total_len = numElements * pitch - shiftPitch + botOffset
         back_raw = create_back_side_path(dbu, L1, L2, hOverlap, total_len, hElectrode, LB, HB)
         back = pya.Region(back_raw)
         
